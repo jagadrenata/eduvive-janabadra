@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { Eye, Handshake, ListChecks, Target } from "lucide-react";
+import Link from "next/link";
+import { Eye, Handshake, ListChecks, Plus, Target } from "lucide-react";
 import { PageHeader } from "@/components/common";
+import { Button } from "@/components/ui/button";
 import { loadPlan, requireActiveCycle, requireUser, type Tactic } from "@/lib/data";
 import { WEEKDAY_SHORT, horizonLabel, OWNERSHIP_QUESTIONS } from "@/lib/constants";
 import { formatDate, weeklyLoad } from "@/lib/schedule";
@@ -18,11 +20,24 @@ function scheduleLabel(t: Tactic) {
   return when + evidence;
 }
 
-function SectionTitle({ icon: Icon, children, id }: { icon: typeof Eye; children: React.ReactNode; id: string }) {
+function SectionTitle({ icon: Icon, children, id, action }: { icon: typeof Eye; children: React.ReactNode; id: string; action?: React.ReactNode }) {
   return (
-    <h2 id={id} className="flex items-center gap-2 text-lg font-semibold">
-      <Icon className="size-5 text-primary" strokeWidth={1.75} aria-hidden /> {children}
-    </h2>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id={id} className="flex scroll-mt-6 items-center gap-2 text-lg font-semibold">
+        <Icon className="size-5 text-primary" strokeWidth={1.75} aria-hidden /> {children}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+function AddLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link href={href}>
+        <Plus aria-hidden /> {children}
+      </Link>
+    </Button>
   );
 }
 
@@ -39,7 +54,7 @@ export default async function PlanPage() {
       />
 
       <section className="grid gap-4" aria-labelledby="visi">
-        <SectionTitle icon={Eye} id="visi">
+        <SectionTitle icon={Eye} id="visi" action={<AddLink href="/rencana/tambah/visi">Tambah visi</AddLink>}>
           Visi
         </SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -58,7 +73,7 @@ export default async function PlanPage() {
       </section>
 
       <section className="grid gap-4" aria-labelledby="target">
-        <SectionTitle icon={Target} id="target">
+        <SectionTitle icon={Target} id="target" action={<AddLink href="/rencana/tambah/target">Tambah target</AddLink>}>
           Target dan taktik
         </SectionTitle>
         {plan.goals.map((g, i) => (
@@ -108,6 +123,11 @@ export default async function PlanPage() {
                 </tbody>
               </table>
             </div>
+            <Button asChild variant="ghost" size="sm" className="justify-self-start">
+              <Link href={`/rencana/tambah/taktik?target=${g.id}`}>
+                <Plus aria-hidden /> Tambah taktik<span className="sr-only"> untuk {g.title}</span>
+              </Link>
+            </Button>
           </article>
         ))}
       </section>

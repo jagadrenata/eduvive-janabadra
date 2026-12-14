@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentCycle, getProfile, requireUser } from "@/lib/data";
 import { logout } from "../../(auth)/actions";
 import { createShareLink, revokeShareLink } from "./actions";
-import { CopyLink, DeleteAccountForm, ProfileForm } from "./profile-forms";
+import { AvatarForm, CopyLink, DeleteAccountForm, ProfileForm } from "./profile-forms";
 
 export const metadata: Metadata = { title: "Profil" };
 
@@ -38,6 +38,10 @@ export default async function ProfilePage() {
           </Button>
         </form>
       </PageHeader>
+
+      <Card title="Foto profil" description="Tampil di navbar dan menu akun.">
+        <AvatarForm name={profile.full_name || email} avatarUrl={profile.avatar_url} />
+      </Card>
 
       <Card title="Data diri">
         <ProfileForm fullName={profile.full_name} timezone={profile.timezone} />

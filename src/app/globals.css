@@ -138,6 +138,12 @@
   html {
     @apply font-sans;
   }
+  /* Bar navigasi bawah dan header mobile menutupi konten: jaga elemen yang difokus tetap terlihat (WCAG 2.4.11). */
+  @media (width < 64rem) {
+    html:has([data-bottom-nav]) {
+      scroll-padding-block: calc(3.75rem + env(safe-area-inset-top, 0px)) calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
   input:user-invalid,
   textarea:user-invalid {
     border-color: var(--destructive);

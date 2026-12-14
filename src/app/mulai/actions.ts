@@ -100,17 +100,21 @@ const ownershipSchema = z.object({
 export async function saveOwnership(_: ActionState, formData: FormData): Promise<ActionState> {
   const { data, error } = readPayload(formData, ownershipSchema);
   if (!data) return { error };
-  for (const q of REQUIRED_OWNERSHIP) {
-    if (!data.answers[q]?.trim()) return { error: `Pertanyaan ${q} wajib dijawab minimal satu kalimat.` };
+  const intent = formData.get("intent");
+  // Draf dan autosave boleh belum lengkap; validasi penuh hanya saat lanjut ke langkah berikutnya.
+  if (intent === "next") {
+    for (const q of REQUIRED_OWNERSHIP) {
+      if (!data.answers[q]?.trim()) return { error: `Pertanyaan ${q} wajib dijawab minimal satu kalimat.` };
+    }
+    if (!data.commit_choice) return { error: "Jawab pertanyaan 4: apakah kamu bersedia berkomitmen?" };
   }
-  if (!data.commit_choice) return { error: "Jawab pertanyaan 4: apakah kamu bersedia berkomitmen?" };
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
 
   const answerFor = (q: number) => {
     const raw = data.answers[q] ?? "";
-    if (q === 4) return `${data.commit_choice === "ya" ? "Ya" : "Belum yakin"}${raw ? `. ${raw}` : ""}`;
+    if (q === 4 && data.commit_choice) return `${data.commit_choice === "ya" ? "Ya" : "Belum yakin"}${raw ? `. ${raw}` : ""}`;
     if (q === 5) return [data.partner_name, raw].filter(Boolean).join(". ");
     if (q === 6) return `${data.frequency === "daily" ? "Setiap hari" : "Setiap minggu"}${raw ? `. ${raw}` : ""}`;
     return raw;
@@ -121,17 +125,22 @@ export async function saveOwnership(_: ActionState, formData: FormData): Promise
     question_no: i + 1,
     answer: encryptOpt(answerFor(i + 1)),
   }));
-  const { error: upsertError } = await supabase.from("ownership_answers").upsert(rows);
-  if (upsertError) return { error: "Jawaban gagal disimpan. Coba lagi." };
-  await supabase
-    .from("cycles")
-    .update({
-      partner_name: encryptOpt(data.partner_name),
-      partner_email: encryptOpt(data.partner_email),
-      vision_review_frequency: data.frequency,
-    })
-    .eq("id", cycle.id);
-  await advance(supabase, cycle.id, cycle.wizard_step, 3);
+  // Dua tulisan independen dijalankan paralel; kenaikan wizard_step ikut di update yang sama.
+  const [{ error: upsertError }, { error: cycleError }] = await Promise.all([
+    supabase.from("ownership_answers").upsert(rows),
+    supabase
+      .from("cycles")
+      .update({
+        partner_name: encryptOpt(data.partner_name),
+        partner_email: encryptOpt(data.partner_email),
+        vision_review_frequency: data.frequency,
+        ...(intent === "next" && cycle.wizard_step < 3 ? { wizard_step: 3 } : {}),
+      })
+      .eq("id", cycle.id),
+  ]);
+  if (upsertError || cycleError) return { error: "Jawaban gagal disimpan. Coba lagi." };
+  // Autosave latar belakang: tanpa revalidasi agar respons secepat mungkin.
+  if (intent === "autosave") return { ok: true };
   return finish(formData, "/mulai/target");
 }
 

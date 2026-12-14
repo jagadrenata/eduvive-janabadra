@@ -10,6 +10,8 @@ import { horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
 import { cycleWeek, formatDate, isoWeekday, itemsForDate, mondayOf, todayIn, weekRange, WEEKS, weekScore } from "@/lib/schedule";
 import { MetricEditor, VisionDialog } from "./widgets";
+import { loadRecommendations } from "@/lib/recommendations";
+import { Recommendations } from "@/components/recommendations";
 
 // Membaca params/searchParams per permintaan; boleh menunggu server.
 export const instant = false;
@@ -50,7 +52,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     .select("id", { count: "exact", head: true })
     .eq("cycle_id", cycle.id)
     .gte("viewed_at", `${mondayOf(today)}T00:00:00`);
-  const { data: reviews } = await supabase.from("weekly_reviews").select("week_no, submitted_at").eq("cycle_id", cycle.id);
+  const [{ data: reviews }, recs] = await Promise.all([
+    supabase.from("weekly_reviews").select("week_no, submitted_at").eq("cycle_id", cycle.id),
+    loadRecommendations({ supabase, cycle, plan, logs, timezone: profile.timezone, today }),
+  ]);
   const reviewedWeeks = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
   const pendingReview = inCycle && (isoWeekday(today) === 7 ? week : week - 1);
   const needsReview = typeof pendingReview === "number" && pendingReview >= 1 && !reviewedWeeks.has(pendingReview);
@@ -88,6 +93,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           Komitmen tersimpan. Siklus 12 minggumu aktif mulai {formatDate(start, true)}.
         </p>
       ) : null}
+
+      <Recommendations insights={recs.insights.slice(0, 3)} caption="Disusun dari pola kebiasaanmu 4 minggu terakhir" />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan">
         <Stat label="Hari ini" hint={todayItems.length ? `${Math.round((todayDone / todayItems.length) * 100)}% selesai` : "Tidak ada taktik hari ini"}>

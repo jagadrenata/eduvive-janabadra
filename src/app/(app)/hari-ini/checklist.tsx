@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Clock, Minus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { EvidenceType } from "@/lib/schedule";
-import { saveDailyNote, setLog } from "./actions";
+import { formatClock, localParts, toTimeInput } from "@/lib/time";
+import { Input } from "@/components/ui/input";
+import { saveDailyNote, setCompletionTime, setLog } from "./actions";
 
 export type ChecklistItem = {
   id: string;
@@ -18,15 +20,22 @@ export type ChecklistItem = {
   evidence_type: EvidenceType;
   count_target: number | null;
   due_label: string | null;
+  /** Jam biasa taktik ini diselesaikan (menit-dalam-hari), dari kebiasaan 4 minggu terakhir. */
+  usual: number | null;
 };
 
-type LogState = { done: boolean; count: number; note: string };
+type LogState = { done: boolean; count: number; note: string; completedMinutes: number | null };
+const EMPTY: LogState = { done: false, count: 0, note: "", completedMinutes: null };
 
-export function Checklist({ date, items, initialLogs, initialNote }: {
+export function Checklist({ date, items, initialLogs, initialNote, isToday, timezone, nowMinutes }: {
   date: string;
   items: ChecklistItem[];
   initialLogs: Record<string, LogState>;
   initialNote: string;
+  isToday: boolean;
+  timezone: string;
+  /** Jam server saat halaman dirender, untuk menandai taktik yang lewat dari jam biasanya. */
+  nowMinutes: number;
 }) {
   const [logs, setLogs] = useState<Record<string, LogState>>(initialLogs);
   const [, startTransition] = useTransition();
@@ -39,17 +48,22 @@ export function Checklist({ date, items, initialLogs, initialNote }: {
     const previous = logs[item.id];
     // Optimistic update: tampilkan perubahan dulu, kembalikan bila gagal.
     setLogs((l) => {
-      const current = l[item.id] ?? { done: false, count: 0, note: "" };
+      const current = l[item.id] ?? EMPTY;
       const next = { ...current, ...patch };
       if (item.evidence_type === "count") next.done = next.count >= (item.count_target ?? 1);
       if (item.evidence_type === "note" && patch.note !== undefined) next.done = patch.note.trim().length > 0;
+      // Jam selesai langsung tampil; server mengirim jam resminya sesudah tersimpan.
+      if (next.done && !current.done) next.completedMinutes = isToday ? localParts(Date.now(), timezone).minutes : null;
+      if (!next.done) next.completedMinutes = null;
       return { ...l, [item.id]: next };
     });
     startTransition(async () => {
       const result = await setLog({ tactic_id: item.id, date, ...payload });
       if (!result.ok) {
-        setLogs((l) => ({ ...l, [item.id]: previous ?? { done: false, count: 0, note: "" } }));
+        setLogs((l) => ({ ...l, [item.id]: previous ?? EMPTY }));
         toast.error(result.error);
+      } else {
+        setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), done: result.done, count: result.count, completedMinutes: result.completedMinutes } }));
       }
     });
   }
@@ -75,7 +89,7 @@ export function Checklist({ date, items, initialLogs, initialNote }: {
             {items
               .filter((i) => i.goal === goal)
               .map((item) => {
-                const log = logs[item.id] ?? { done: false, count: 0, note: "" };
+                const log = logs[item.id] ?? EMPTY;
                 return (
                   <li key={item.id} className="grid gap-2 p-3 sm:px-4">
                     <div className="flex items-center gap-3">
@@ -107,6 +121,22 @@ export function Checklist({ date, items, initialLogs, initialNote }: {
                       <div className="min-w-0 flex-1">
                         <p className={cn("text-sm font-medium", log.done && "text-muted-foreground line-through decoration-1")}>{item.title}</p>
                         {item.due_label ? <p className="text-xs text-muted-foreground">{item.due_label}</p> : null}
+                        <TimeLine
+                          done={log.done}
+                          completedMinutes={log.completedMinutes}
+                          usual={item.usual}
+                          late={isToday && item.usual !== null && nowMinutes >= item.usual + 45}
+                          title={item.title}
+                          onSave={async (time) => {
+                            const result = await setCompletionTime(item.id, date, time);
+                            if (!result.ok) {
+                              toast.error(result.error);
+                              return false;
+                            }
+                            setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: result.completedMinutes } }));
+                            return true;
+                          }}
+                        />
                         {item.evidence_type !== "check" ? (
                           <p className="sr-only" aria-live="polite">
                             {log.done ? "Selesai" : "Belum selesai"}
@@ -153,6 +183,77 @@ export function Checklist({ date, items, initialLogs, initialNote }: {
 
       <DailyNote date={date} initial={initialNote} />
     </div>
+  );
+}
+
+/** Baris jam di bawah judul taktik: jam selesai (bisa diubah) atau jam biasanya. */
+function TimeLine({ done, completedMinutes, usual, late, title, onSave }: {
+  done: boolean;
+  completedMinutes: number | null;
+  usual: number | null;
+  late: boolean;
+  title: string;
+  onSave: (time: string | null) => Promise<boolean>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  if (done && editing) {
+    return (
+      <form
+        className="mt-1 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          startTransition(async () => {
+            if (await onSave(value || null)) setEditing(false);
+          });
+        }}
+      >
+        <label className="sr-only" htmlFor={`time-${title}`}>
+          Jam selesai {title}
+        </label>
+        <Input id={`time-${title}`} type="time" className="h-8 w-28" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
+        <Button type="submit" size="sm" disabled={pending}>
+          Simpan
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          Batal
+        </Button>
+      </form>
+    );
+  }
+
+  if (done) {
+    return (
+      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Clock className="size-3" aria-hidden />
+        {completedMinutes !== null ? <span className="tabular">Selesai pukul {formatClock(completedMinutes)}</span> : <span>Jam selesai belum diisi</span>}
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded px-1 text-primary underline-offset-4 hover:underline"
+          onClick={() => {
+            setValue(completedMinutes !== null ? toTimeInput(completedMinutes) : usual !== null ? toTimeInput(usual) : "");
+            setEditing(true);
+          }}
+          aria-label={completedMinutes !== null ? `Ubah jam selesai ${title}` : `Isi jam selesai ${title}`}
+        >
+          <Pencil className="size-3" aria-hidden />
+          {completedMinutes !== null ? "Ubah" : "Isi jam"}
+        </button>
+      </p>
+    );
+  }
+
+  if (usual === null) return null;
+  return (
+    <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", late ? "font-medium text-foreground" : "text-muted-foreground")}>
+      <Clock className={cn("size-3", late && "text-warning")} aria-hidden />
+      <span className="tabular">
+        Biasanya selesai sekitar {formatClock(usual)}
+        {late ? " · sudah lewat" : ""}
+      </span>
+    </p>
   );
 }
 

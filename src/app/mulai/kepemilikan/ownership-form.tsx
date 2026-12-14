@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CloudOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,21 +35,57 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
   const [partnerEmail, setPartnerEmail] = useState(initial.partner_email);
   const [frequency, setFrequency] = useState(initial.frequency);
   const [error, setError] = useState("");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const saveSeq = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const q = index + 1;
   const isLast = q === OWNERSHIP_QUESTIONS.length;
   const required = REQUIRED_OWNERSHIP.includes(q);
 
+  const payload = { answers, commit_choice: choice, partner_name: partnerName, partner_email: partnerEmail, frequency };
+
+  /** Simpan di latar belakang; UI tidak menunggu respons server. */
+  function autosave() {
+    const id = ++saveSeq.current;
+    const formData = new FormData();
+    formData.set("payload", JSON.stringify(payload));
+    formData.set("intent", "autosave");
+    setSaveState("saving");
+    saveOwnership({}, formData).then(
+      (result) => id === saveSeq.current && setSaveState(result.error ? "error" : "saved"),
+      () => id === saveSeq.current && setSaveState("error"),
+    );
+  }
+
+  function showQuestion(next: number, message = "") {
+    setError(message);
+    setIndex(next);
+    // Pindahkan fokus ke pertanyaan baru agar pembaca layar mengumumkannya.
+    requestAnimationFrame(() => headingRef.current?.focus());
+  }
+
   function go(delta: number) {
     if (delta > 0) {
       if (required && !answers[q]?.trim()) return setError("Jawab pertanyaan ini minimal satu kalimat.");
       if (q === 4 && !choice) return setError("Pilih Ya atau Belum yakin.");
     }
-    setError("");
-    setIndex((i) => i + delta);
-    // Pindahkan fokus ke pertanyaan baru agar pembaca layar mengumumkannya.
-    requestAnimationFrame(() => headingRef.current?.focus());
+    autosave();
+    showQuestion(index + delta);
+  }
+
+  /** Cek kelengkapan di browser sebelum kirim, supaya kesalahan tidak menunggu respons server. */
+  function validate() {
+    const missing = REQUIRED_OWNERSHIP.find((n) => !answers[n]?.trim());
+    if (missing) {
+      showQuestion(missing - 1, "Jawab pertanyaan ini minimal satu kalimat.");
+      return false;
+    }
+    if (!choice) {
+      showQuestion(3, "Pilih Ya atau Belum yakin.");
+      return false;
+    }
+    return true;
   }
 
   const setAnswer = (value: string) => setAnswers((a) => ({ ...a, [q]: value }));
@@ -58,8 +94,9 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
     <WizardForm
       action={saveOwnership}
       backHref="/mulai/visi"
-      submitLabel={isLast ? "Simpan & lanjut" : "Simpan & lanjut"}
-      payload={{ answers, commit_choice: choice, partner_name: partnerName, partner_email: partnerEmail, frequency }}
+      submitLabel="Simpan & lanjut"
+      payload={payload}
+      validate={validate}
     >
       <details className="rounded-lg border bg-muted/40 p-3 text-sm">
         <summary className="cursor-pointer font-medium">Visi 12 minggumu</summary>
@@ -76,7 +113,10 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
             <span className="tabular">
               Pertanyaan {q} dari {OWNERSHIP_QUESTIONS.length}
             </span>
-            <span>{required ? "Wajib" : "Opsional"}</span>
+            <span className="flex items-center gap-3">
+              <SaveStatus state={saveState} />
+              <span>{required ? "Wajib" : "Opsional"}</span>
+            </span>
           </div>
           <Progress value={(q / OWNERSHIP_QUESTIONS.length) * 100} aria-label="Kemajuan pertanyaan" />
         </div>
@@ -177,5 +217,25 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
         </div>
       </section>
     </WizardForm>
+  );
+}
+
+function SaveStatus({ state }: { state: "idle" | "saving" | "saved" | "error" }) {
+  return (
+    <span role="status" className="inline-flex items-center gap-1">
+      {state === "saving" ? (
+        <>
+          <Loader2 className="size-3 animate-spin" aria-hidden /> Menyimpan…
+        </>
+      ) : state === "saved" ? (
+        <>
+          <Check className="size-3 text-success" aria-hidden /> Tersimpan
+        </>
+      ) : state === "error" ? (
+        <>
+          <CloudOff className="size-3 text-destructive" aria-hidden /> Belum tersimpan
+        </>
+      ) : null}
+    </span>
   );
 }

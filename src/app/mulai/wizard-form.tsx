@@ -41,13 +41,15 @@ function Buttons({ submitLabel, backHref }: { submitLabel: string; backHref?: st
 }
 
 /** Form langkah wizard: state klien dikirim sebagai JSON di field "payload". */
-export function WizardForm({ action, payload, children, submitLabel = "Simpan & lanjut", backHref, className }: {
+export function WizardForm({ action, payload, children, submitLabel = "Simpan & lanjut", backHref, className, validate }: {
   action: Action;
   payload: unknown;
   children: React.ReactNode;
   submitLabel?: string;
   backHref?: string;
   className?: string;
+  /** Validasi di browser sebelum "Simpan & lanjut"; kembalikan false untuk membatalkan kirim. */
+  validate?: () => boolean;
 }) {
   const [state, formAction] = useActionState(action, {});
   useEffect(() => {
@@ -55,7 +57,14 @@ export function WizardForm({ action, payload, children, submitLabel = "Simpan & 
   }, [state]);
 
   return (
-    <form action={formAction} className={cn("grid gap-8", className)}>
+    <form
+      action={formAction}
+      className={cn("grid gap-8", className)}
+      onSubmit={(e) => {
+        const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+        if (intent === "next" && validate && !validate()) e.preventDefault();
+      }}
+    >
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
       {children}
       {state.error ? <FormMessage state={{ error: state.error }} /> : null}

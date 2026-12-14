@@ -6,6 +6,7 @@ import { encryptOpt } from "@/lib/crypto";
 import { getProfile, requireActiveCycle, requireUser } from "@/lib/data";
 import { editableDates } from "@/lib/progress";
 import { todayIn } from "@/lib/schedule";
+import { localParts, parseClock, zonedToUtcIso } from "@/lib/time";
 
 const logSchema = z.object({
   tactic_id: z.uuid(),
@@ -15,7 +16,11 @@ const logSchema = z.object({
   note: z.string().max(2000).optional(),
 });
 
-export type LogResult = { ok: true; done: boolean; count: number } | { ok: false; error: string };
+/** completedMinutes: jam selesai (menit-dalam-hari, zona waktu pengguna), null bila belum ada. */
+export type LogResult = { ok: true; done: boolean; count: number; completedMinutes: number | null } | { ok: false; error: string };
+
+/** Kolom completed_at belum ada di database (migrasi belum dijalankan). */
+const missingColumn = (code?: string) => code === "42703" || code === "PGRST204";
 
 async function assertEditable(date: string) {
   const cycle = await requireActiveCycle();
@@ -43,7 +48,7 @@ export async function setLog(input: z.input<typeof logSchema>): Promise<LogResul
       .maybeSingle();
     if (!tactic) return { ok: false, error: "Taktik tidak ditemukan." };
 
-    const { data: existing } = await supabase.from("tactic_logs").select("count, note").eq("tactic_id", tactic_id).eq("log_date", date).maybeSingle();
+    const { data: existing } = await supabase.from("tactic_logs").select("count, note, done").eq("tactic_id", tactic_id).eq("log_date", date).maybeSingle();
     const count = parsed.data.count ?? existing?.count ?? 0;
     const note = parsed.data.note;
 
@@ -54,14 +59,70 @@ export async function setLog(input: z.input<typeof logSchema>): Promise<LogResul
 
     const row: Record<string, unknown> = { tactic_id, log_date: date, done, count };
     if (note !== undefined) row.note = encryptOpt(note);
-    const { error } = await supabase.from("tactic_logs").upsert(row);
+
+    // Jam selesai: dicatat saat berubah menjadi selesai di hari ini; dihapus bila dibatalkan.
+    // Untuk hari yang sudah lewat, pengguna mengisinya sendiri lewat setCompletionTime.
+    const { timezone } = await getProfile();
+    const nowIso = new Date().toISOString();
+    let completedMinutes: number | null | undefined;
+    if (!done) {
+      row.completed_at = null;
+      completedMinutes = null;
+    } else if (!existing?.done) {
+      const isToday = date === todayIn(timezone);
+      row.completed_at = isToday ? nowIso : null;
+      completedMinutes = isToday ? localParts(nowIso, timezone).minutes : null;
+    }
+
+    let { error } = await supabase.from("tactic_logs").upsert(row);
+    if (error && missingColumn(error.code) && "completed_at" in row) {
+      delete row.completed_at;
+      completedMinutes = null;
+      ({ error } = await supabase.from("tactic_logs").upsert(row));
+    }
     if (error) return { ok: false, error: "Gagal menyimpan. Coba lagi." };
+    if (completedMinutes === undefined) {
+      // Tetap selesai (misalnya hitungan bertambah): pertahankan jam yang sudah tercatat.
+      const { data } = await supabase.from("tactic_logs").select("completed_at").eq("tactic_id", tactic_id).eq("log_date", date).maybeSingle();
+      const at = (data as { completed_at?: string | null } | null)?.completed_at;
+      completedMinutes = at ? localParts(at, timezone).minutes : null;
+    }
 
     await supabase.from("profiles").update({ last_active_at: new Date().toISOString() }).eq("id", userId);
     revalidatePath("/dashboard");
-    return { ok: true, done, count };
+    return { ok: true, done, count, completedMinutes };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Gagal menyimpan." };
+  }
+}
+
+/** Ubah jam selesai sebuah taktik ("HH:MM", zona waktu pengguna), atau hapus dengan null. */
+export async function setCompletionTime(tacticId: string, date: string, time: string | null): Promise<{ ok: true; completedMinutes: number | null } | { ok: false; error: string }> {
+  if (!z.uuid().safeParse(tacticId).success || !z.iso.date().safeParse(date).success) return { ok: false, error: "Data tidak valid." };
+  const minutes = time === null ? null : parseClock(time);
+  if (time !== null && minutes === null) return { ok: false, error: "Format jam tidak valid." };
+  try {
+    const cycle = await assertEditable(date);
+    const { supabase } = await requireUser();
+    const { timezone } = await getProfile();
+    const iso = time === null ? null : zonedToUtcIso(date, time, timezone);
+    if (iso && iso > new Date().toISOString()) return { ok: false, error: "Jam selesai tidak boleh di masa depan." };
+
+    const { data: tactic } = await supabase.from("tactics").select("id").eq("id", tacticId).eq("cycle_id", cycle.id).maybeSingle();
+    if (!tactic) return { ok: false, error: "Taktik tidak ditemukan." };
+    const { data: updated, error } = await supabase
+      .from("tactic_logs")
+      .update({ completed_at: iso })
+      .eq("tactic_id", tacticId)
+      .eq("log_date", date)
+      .eq("done", true)
+      .select("tactic_id");
+    if (error) return { ok: false, error: missingColumn(error.code) ? "Fitur jam selesai belum aktif: jalankan migrasi database terbaru." : "Jam gagal disimpan." };
+    if (!updated?.length) return { ok: false, error: "Centang taktiknya dulu sebelum mengisi jam selesai." };
+    revalidatePath("/dashboard");
+    return { ok: true, completedMinutes: minutes };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Jam gagal disimpan." };
   }
 }
 

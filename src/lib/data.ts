@@ -59,8 +59,9 @@ export const requireUser = cache(async () => {
 
 export const getProfile = cache(async () => {
   const { supabase, userId } = await requireUser();
-  const { data } = await supabase.from("profiles").select("full_name, timezone").eq("id", userId).maybeSingle();
-  return { full_name: data?.full_name ?? "", timezone: data?.timezone ?? "Asia/Jakarta" };
+  // "*" agar tetap jalan sebelum migrasi avatar_url dijalankan.
+  const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle<{ full_name: string; timezone: string; avatar_url?: string | null }>();
+  return { full_name: data?.full_name ?? "", timezone: data?.timezone ?? "Asia/Jakarta", avatar_url: data?.avatar_url ?? null };
 });
 
 function decryptCycle(row: Cycle): Cycle {
@@ -153,10 +154,22 @@ export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Pla
   };
 }
 
-export type LogWithNote = LogEntry & { note: string };
+export type LogWithNote = LogEntry & { note: string; completed_at: string | null };
 
 export async function loadLogs(supabase: Supabase, tacticIds: string[]): Promise<LogWithNote[]> {
   if (!tacticIds.length) return [];
-  const { data } = await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note").in("tactic_id", tacticIds);
-  return (data ?? []).map((l) => ({ ...l, note: decryptOpt(l.note) }));
+  type Row = { tactic_id: string; log_date: string; done: boolean; count: number; note: string | null; completed_at?: string | null };
+  const full = await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note, completed_at").in("tactic_id", tacticIds);
+  let rows = full.data as Row[] | null;
+  // 42703 = kolom belum ada (migrasi completion_time belum dijalankan): tetap jalan tanpa jam selesai.
+  if (full.error?.code === "42703") {
+    rows = (await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note").in("tactic_id", tacticIds)).data as Row[] | null;
+  }
+  return (rows ?? []).map((l) => ({ ...l, completed_at: l.completed_at ?? null, note: decryptOpt(l.note) }));
+}
+
+/** Waktu pengguna membuka visi (untuk rekomendasi jam membaca visi). */
+export async function loadVisionViews(supabase: Supabase, cycleId: string, sinceIso: string): Promise<string[]> {
+  const { data } = await supabase.from("vision_views").select("viewed_at").eq("cycle_id", cycleId).gte("viewed_at", sinceIso).order("viewed_at");
+  return (data ?? []).map((v) => v.viewed_at as string);
 }

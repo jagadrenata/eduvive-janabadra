@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -43,7 +44,10 @@ export async function register(_: ActionState, formData: FormData): Promise<Acti
     return { error: "Pendaftaran gagal. Coba lagi beberapa saat lagi." };
   }
   // Bila verifikasi email dimatikan di Supabase, sesi langsung ada.
-  if (data.session) redirect("/mulai/visi");
+  if (data.session) {
+    revalidatePath("/", "layout");
+    redirect("/mulai/visi");
+  }
   return { ok: true, message: `Kami mengirim tautan verifikasi ke ${parsed.data.email}. Buka tautan itu untuk mulai menyusun rencana.` };
 }
 
@@ -63,6 +67,8 @@ export async function login(_: ActionState, formData: FormData): Promise<ActionS
     if (error.code === "user_banned") return { error: "Akun ini sedang dinonaktifkan. Hubungi admin." };
     return { error: "Email atau password salah." };
   }
+  // Status login berubah: buang cache router klien agar navbar dan halaman tidak menampilkan status lama.
+  revalidatePath("/", "layout");
   redirect(safeNext(formData.get("next"), "/dashboard"));
 }
 
@@ -81,11 +87,13 @@ export async function resetPassword(_: ActionState, formData: FormData): Promise
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data });
   if (error) return { error: "Tautan reset sudah kedaluwarsa. Minta tautan baru." };
+  revalidatePath("/", "layout");
   redirect("/dashboard");
 }
 
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  revalidatePath("/", "layout");
   redirect("/");
 }

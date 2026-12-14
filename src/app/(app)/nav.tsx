@@ -14,7 +14,8 @@ const ITEMS = [
   { href: "/profil", label: "Profil", icon: UserRound },
 ];
 
-const MOBILE = ["/hari-ini", "/dashboard", "/rencana", "/skor", "/profil"];
+// Urutan bar bawah: "Hari ini" sengaja di tengah sebagai aksi utama harian.
+const MOBILE_SIDE = { left: ["/dashboard", "/rencana"], right: ["/skor", "/profil"] };
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -49,26 +50,62 @@ export function AppNav({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+function MobileItem({ href, pathname }: { href: string; pathname: string }) {
+  const item = ITEMS.find((i) => i.href === href)!;
+  const active = isActive(pathname, href);
+  const Icon = item.icon;
+  return (
+    <li>
+      <Link
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "relative flex min-h-14 flex-col items-center justify-center gap-1 text-[11px]",
+          active ? "font-medium text-primary" : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        {/* Penanda aktif selain warna: garis kecil di atas ikon. */}
+        <span aria-hidden className={cn("absolute top-0 h-0.5 w-8 rounded-full", active ? "bg-primary" : "bg-transparent")} />
+        <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+        {item.label}
+      </Link>
+    </li>
+  );
+}
+
 export function MobileNav() {
   const pathname = usePathname();
+  const todayActive = isActive(pathname, "/hari-ini");
   return (
-    <nav aria-label="Navigasi utama" className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="grid grid-cols-5">
-        {ITEMS.filter((i) => MOBILE.includes(i.href)).map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn("flex min-h-14 flex-col items-center justify-center gap-1 text-[11px]", active ? "font-medium text-primary" : "text-muted-foreground")}
-              >
-                <Icon className="size-5" strokeWidth={1.75} aria-hidden />
-                {label}
-              </Link>
-            </li>
-          );
-        })}
+    <nav
+      aria-label="Navigasi utama"
+      data-bottom-nav
+      className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur lg:hidden"
+    >
+      <ul className="mx-auto grid max-w-md grid-cols-5 items-end">
+        {MOBILE_SIDE.left.map((href) => (
+          <MobileItem key={href} href={href} pathname={pathname} />
+        ))}
+        <li className="flex justify-center">
+          <Link
+            href="/hari-ini"
+            aria-current={todayActive ? "page" : undefined}
+            className="group -mt-7 flex flex-col items-center gap-1 pb-1.5 text-[11px] font-semibold outline-none"
+          >
+            <span
+              className={cn(
+                "grid size-15 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-card transition-transform group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring group-active:scale-95 motion-reduce:transition-none",
+                todayActive && "outline-2 outline-offset-2 outline-primary/40",
+              )}
+            >
+              <CalendarCheck className="size-7" strokeWidth={2} aria-hidden />
+            </span>
+            <span className={todayActive ? "text-primary" : "text-foreground"}>Hari ini</span>
+          </Link>
+        </li>
+        {MOBILE_SIDE.right.map((href) => (
+          <MobileItem key={href} href={href} pathname={pathname} />
+        ))}
       </ul>
     </nav>
   );

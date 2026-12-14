@@ -9,6 +9,9 @@ import { WEEKDAY_SHORT } from "@/lib/constants";
 import { editableDates } from "@/lib/progress";
 import { cycleWeek, formatDate, isoWeekday, itemsForDate, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
+import { loadRecommendations } from "@/lib/recommendations";
+import { localParts } from "@/lib/time";
+import { RecommendationItem } from "@/components/recommendations";
 import { Checklist, type ChecklistItem } from "./checklist";
 
 // Membaca params/searchParams per permintaan; boleh menunggu server.
@@ -62,7 +65,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
 
   const plan = await loadPlan(supabase, cycle.id);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
-  const { data: noteRow } = await supabase.from("daily_notes").select("note").eq("cycle_id", cycle.id).eq("note_date", date).maybeSingle();
+  const [{ data: noteRow }, recs] = await Promise.all([
+    supabase.from("daily_notes").select("note").eq("cycle_id", cycle.id).eq("note_date", date).maybeSingle(),
+    loadRecommendations({ supabase, cycle, plan, logs, timezone: profile.timezone, today }),
+  ]);
+  // Di halaman ini hanya saran yang menyangkut hari ini, paling penting saja.
+  const todayHint = date === today ? recs.insights.find((i) => i.id === "overdue" || i.id === "upcoming" || i.id === "vision") : undefined;
 
   const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
   const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
@@ -75,10 +83,16 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
       evidence_type: t.evidence_type,
       count_target: t.count_target,
       due_label: t.schedule_type === "due_week" ? `Tenggat: akhir minggu ke-${t.due_week}` : null,
+      usual: recs.usual.get(t.id) ?? null,
     }));
 
   const dayLogs = Object.fromEntries(
-    logs.filter((l) => l.log_date === date).map((l) => [l.tactic_id, { done: l.done, count: l.count, note: l.note }]),
+    logs
+      .filter((l) => l.log_date === date)
+      .map((l) => [
+        l.tactic_id,
+        { done: l.done, count: l.count, note: l.note, completedMinutes: l.completed_at ? localParts(l.completed_at, profile.timezone).minutes : null },
+      ]),
   );
 
   return (
@@ -108,8 +122,21 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
         <Lock className="size-3" aria-hidden /> Hari dari minggu yang sudah lewat terkunci agar skor tetap jujur.
       </p>
 
+      {todayHint ? (
+        <RecommendationItem as="div" insight={{ ...todayHint, href: todayHint.href === "#visi" ? "/dashboard#visi" : todayHint.href === "/hari-ini" ? undefined : todayHint.href }} />
+      ) : null}
+
       {items.length ? (
-        <Checklist key={date} date={date} items={items} initialLogs={dayLogs} initialNote={decryptOpt(noteRow?.note)} />
+        <Checklist
+          key={date}
+          date={date}
+          items={items}
+          initialLogs={dayLogs}
+          initialNote={decryptOpt(noteRow?.note)}
+          isToday={date === today}
+          timezone={profile.timezone}
+          nowMinutes={recs.now}
+        />
       ) : (
         <EmptyState text="Tidak ada taktik yang terjadwal di tanggal ini." />
       )}
