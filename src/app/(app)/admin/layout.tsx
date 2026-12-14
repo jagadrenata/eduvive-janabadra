@@ -3,6 +3,9 @@ import { Lock } from "lucide-react";
 import { requireUser } from "@/lib/data";
 import { AdminTabs } from "./tabs";
 
+// Membaca sesi per permintaan; boleh menunggu server (Cache Components).
+export const instant = false;
+
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const { isAdmin } = await requireUser();
   if (!isAdmin) redirect("/dashboard");

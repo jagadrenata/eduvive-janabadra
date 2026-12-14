@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { decrypt, decryptOpt } from "@/lib/crypto";
 import type { EvidenceType, LogEntry, ScheduleType, TacticRule } from "@/lib/schedule";
@@ -46,6 +47,8 @@ const CYCLE_COLUMNS =
 
 /** Pengguna yang login (JWT diverifikasi), atau redirect ke /login. */
 export const requireUser = cache(async () => {
+  // Verifikasi JWT memakai jam sekarang: tandai sebagai data request-time.
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
@@ -91,16 +94,24 @@ export async function requireActiveCycle(): Promise<Cycle & { start_date: string
   return cycle as Cycle & { start_date: string };
 }
 
-/** Draf siklus untuk wizard; dibuat bila belum ada. */
-export async function getOrCreateDraft(): Promise<Cycle> {
+/**
+ * Draf siklus untuk wizard; dibuat bila belum ada.
+ * Di-cache per request karena layout dan halaman wizard memanggilnya bersamaan.
+ */
+export const getOrCreateDraft = cache(async (): Promise<Cycle> => {
   const { supabase } = await requireUser();
   const current = await getCurrentCycle();
   if (current?.status === "active") redirect("/dashboard");
   if (current) return current;
   const { data, error } = await supabase.from("cycles").insert({}).select(CYCLE_COLUMNS).single<Cycle>();
-  if (error || !data) throw new Error("Gagal membuat draf rencana.");
-  return decryptCycle(data);
-}
+  if (data) return decryptCycle(data);
+  // 23505: request lain (tab kedua, klik ganda) sudah membuat draf; pakai yang itu.
+  if (error?.code === "23505") {
+    const { data: existing } = await supabase.from("cycles").select(CYCLE_COLUMNS).eq("status", "draft").maybeSingle<Cycle>();
+    if (existing) return decryptCycle(existing);
+  }
+  throw new Error("Gagal membuat draf rencana.");
+});
 
 type RawTactic = Omit<Tactic, "title"> & { title: string };
 

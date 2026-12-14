@@ -2,6 +2,9 @@ import { Logo } from "@/components/common";
 import { getOrCreateDraft } from "@/lib/data";
 import { WizardSteps } from "./wizard-steps";
 
+// Membaca sesi per permintaan; boleh menunggu server (Cache Components).
+export const instant = false;
+
 export default async function WizardLayout({ children }: LayoutProps<"/mulai">) {
   const cycle = await getOrCreateDraft();
   return (

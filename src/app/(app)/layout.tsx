@@ -3,6 +3,9 @@ import { getProfile, requireUser } from "@/lib/data";
 import { logout } from "../(auth)/actions";
 import { AppNav, MobileNav } from "./nav";
 
+// Membaca sesi per permintaan; boleh menunggu server (Cache Components).
+export const instant = false;
+
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { email, isAdmin } = await requireUser();
   const profile = await getProfile();
