@@ -1,0 +1,69 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Eye } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { logVisionView, updateMetric } from "../actions";
+
+export function VisionDialog({ horizon, visions }: { horizon: string; visions: { area: string; long: string; short: string }[] }) {
+  return (
+    <Dialog onOpenChange={(open) => open && void logVisionView()}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Eye aria-hidden /> Baca visi lengkap
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Visimu</DialogTitle>
+          <DialogDescription>Visi {horizon} dan visi 12 minggu. Membacanya rutin membantu menjaga alasan di balik taktik harian.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          {visions.map((v) => (
+            <section key={v.area} className="grid gap-1.5 rounded-lg border p-4">
+              <h3 className="font-semibold">{v.area}</h3>
+              <p className="whitespace-pre-line text-sm">{v.long}</p>
+              <p className="text-sm">
+                <span className="font-medium text-primary">12 minggu:</span> {v.short}
+              </p>
+            </section>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function MetricEditor({ goalId, current, unit }: { goalId: string; current: number | null; unit: string }) {
+  const [value, setValue] = useState(current === null ? "" : String(current));
+  const [pending, startTransition] = useTransition();
+  return (
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const parsed = value.trim() === "" ? null : Number(value.replace(",", "."));
+        if (parsed !== null && Number.isNaN(parsed)) return toast.error("Masukkan angka.");
+        startTransition(async () => {
+          const result = await updateMetric(goalId, parsed);
+          if (result.ok) toast.success("Nilai terbaru tersimpan.");
+          else toast.error(result.error);
+        });
+      }}
+    >
+      <div className="grid gap-1">
+        <Label htmlFor={`metric-${goalId}`} className="text-xs font-normal text-muted-foreground">
+          Nilai sekarang {unit ? `(${unit})` : ""}
+        </Label>
+        <Input id={`metric-${goalId}`} inputMode="decimal" className="h-9 w-24" value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending}>
+        Perbarui
+      </Button>
+    </form>
+  );
+}

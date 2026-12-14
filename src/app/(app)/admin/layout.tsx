@@ -1,0 +1,22 @@
+import { redirect } from "next/navigation";
+import { Lock } from "lucide-react";
+import { requireUser } from "@/lib/data";
+import { AdminTabs } from "./tabs";
+
+export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
+  const { isAdmin } = await requireUser();
+  if (!isAdmin) redirect("/dashboard");
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-3 border-b pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Halaman ini hanya menampilkan metadata akun. Visi, target, taktik, catatan, dan refleksi pengguna terenkripsi dan tidak bisa dibuka dari sini.
+        </p>
+        <AdminTabs />
+      </div>
+      {children}
+    </div>
+  );
+}

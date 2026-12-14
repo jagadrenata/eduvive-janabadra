@@ -1,0 +1,205 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Check, Minus, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import type { EvidenceType } from "@/lib/schedule";
+import { saveDailyNote, setLog } from "./actions";
+
+export type ChecklistItem = {
+  id: string;
+  title: string;
+  goal: string;
+  evidence_type: EvidenceType;
+  count_target: number | null;
+  due_label: string | null;
+};
+
+type LogState = { done: boolean; count: number; note: string };
+
+export function Checklist({ date, items, initialLogs, initialNote }: {
+  date: string;
+  items: ChecklistItem[];
+  initialLogs: Record<string, LogState>;
+  initialNote: string;
+}) {
+  const [logs, setLogs] = useState<Record<string, LogState>>(initialLogs);
+  const [, startTransition] = useTransition();
+
+  const doneCount = items.filter((i) => logs[i.id]?.done).length;
+  const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+  const groups = Array.from(new Set(items.map((i) => i.goal)));
+
+  function save(item: ChecklistItem, patch: Partial<LogState>, payload: { done?: boolean; count?: number; note?: string }) {
+    const previous = logs[item.id];
+    // Optimistic update: tampilkan perubahan dulu, kembalikan bila gagal.
+    setLogs((l) => {
+      const current = l[item.id] ?? { done: false, count: 0, note: "" };
+      const next = { ...current, ...patch };
+      if (item.evidence_type === "count") next.done = next.count >= (item.count_target ?? 1);
+      if (item.evidence_type === "note" && patch.note !== undefined) next.done = patch.note.trim().length > 0;
+      return { ...l, [item.id]: next };
+    });
+    startTransition(async () => {
+      const result = await setLog({ tactic_id: item.id, date, ...payload });
+      if (!result.ok) {
+        setLogs((l) => ({ ...l, [item.id]: previous ?? { done: false, count: 0, note: "" } }));
+        toast.error(result.error);
+      }
+    });
+  }
+
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-2 rounded-xl border bg-card p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm">
+            <strong className="text-2xl font-semibold tabular">{doneCount}</strong> dari <span className="tabular">{items.length}</span> taktik selesai
+          </p>
+          <p className="text-sm font-medium tabular" aria-hidden>
+            {percent}%
+          </p>
+        </div>
+        <Progress value={percent} aria-label={`Kemajuan hari ini ${percent} persen`} />
+      </div>
+
+      {groups.map((goal) => (
+        <section key={goal} className="grid gap-2" aria-label={goal}>
+          <h2 className="text-sm font-medium text-muted-foreground">{goal}</h2>
+          <ul className="divide-y rounded-xl border bg-card">
+            {items
+              .filter((i) => i.goal === goal)
+              .map((item) => {
+                const log = logs[item.id] ?? { done: false, count: 0, note: "" };
+                return (
+                  <li key={item.id} className="grid gap-2 p-3 sm:px-4">
+                    <div className="flex items-center gap-3">
+                      {item.evidence_type === "check" ? (
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={log.done}
+                          aria-label={item.title}
+                          onClick={() => save(item, { done: !log.done }, { done: !log.done })}
+                          className={cn(
+                            "grid size-11 shrink-0 place-items-center rounded-lg border-2 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            log.done ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-primary/60",
+                          )}
+                        >
+                          {log.done ? <Check className="size-5" aria-hidden /> : null}
+                        </button>
+                      ) : (
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "grid size-11 shrink-0 place-items-center rounded-lg border-2",
+                            log.done ? "border-primary bg-primary text-primary-foreground" : "border-dashed border-input text-muted-foreground",
+                          )}
+                        >
+                          {log.done ? <Check className="size-5" /> : null}
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className={cn("text-sm font-medium", log.done && "text-muted-foreground line-through decoration-1")}>{item.title}</p>
+                        {item.due_label ? <p className="text-xs text-muted-foreground">{item.due_label}</p> : null}
+                        {item.evidence_type !== "check" ? (
+                          <p className="sr-only" aria-live="polite">
+                            {log.done ? "Selesai" : "Belum selesai"}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      {item.evidence_type === "count" ? (
+                        <div className="flex items-center gap-1" role="group" aria-label={`Hitungan ${item.title}`}>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-lg"
+                            onClick={() => save(item, { count: Math.max(0, log.count - 1) }, { count: Math.max(0, log.count - 1) })}
+                            disabled={log.count === 0}
+                            aria-label="Kurangi satu"
+                          >
+                            <Minus aria-hidden />
+                          </Button>
+                          <span className="w-12 text-center text-sm tabular" aria-live="polite">
+                            {log.count}/{item.count_target}
+                          </span>
+                          <Button type="button" variant="outline" size="icon-lg" onClick={() => save(item, { count: log.count + 1 }, { count: log.count + 1 })} aria-label="Tambah satu">
+                            <Plus aria-hidden />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {item.evidence_type === "note" ? (
+                      <NoteField
+                        id={`note-${item.id}`}
+                        label={`Catatan bukti untuk ${item.title}`}
+                        initial={log.note}
+                        onSave={(note) => save(item, { note }, { note })}
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
+      ))}
+
+      <DailyNote date={date} initial={initialNote} />
+    </div>
+  );
+}
+
+function NoteField({ id, label, initial, onSave }: { id: string; label: string; initial: string; onSave: (note: string) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div className="grid gap-1.5 pl-14">
+      <Label htmlFor={id} className="sr-only">
+        {label}
+      </Label>
+      <Textarea
+        id={id}
+        rows={2}
+        value={value}
+        placeholder="Tulis buktinya, misalnya topik yang dipelajari."
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => value !== initial && onSave(value)}
+      />
+    </div>
+  );
+}
+
+function DailyNote({ date, initial }: { date: string; initial: string }) {
+  const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="daily-note">Catatan hari ini (opsional)</Label>
+      <Textarea id="daily-note" rows={3} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Apa yang menghambat atau membantu hari ini?" />
+      <Button
+        type="button"
+        variant="outline"
+        className="justify-self-start"
+        disabled={pending || value === saved}
+        onClick={() =>
+          startTransition(async () => {
+            const result = await saveDailyNote(date, value);
+            if (result.ok) {
+              setSaved(value);
+              toast.success("Catatan tersimpan.");
+            } else toast.error(result.error);
+          })
+        }
+      >
+        Simpan catatan
+      </Button>
+    </div>
+  );
+}

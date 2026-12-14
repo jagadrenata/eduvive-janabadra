@@ -1,0 +1,151 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { decrypt, decryptOpt } from "@/lib/crypto";
+import type { EvidenceType, LogEntry, ScheduleType, TacticRule } from "@/lib/schedule";
+
+export type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+export type Cycle = {
+  id: string;
+  status: "draft" | "active" | "review" | "archived";
+  wizard_step: number;
+  long_term_horizon: string;
+  long_term_until: string | null;
+  start_date: string | null;
+  vision_review_frequency: "daily" | "weekly" | null;
+  commitment_signed_at: string | null;
+  accountability_actions: string | null;
+  partner_name: string | null;
+  partner_email: string | null;
+  commitment_name: string | null;
+};
+
+export type Vision = { id: string; area: string; long_term_text: string; twelve_week_text: string; sort_order: number };
+
+export type Goal = {
+  id: string;
+  vision_id: string | null;
+  title: string;
+  why_important: string;
+  what_changes: string;
+  metric_start: number | null;
+  metric_target: number | null;
+  metric_current: number | null;
+  metric_unit: string | null;
+  sort_order: number;
+};
+
+export type Tactic = TacticRule & { goal_id: string; title: string; sort_order: number };
+
+export type Plan = { visions: Vision[]; goals: Goal[]; tactics: Tactic[]; answers: Record<number, string> };
+
+const CYCLE_COLUMNS =
+  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, accountability_actions, partner_name, partner_email, commitment_name";
+
+/** Pengguna yang login (JWT diverifikasi), atau redirect ke /login. */
+export const requireUser = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) redirect("/login");
+  const role = (claims.app_metadata as { role?: string } | undefined)?.role;
+  return { supabase, userId: claims.sub, email: (claims.email as string | undefined) ?? "", isAdmin: role === "admin" };
+});
+
+export const getProfile = cache(async () => {
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("profiles").select("full_name, timezone").eq("id", userId).maybeSingle();
+  return { full_name: data?.full_name ?? "", timezone: data?.timezone ?? "Asia/Jakarta" };
+});
+
+function decryptCycle(row: Cycle): Cycle {
+  return {
+    ...row,
+    accountability_actions: decryptOpt(row.accountability_actions),
+    partner_name: decryptOpt(row.partner_name),
+    partner_email: decryptOpt(row.partner_email),
+    commitment_name: decryptOpt(row.commitment_name),
+  };
+}
+
+/** Siklus aktif, atau draf bila belum ada yang aktif. */
+export const getCurrentCycle = cache(async (): Promise<Cycle | null> => {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("cycles")
+    .select(CYCLE_COLUMNS)
+    .in("status", ["active", "draft"])
+    .order("status", { ascending: true }) // enum: draft < active → urutkan ulang di bawah
+    .returns<Cycle[]>();
+  if (!data?.length) return null;
+  const active = data.find((c) => c.status === "active");
+  return decryptCycle(active ?? data[0]);
+});
+
+/** Siklus aktif wajib ada; bila belum, arahkan ke wizard. */
+export async function requireActiveCycle(): Promise<Cycle & { start_date: string }> {
+  const cycle = await getCurrentCycle();
+  if (!cycle || cycle.status !== "active" || !cycle.start_date) redirect("/mulai/visi");
+  return cycle as Cycle & { start_date: string };
+}
+
+/** Draf siklus untuk wizard; dibuat bila belum ada. */
+export async function getOrCreateDraft(): Promise<Cycle> {
+  const { supabase } = await requireUser();
+  const current = await getCurrentCycle();
+  if (current?.status === "active") redirect("/dashboard");
+  if (current) return current;
+  const { data, error } = await supabase.from("cycles").insert({}).select(CYCLE_COLUMNS).single<Cycle>();
+  if (error || !data) throw new Error("Gagal membuat draf rencana.");
+  return decryptCycle(data);
+}
+
+type RawTactic = Omit<Tactic, "title"> & { title: string };
+
+export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Plan> {
+  const [visions, goals, tactics, answers] = await Promise.all([
+    supabase.from("visions").select("id, area, long_term_text, twelve_week_text, sort_order").eq("cycle_id", cycleId).order("sort_order"),
+    supabase
+      .from("goals")
+      .select("id, vision_id, title, why_important, what_changes, metric_start, metric_target, metric_current, metric_unit, sort_order")
+      .eq("cycle_id", cycleId)
+      .order("sort_order"),
+    supabase
+      .from("tactics")
+      .select("id, goal_id, title, schedule_type, weekdays, due_week, evidence_type, count_target, active_from, active_until, sort_order")
+      .eq("cycle_id", cycleId)
+      .order("sort_order"),
+    supabase.from("ownership_answers").select("question_no, answer").eq("cycle_id", cycleId),
+  ]);
+
+  return {
+    visions: (visions.data ?? []).map((v) => ({
+      ...v,
+      long_term_text: decryptOpt(v.long_term_text),
+      twelve_week_text: decryptOpt(v.twelve_week_text),
+    })),
+    goals: (goals.data ?? []).map((g) => ({
+      ...g,
+      title: decrypt(g.title),
+      why_important: decryptOpt(g.why_important),
+      what_changes: decryptOpt(g.what_changes),
+    })),
+    tactics: ((tactics.data ?? []) as RawTactic[]).map((t) => ({
+      ...t,
+      schedule_type: t.schedule_type as ScheduleType,
+      evidence_type: t.evidence_type as EvidenceType,
+      title: decrypt(t.title),
+    })),
+    answers: Object.fromEntries((answers.data ?? []).map((a) => [a.question_no, decryptOpt(a.answer)])),
+  };
+}
+
+export type LogWithNote = LogEntry & { note: string };
+
+export async function loadLogs(supabase: Supabase, tacticIds: string[]): Promise<LogWithNote[]> {
+  if (!tacticIds.length) return [];
+  const { data } = await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note").in("tactic_id", tacticIds);
+  return (data ?? []).map((l) => ({ ...l, note: decryptOpt(l.note) }));
+}
