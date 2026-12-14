@@ -17,7 +17,7 @@ export function WeekChart({ scores, currentWeek }: { scores: WeekScore[]; curren
   return (
     <figure className="grid gap-2">
       <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-labelledby="chart-title">
-        <title id="chart-title">Skor eksekusi minggu 1 sampai 12 dengan target {TARGET_SCORE} persen</title>
+        <title id="chart-title">{`Skor eksekusi minggu 1 sampai 12 dengan target ${TARGET_SCORE} persen`}</title>
         {[0, 50, 100].map((v) => (
           <g key={v}>
             <line x1={left} x2={width} y1={y(v)} y2={y(v)} stroke="var(--border)" />
