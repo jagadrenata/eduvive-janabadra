@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { Clock, Lock } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
@@ -10,7 +10,8 @@ import { editableDates } from "@/lib/progress";
 import { cycleWeek, formatDate, isoWeekday, itemsForDate, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
-import { localParts } from "@/lib/time";
+import { formatClock, localParts } from "@/lib/time";
+import { parseStartMinutes } from "@/lib/commitment";
 import { RecommendationItem } from "@/components/recommendations";
 import { Checklist, type ChecklistItem } from "./checklist";
 
@@ -84,7 +85,17 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
       count_target: t.count_target,
       due_label: t.schedule_type === "due_week" ? `Tenggat: akhir minggu ke-${t.due_week}` : null,
       usual: recs.usual.get(t.id) ?? null,
+      startMinutes: parseStartMinutes(t.start_time),
     }));
+
+  const habitTop =
+    currentWeek >= 2
+      ? plan.tactics
+          .filter((t) => recs.usual.has(t.id))
+          .map((t) => ({ id: t.id, title: t.title, goal: goalTitle.get(t.goal_id) ?? "Target", minutes: recs.usual.get(t.id)! }))
+          .sort((a, b) => a.minutes - b.minutes)
+          .slice(0, 3)
+      : [];
 
   const dayLogs = Object.fromEntries(
     logs
@@ -124,6 +135,32 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
 
       {todayHint ? (
         <RecommendationItem as="div" insight={{ ...todayHint, href: todayHint.href === "#visi" ? "/dashboard#visi" : todayHint.href === "/hari-ini" ? undefined : todayHint.href }} />
+      ) : null}
+
+      {currentWeek >= 2 ? (
+        <section className="grid gap-2 rounded-xl border bg-card p-4" aria-labelledby="pola-kebiasaan">
+          <h2 id="pola-kebiasaan" className="flex items-center gap-2 font-semibold">
+            <Clock className="size-4 text-primary" aria-hidden /> Pola kebiasaan &amp; jam yang disarankan (mulai minggu ke-2)
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Dari rata-rata jam penyelesaian taktikmu 4 minggu terakhir. Statistik deterministik dari log sendiri, bukan AI generatif. Jam pada tiap taktik di bawah adalah hasil pemetaan ini.
+          </p>
+          {habitTop.length ? (
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {habitTop.map((h) => (
+                <li key={h.id} className="rounded-lg border bg-background/40 p-3 text-sm">
+                  <p className="text-xs text-muted-foreground">{h.goal}</p>
+                  <p className="font-medium">{h.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Biasanya selesai sekitar <strong className="text-foreground tabular">{formatClock(h.minutes)}</strong>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Pola jam belum terbaca. Isi jam selesai taktik secara konsisten agar saran jam muncul.</p>
+          )}
+        </section>
       ) : null}
 
       {items.length ? (

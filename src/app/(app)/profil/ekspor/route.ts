@@ -4,8 +4,18 @@ import { requireUser } from "@/lib/data";
 
 /** Ekspor seluruh data pengguna dalam bentuk terdekripsi (PRD F13.8). */
 const ENCRYPTED: Record<string, string[]> = {
-  cycles: ["accountability_actions", "partner_name", "partner_email", "commitment_name"],
+  cycles: [
+    "accountability_actions",
+    "partner_name",
+    "partner_email",
+    "commitment_name",
+    "vision_free_text",
+    "meeting_schedule",
+    "meeting_link",
+  ],
   visions: ["long_term_text", "twelve_week_text"],
+  vision_nodes: ["text"],
+  vision_links: ["label"],
   ownership_answers: ["answer"],
   goals: ["title", "why_important", "what_changes"],
   tactics: ["title"],
@@ -14,7 +24,31 @@ const ENCRYPTED: Record<string, string[]> = {
   weekly_reviews: ["intentions", "successful_techniques", "encouragement"],
 };
 
-const TABLES = ["profiles", "cycles", "visions", "ownership_answers", "goals", "tactics", "tactic_logs", "daily_notes", "weekly_reviews", "vision_views", "share_links"];
+// Include newer tables (own rows only via RLS) so "ekspor seluruh data" covers F14–F20.
+const TABLES = [
+  "profiles",
+  "user_preferences",
+  "cycles",
+  "visions",
+  "vision_nodes",
+  "vision_links",
+  "ownership_answers",
+  "goals",
+  "tactics",
+  "tactic_logs",
+  "daily_notes",
+  "weekly_reviews",
+  "vision_views",
+  "checkins",
+  "wallets",
+  "wallet_ledger",
+  "stakes",
+  "stake_allocations",
+  "forfeitures",
+  "payouts",
+  "withdrawals",
+  "share_links",
+];
 
 export async function GET() {
   const { supabase, email } = await requireUser();

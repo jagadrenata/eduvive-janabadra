@@ -25,6 +25,11 @@ export function localParts(instant: string | number | Date, timeZone: string): {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+/** Tanggal dan menit lokal saat ini di zona pengguna; dipanggil dari server component agar aturan purity terpisah dari render. */
+export function currentLocalParts(timeZone: string): { date: string; minutes: number } {
+  return localParts(Date.now(), timeZone);
+}
+
 /** Waktu UTC (ISO) untuk jam dinding `HH:MM` pada tanggal tertentu di zona waktu pengguna. */
 export function zonedToUtcIso(date: string, clock: string, timeZone: string): string {
   const [y, m, d] = date.split("-").map(Number);

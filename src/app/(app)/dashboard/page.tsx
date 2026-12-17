@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, CircleCheck, NotebookPen } from "lucide-react";
+import { CalendarCheck, CircleCheck, Clock, ExternalLink, Flame, Handshake, Network, NotebookPen, Quote, Users, Wallet } from "lucide-react";
 import { PageHeader, ScoreBadge } from "@/components/common";
 import { WeekChart } from "@/components/week-chart";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { getPreferencesOptional } from "@/lib/preferences";
 import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
-import { horizonLabel } from "@/lib/constants";
+import { CHECKIN_TARGET_SECONDS, dailyQuote, horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
-import { cycleWeek, formatDate, isoWeekday, itemsForDate, mondayOf, todayIn, weekRange, WEEKS, weekScore } from "@/lib/schedule";
+import { addDays, cycleWeek, formatDate, isoWeekday, itemsForDate, mondayOf, todayIn, weekRange, WEEKS, weekScore } from "@/lib/schedule";
+import { compareTacticKeys, greenLevel, parseStartMinutes, tacticSortKey } from "@/lib/commitment";
+import { ENTRY_LABEL, loadCheckins, loadParticipants, loadWallet, rupiah } from "@/lib/wallet";
+import { formatClock } from "@/lib/time";
+import { cn } from "@/lib/utils";
 import { MetricEditor, VisionDialog } from "./widgets";
+import { MeetingNoteForm, TodayTopTactics, type TodayTactic } from "./commitment-widgets";
 import { loadRecommendations } from "@/lib/recommendations";
 import { Recommendations } from "@/components/recommendations";
 
@@ -30,7 +36,7 @@ function Stat({ label, children, hint }: { label: string; children: React.ReactN
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const cycle = await requireActiveCycle();
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
   const start = cycle.start_date;
@@ -52,13 +58,65 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     .select("id", { count: "exact", head: true })
     .eq("cycle_id", cycle.id)
     .gte("viewed_at", `${mondayOf(today)}T00:00:00`);
-  const [{ data: reviews }, recs] = await Promise.all([
+  const [{ data: reviews }, recs, wallet, participants, preferences, checkins] = await Promise.all([
     supabase.from("weekly_reviews").select("week_no, submitted_at").eq("cycle_id", cycle.id),
     loadRecommendations({ supabase, cycle, plan, logs, timezone: profile.timezone, today }),
+    loadWallet(supabase, userId, 20),
+    loadParticipants(supabase),
+    getPreferencesOptional(),
+    loadCheckins(supabase, userId, start, addDays(start, WEEKS * 7 - 1)),
   ]);
   const reviewedWeeks = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
   const pendingReview = inCycle && (isoWeekday(today) === 7 ? week : week - 1);
   const needsReview = typeof pendingReview === "number" && pendingReview >= 1 && !reviewedWeeks.has(pendingReview);
+  // Pengingat evaluasi mingguan mulai 3 hari sebelum tenggat Minggu (Kamis–Minggu), PRD F16.7.
+  const showReviewReminder = needsReview && isoWeekday(today) >= 4;
+
+  const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
+  const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
+  const sortedToday: TodayTactic[] = todayItems
+    .map((t) => ({
+      t,
+      key: tacticSortKey({
+        usual: recs.usual.get(t.id) ?? null,
+        startTime: t.start_time ?? null,
+        goalOrder: goalOrder.get(t.goal_id) ?? 0,
+        sortOrder: t.sort_order,
+      }),
+    }))
+    .sort((a, b) => compareTacticKeys(a.key, b.key))
+    .map(({ t }) => {
+      const usual = recs.usual.get(t.id) ?? null;
+      const startMinutes = parseStartMinutes(t.start_time);
+      return {
+        id: t.id,
+        title: t.title,
+        goal: goalTitle.get(t.goal_id) ?? "Target",
+        done: logs.some((l) => l.tactic_id === t.id && l.log_date === today && l.done),
+        timeLabel: usual !== null ? `Biasanya selesai sekitar pukul ${formatClock(usual)}` : startMinutes !== null ? `Jam mulai ${formatClock(startMinutes)}` : null,
+      };
+    });
+
+  // Pemetaan kebiasaan mulai minggu ke-2 (PRD F16.4): 3 taktik dengan jam penyelesaian paling terbaca.
+  const habitTop =
+    inCycle && week >= 2
+      ? plan.tactics
+          .filter((t) => recs.usual.has(t.id))
+          .map((t) => ({ id: t.id, title: t.title, goal: goalTitle.get(t.goal_id) ?? "Target", minutes: recs.usual.get(t.id)! }))
+          .sort((a, b) => a.minutes - b.minutes)
+          .slice(0, 3)
+      : [];
+
+  const greenWeeks = Array.from({ length: WEEKS }, (_, wi) => ({
+    week: wi + 1,
+    cells: Array.from({ length: 7 }, (_, di) => {
+      const date = addDays(start, wi * 7 + di);
+      const seconds = checkins.get(date) ?? 0;
+      return { date, seconds, level: greenLevel(seconds), future: date > today };
+    }),
+  }));
+
+  const quote = preferences.daily_quote ? dailyQuote(today) : null;
 
   const description = inCycle
     ? `${formatDate(weekRange(start, week).start)} – ${formatDate(weekRange(start, week).end, true)} · ${daysLeft ? `${daysLeft} hari lagi minggu ini` : "hari terakhir minggu ini"}`
@@ -94,6 +152,262 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </p>
       ) : null}
 
+      {showReviewReminder ? (
+        <section role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/50 bg-warning/10 p-4" aria-label="Pengingat evaluasi mingguan">
+          <div className="flex items-start gap-2">
+            <NotebookPen className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            <div className="grid gap-0.5 text-sm">
+              <p className="font-medium">Pengingat evaluasi mingguan (format PPM)</p>
+              <p className="text-muted-foreground">
+                Tenggat hari Minggu. Refleksi minggu {pendingReview} belum terisi; luangkan beberapa menit untuk menulis laporan individual, niat, dan teknik yang sukses.
+              </p>
+            </div>
+          </div>
+          <Button asChild size="sm">
+            <Link href={`/refleksi/${pendingReview}`}>Tulis refleksi</Link>
+          </Button>
+        </section>
+      ) : null}
+
+      {/* (a) Saldo pertaruhan tersisa dan jumlah peserta (PRD F15.9, F16.2). */}
+      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="saldo">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-1">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Wallet className="size-3.5" aria-hidden /> Saldo pertaruhan tersisa
+            </p>
+            <p className="text-3xl font-semibold tabular">{rupiah(wallet.balance)}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Users className="size-3.5" aria-hidden /> {participants} peserta taruhan aktif
+            </p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dompet">Buka dompet dan mutasi</Link>
+          </Button>
+        </div>
+        {wallet.entries.length ? (
+          <details className="rounded-lg border bg-background/50 p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Lihat mutasi terbaru</summary>
+            <ul className="mt-2 grid gap-1.5">
+              {wallet.entries.slice(0, 3).map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {ENTRY_LABEL[entry.entry_type] ?? entry.entry_type}{" "}
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(entry.created_at).toLocaleDateString("id-ID", { dateStyle: "medium" })}
+                    </span>
+                  </span>
+                  <span className={cn("tabular font-medium", entry.amount > 0 ? "text-success" : "text-destructive")}>
+                    {entry.amount > 0 ? "+" : "−"}
+                    {rupiah(Math.abs(entry.amount))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link href="/dompet#mutasi" className="mt-2 inline-block text-xs text-primary underline-offset-4 hover:underline">
+              Lihat semua mutasi dan detailnya
+            </Link>
+          </details>
+        ) : (
+          <p className="text-sm text-muted-foreground">Belum ada mutasi. Setoran taruhan yang lunas akan tercatat di buku besar dompet.</p>
+        )}
+      </section>
+
+      {/* (b) 3 taktik teratas hari ini + "dan lihat N lainnya". */}
+      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="taktik-hari-ini">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid gap-0.5">
+            <h2 id="taktik-hari-ini" className="font-semibold">
+              Taktik yang harus diselesaikan hari ini
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Diurutkan dari jam penyelesaian yang dipelajari, lalu jam mulai taktik, lalu prioritas target. {todayDone}/{todayItems.length} selesai.
+            </p>
+          </div>
+          {inCycle ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/hari-ini">
+                <CalendarCheck aria-hidden /> Buka checklist
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+        {inCycle ? (
+          sortedToday.length ? (
+            <TodayTopTactics items={sortedToday} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Tidak ada taktik terjadwal hari ini.</p>
+          )
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {week < 1 ? `Siklus dimulai ${formatDate(start, true)}.` : "Dua belas minggu selesai. Tidak ada taktik terjadwal."}
+          </p>
+        )}
+      </section>
+
+      {/* (c) Kata motivasi harian dari daftar kurasi internal. */}
+      {quote ? (
+        <section className="flex items-start gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-label="Kata motivasi harian">
+          <Quote className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+          <div className="grid gap-1">
+            <p className="text-xs font-medium text-muted-foreground">Kata motivasi hari ini</p>
+            <p className="text-base font-medium">{quote}</p>
+            <Link href="/pengaturan/tampilan" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+              Bisa dimatikan di Pengaturan tampilan
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {/* (d) Visi 12 minggu dalam bentuk list. */}
+      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="visi-ringkas">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="visi-ringkas" className="font-semibold">
+            Visi 12 minggu
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/peta-visi">
+                <Network aria-hidden /> Peta visi
+              </Link>
+            </Button>
+            <VisionDialog
+              horizon={horizonLabel(cycle.long_term_horizon, cycle.long_term_until)}
+              visions={plan.visions.map((v) => ({ area: v.area, long: v.long_term_text, short: v.twelve_week_text }))}
+            />
+          </div>
+        </div>
+        <ul className="grid gap-2 text-sm">
+          {plan.visions.map((v) => (
+            <li key={v.id}>
+              <span className="font-medium">{v.area}:</span> {v.twelve_week_text}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">
+          Dibuka {viewsThisWeek ?? 0} kali minggu ini · rencanamu {cycle.vision_review_frequency === "weekly" ? "setiap minggu" : "setiap hari"}
+        </p>
+      </section>
+
+      {/* (e) Kotak hijau gaya GitHub commit, 12 minggu × 7 hari. */}
+      <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="kotak-hijau">
+        <div className="grid gap-1">
+          <h2 id="kotak-hijau" className="font-semibold">
+            Kotak hijau 12 minggu
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Kotak suatu hari terisi hijau bila kamu membuka aplikasi di jendela pagi 05.00–09.00 dan tinggal minimal 5 menit ({CHECKIN_TARGET_SECONDS} detik aktif). Tanpa itu, kotak hari tersebut kosong.
+          </p>
+        </div>
+        <div className="overflow-x-auto pb-1">
+          <ol className="flex min-w-max gap-1" aria-label="Kalender kotak hijau 12 minggu">
+            {greenWeeks.map((w) => (
+              <li key={w.week} className="grid gap-1">
+                <span className="sr-only">Minggu {w.week}</span>
+                <ol className="grid grid-rows-7 gap-1">
+                  {w.cells.map((cell) => {
+                    const minutes = Math.floor(cell.seconds / 60);
+                    const label = `${formatDate(cell.date, true)}: ${
+                      cell.future ? "belum tiba" : cell.level > 0 ? `${minutes} menit aktif di pagi hari, kotak hijau` : "kurang dari 5 menit aktif di pagi hari"
+                    }`;
+                    return (
+                      <li
+                        key={cell.date}
+                        title={label}
+                        aria-label={label}
+                        className={cn(
+                          "size-3.5 rounded-sm border sm:size-4",
+                          cell.future
+                            ? "border-dashed bg-transparent"
+                            : cell.level === 0
+                              ? "border-border bg-muted"
+                              : cell.level === 1
+                                ? "border-success/40 bg-success/30"
+                                : cell.level === 2
+                                  ? "border-success/60 bg-success/60"
+                                  : "border-success bg-success",
+                        )}
+                      />
+                    );
+                  })}
+                </ol>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <span>Sedikit</span>
+            {[0, 1, 2, 3].map((l) => (
+              <span
+                key={l}
+                aria-hidden
+                className={cn(
+                  "size-3 rounded-sm border",
+                  l === 0 ? "bg-muted" : l === 1 ? "bg-success/30" : l === 2 ? "bg-success/60" : "bg-success",
+                )}
+              />
+            ))}
+            <span>Banyak</span>
+          </span>
+          <span>· Hanya hari yang terbuka ≥ 5 menit di pagi hari yang mendapat kotak.</span>
+        </div>
+
+        {habitTop.length ? (
+          <div className="grid gap-2 border-t pt-4">
+            <h3 className="flex items-center gap-2 text-sm font-medium">
+              <Flame className="size-4 text-primary" aria-hidden /> Pola kebiasaanmu (mulai minggu ke-2)
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Rata-rata jam penyelesaian per taktik dari log 4 minggu terakhir. Analisis statistik deterministik dari datamu sendiri, bukan AI generatif.
+            </p>
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {habitTop.map((h, i) => (
+                <li key={h.id} className="rounded-lg border bg-background/50 p-3 text-sm">
+                  <p className="text-xs text-muted-foreground">
+                    #{i + 1} · {h.goal}
+                  </p>
+                  <p className="font-medium">{h.title}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Clock className="size-3" aria-hidden /> Biasanya selesai sekitar <strong className="text-foreground tabular">{formatClock(h.minutes)}</strong>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : inCycle && week < 2 ? (
+          <p className="border-t pt-4 text-xs text-muted-foreground">
+            Pemetaan kebiasaan mulai muncul di minggu ke-2 setelah ada data jam penyelesaian taktik.
+          </p>
+        ) : null}
+      </section>
+
+      {/* Pertemuan pertanggungjawaban mingguan opsional (PRD F16.8). */}
+      {cycle.partner_name ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="pertemuan">
+          <div className="flex items-start gap-2">
+            <Handshake className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+            <div className="grid gap-1">
+              <h2 id="pertemuan" className="font-semibold">
+                Pertemuan pertanggungjawaban mingguan
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Partner: {cycle.partner_name}. Opsional: atur pertemuan santai untuk sharing, saling menguatkan, dan mengingatkan target 12 minggu.
+              </p>
+            </div>
+          </div>
+          {cycle.meeting_schedule ? <p className="whitespace-pre-line rounded-lg bg-muted/50 p-3 text-sm">{cycle.meeting_schedule}</p> : null}
+          {cycle.meeting_link ? (
+            <Button asChild variant="outline" size="sm" className="justify-self-start">
+              <a href={cycle.meeting_link} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden /> Buka tautan pertemuan
+              </a>
+            </Button>
+          ) : null}
+          <MeetingNoteForm initialSchedule={cycle.meeting_schedule ?? ""} initialLink={cycle.meeting_link ?? ""} />
+        </section>
+      ) : null}
+
       <Recommendations insights={recs.insights.slice(0, 3)} caption="Disusun dari pola kebiasaanmu 4 minggu terakhir" />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan">
@@ -124,67 +438,54 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <WeekChart scores={scores} currentWeek={week} />
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <section className="grid content-start gap-3" aria-labelledby="target">
+      <section className="grid content-start gap-3" aria-labelledby="target">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="target" className="font-semibold">
             Target 12 minggu
           </h2>
-          <ul className="grid gap-3">
-            {plan.goals.map((g) => {
-              const own = plan.tactics.filter((t) => t.goal_id === g.id);
-              const ws = inCycle ? weekScore(own, logs, start, week, today) : null;
-              const hasMetric = g.metric_target !== null;
-              const span = hasMetric ? (g.metric_target ?? 0) - (g.metric_start ?? 0) : 0;
-              const progress = hasMetric && span !== 0 ? Math.max(0, Math.min(100, (((g.metric_current ?? g.metric_start ?? 0) - (g.metric_start ?? 0)) / span) * 100)) : null;
-              return (
-                <li key={g.id} className="grid gap-3 rounded-xl border bg-card p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-medium">{g.title}</h3>
-                      <p className="text-xs text-muted-foreground">{own.length} taktik</p>
-                    </div>
-                    {ws ? <ScoreBadge score={ws.score} /> : null}
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/cetak">
+                <CalendarCheck aria-hidden /> Cetak lembar eksekusi
+              </Link>
+            </Button>
+          </div>
+        </div>
+        <ul className="grid gap-3">
+          {plan.goals.map((g) => {
+            const own = plan.tactics.filter((t) => t.goal_id === g.id);
+            const ws = inCycle ? weekScore(own, logs, start, week, today) : null;
+            const hasMetric = g.metric_target !== null;
+            const span = hasMetric ? (g.metric_target ?? 0) - (g.metric_start ?? 0) : 0;
+            const progress = hasMetric && span !== 0 ? Math.max(0, Math.min(100, (((g.metric_current ?? g.metric_start ?? 0) - (g.metric_start ?? 0)) / span) * 100)) : null;
+            return (
+              <li key={g.id} className="grid gap-3 rounded-xl border bg-card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-medium">{g.title}</h3>
+                    <p className="text-xs text-muted-foreground">{own.length} taktik</p>
                   </div>
-                  {hasMetric ? (
-                    <div className="grid gap-3">
-                      <div className="grid gap-1">
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span className="tabular">
-                            {(g.metric_current ?? g.metric_start ?? 0).toLocaleString("id-ID")} / {g.metric_target?.toLocaleString("id-ID")} {g.metric_unit}
-                          </span>
-                          <span className="tabular">{progress !== null ? `${Math.round(progress)}%` : ""}</span>
-                        </div>
-                        {progress !== null ? <Progress value={progress} aria-label={`Kemajuan ${g.title}`} /> : null}
+                  {ws ? <ScoreBadge score={ws.score} /> : null}
+                </div>
+                {hasMetric ? (
+                  <div className="grid gap-3">
+                    <div className="grid gap-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span className="tabular">
+                          {(g.metric_current ?? g.metric_start ?? 0).toLocaleString("id-ID")} / {g.metric_target?.toLocaleString("id-ID")} {g.metric_unit}
+                        </span>
+                        <span className="tabular">{progress !== null ? `${Math.round(progress)}%` : ""}</span>
                       </div>
-                      <MetricEditor goalId={g.id} current={g.metric_current} unit={g.metric_unit ?? ""} />
+                      {progress !== null ? <Progress value={progress} aria-label={`Kemajuan ${g.title}`} /> : null}
                     </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <aside className="grid content-start gap-3 rounded-xl border bg-card p-4" aria-labelledby="visi">
-          <h2 id="visi" className="font-semibold">
-            Visi 12 minggu
-          </h2>
-          <ul className="grid gap-2 text-sm">
-            {plan.visions.map((v) => (
-              <li key={v.id}>
-                <span className="text-muted-foreground">{v.area}:</span> {v.twelve_week_text}
+                    <MetricEditor goalId={g.id} current={g.metric_current} unit={g.metric_unit ?? ""} />
+                  </div>
+                ) : null}
               </li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            Dibuka {viewsThisWeek ?? 0} kali minggu ini · rencanamu {cycle.vision_review_frequency === "weekly" ? "setiap minggu" : "setiap hari"}
-          </p>
-          <VisionDialog
-            horizon={horizonLabel(cycle.long_term_horizon, cycle.long_term_until)}
-            visions={plan.visions.map((v) => ({ area: v.area, long: v.long_term_text, short: v.twelve_week_text }))}
-          />
-        </aside>
-      </div>
+            );
+          })}
+        </ul>
+      </section>
     </div>
   );
 }

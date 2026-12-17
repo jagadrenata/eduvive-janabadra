@@ -2,15 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, ChartLine, LayoutDashboard, NotebookPen, ShieldCheck, Target, UserRound } from "lucide-react";
+import {
+  CalendarCheck,
+  ChartLine,
+  LayoutDashboard,
+  Network,
+  NotebookPen,
+  Palette,
+  Printer,
+  ShieldCheck,
+  Target,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/hari-ini", label: "Hari ini", icon: CalendarCheck },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/rencana", label: "Rencana", icon: Target },
+  { href: "/peta-visi", label: "Peta visi", icon: Network },
   { href: "/skor", label: "Skor", icon: ChartLine },
   { href: "/refleksi", label: "Refleksi", icon: NotebookPen },
+  { href: "/dompet", label: "Dompet", icon: Wallet },
+  { href: "/cetak", label: "Cetak", icon: Printer },
+  { href: "/pengaturan/tampilan", label: "Tampilan", icon: Palette },
   { href: "/profil", label: "Profil", icon: UserRound },
 ];
 
@@ -28,7 +44,7 @@ export function AppNav({ isAdmin }: { isAdmin: boolean }) {
     <nav aria-label="Navigasi utama">
       <ul className="grid gap-0.5">
         {items.map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
+          const active = isActive(pathname, href) || (href === "/pengaturan/tampilan" && pathname.startsWith("/pengaturan"));
           return (
             <li key={href}>
               <Link

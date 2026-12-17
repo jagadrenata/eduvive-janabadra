@@ -50,6 +50,7 @@ export async function addVision(_: ActionState, formData: FormData): Promise<Act
   const { data, error } = parse(visionSchema, formData);
   if (!data) return { error };
   const cycle = await requireActiveCycle();
+  if (cycle.vision_fixed_at) return { error: "Visi sudah dikunci pada siklus ini. Tambah visi baru di siklus berikutnya." };
   const { supabase } = await requireUser();
 
   const { error: insertError } = await supabase.from("visions").insert({

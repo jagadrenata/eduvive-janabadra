@@ -88,7 +88,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-mode="light"]) {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -125,6 +125,104 @@
   }
 }
 
+/* Mode gelap eksplisit dari preferensi pengguna (mengalahkan preferensi sistem). */
+:root[data-mode="dark"] {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.637 0.237 25.331);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.723 0.219 149.579);
+  --warning: oklch(0.828 0.189 84.429);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.637 0.237 25.331);
+  --chart-1: oklch(0.637 0.237 25.331);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.637 0.237 25.331);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.637 0.237 25.331);
+}
+
+/* Preset tema (F17): hanya mengubah warna primer; token semantik skor tetap. */
+:root[data-theme="hijau"] {
+  --primary: oklch(0.527 0.154 150.069);
+  --ring: oklch(0.527 0.154 150.069);
+  --chart-1: oklch(0.527 0.154 150.069);
+  --sidebar-primary: oklch(0.527 0.154 150.069);
+  --sidebar-ring: oklch(0.527 0.154 150.069);
+}
+:root[data-theme="biru"] {
+  --primary: oklch(0.546 0.215 262.881);
+  --ring: oklch(0.546 0.215 262.881);
+  --chart-1: oklch(0.546 0.215 262.881);
+  --sidebar-primary: oklch(0.546 0.215 262.881);
+  --sidebar-ring: oklch(0.546 0.215 262.881);
+}
+:root[data-theme="oranye"] {
+  --primary: oklch(0.646 0.222 41.116);
+  --ring: oklch(0.646 0.222 41.116);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --sidebar-primary: oklch(0.646 0.222 41.116);
+  --sidebar-ring: oklch(0.646 0.222 41.116);
+}
+:root[data-mode="dark"][data-theme="hijau"] {
+  --primary: oklch(0.723 0.18 150.069);
+  --ring: oklch(0.723 0.18 150.069);
+  --chart-1: oklch(0.723 0.18 150.069);
+  --sidebar-primary: oklch(0.723 0.18 150.069);
+  --sidebar-ring: oklch(0.723 0.18 150.069);
+  --primary-foreground: oklch(0.145 0 0);
+}
+:root[data-mode="dark"][data-theme="biru"] {
+  --primary: oklch(0.707 0.165 254.624);
+  --ring: oklch(0.707 0.165 254.624);
+  --chart-1: oklch(0.707 0.165 254.624);
+  --sidebar-primary: oklch(0.707 0.165 254.624);
+  --sidebar-ring: oklch(0.707 0.165 254.624);
+  --primary-foreground: oklch(0.145 0 0);
+}
+:root[data-mode="dark"][data-theme="oranye"] {
+  --primary: oklch(0.705 0.213 47.604);
+  --ring: oklch(0.705 0.213 47.604);
+  --chart-1: oklch(0.705 0.213 47.604);
+  --sidebar-primary: oklch(0.705 0.213 47.604);
+  --sidebar-ring: oklch(0.705 0.213 47.604);
+  --primary-foreground: oklch(0.145 0 0);
+}
+
+/* Ornamen hiasan datar opsional (pola berulang, kontras rendah, bisa dimatikan). */
+:root[data-ornament="grid"] body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M32 0H0V32' fill='none' stroke='%23888' stroke-opacity='.12'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+:root[data-ornament="dots"] body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='2' cy='2' r='1.4' fill='%23888' fill-opacity='.2'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+:root[data-ornament="garis"] body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M-7 7L7 -7M0 28L28 0M21 35L35 21' stroke='%23888' stroke-opacity='.12'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -157,5 +255,205 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Cetakan eksekusi A4 (F19). */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+.print-sheet {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #111;
+  padding: 1.25rem;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.print-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 2px solid #111;
+  padding-bottom: 0.5rem;
+}
+.print-kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.print-meta {
+  color: #333;
+  font-size: 0.78rem;
+}
+.print-score-box {
+  display: grid;
+  min-width: 8.5rem;
+  flex-shrink: 0;
+  gap: 0.1rem;
+  border: 2px solid #111;
+  padding: 0.4rem 0.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+}
+.print-score-blank {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+.print-vision {
+  border: 1px solid #777;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.75rem;
+}
+.print-day {
+  break-inside: avoid;
+}
+.print-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 1px solid #111;
+  border-bottom: 0;
+  background: #f2f2f2;
+  padding: 1px 5px;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.76rem;
+}
+.print-table th,
+.print-table td {
+  border: 1px solid #444;
+  padding: 1px 5px;
+  text-align: left;
+  vertical-align: top;
+}
+.print-table th {
+  background: #f7f7f7;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.print-table th:nth-child(1),
+.print-table td:nth-child(1) {
+  width: 1.5rem;
+}
+.print-table th:nth-child(3),
+.print-table td:nth-child(3) {
+  width: 37%;
+}
+.print-check {
+  text-align: center !important;
+}
+.print-check span {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.2px solid #111;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.print-evidence {
+  height: 24px;
+}
+.print-count {
+  font-variant-numeric: tabular-nums;
+  color: #333;
+}
+.print-empty {
+  color: #555;
+  font-style: italic;
+}
+.print-foot {
+  display: grid;
+  gap: 0.35rem;
+  border-top: 2px solid #111;
+  padding-top: 0.4rem;
+  break-inside: avoid;
+}
+.print-score-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+  font-size: 0.8rem;
+}
+.print-notes {
+  display: grid;
+  gap: 0.3rem;
+}
+.print-line {
+  display: block;
+  height: 0.9rem;
+  border-bottom: 1px dotted #555;
+}
+.print-bw .print-sheet,
+.print-bw .print-sheet * {
+  color: #000 !important;
+  border-color: #000 !important;
+  background-color: #fff !important;
+  background-image: none !important;
+}
+
+@media print {
+  aside,
+  header,
+  nav[data-bottom-nav],
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .print-sheet {
+    break-after: page;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    font-size: 9pt;
+    line-height: 1.2;
+    gap: 0.35rem;
+  }
+  .print-sheet:last-child {
+    break-after: auto;
+  }
+  .print-table {
+    font-size: 8pt;
+  }
+  .print-day-head,
+  .print-vision,
+  .print-meta,
+  .print-score-line {
+    font-size: 8pt;
+  }
+  .print-day {
+    break-inside: avoid;
+  }
+  .print-sheet * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-sheet a {
+    color: #000 !important;
+    text-decoration: none !important;
   }
 }

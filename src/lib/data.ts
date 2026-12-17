@@ -21,6 +21,12 @@ export type Cycle = {
   partner_name: string | null;
   partner_email: string | null;
   commitment_name: string | null;
+  vision_started_at?: string | null;
+  vision_fixed_at?: string | null;
+  vision_free_text?: string | null;
+  stake_required?: boolean;
+  meeting_schedule?: string | null;
+  meeting_link?: string | null;
 };
 
 export type Vision = { id: string; area: string; long_term_text: string; twelve_week_text: string; sort_order: number };
@@ -38,12 +44,12 @@ export type Goal = {
   sort_order: number;
 };
 
-export type Tactic = TacticRule & { goal_id: string; title: string; sort_order: number };
+export type Tactic = TacticRule & { goal_id: string; title: string; sort_order: number; start_time?: string | null };
 
 export type Plan = { visions: Vision[]; goals: Goal[]; tactics: Tactic[]; answers: Record<number, string> };
 
 const CYCLE_COLUMNS =
-  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, accountability_actions, partner_name, partner_email, commitment_name";
+  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, accountability_actions, partner_name, partner_email, commitment_name, vision_started_at, vision_fixed_at, vision_free_text, stake_required, meeting_schedule, meeting_link";
 
 /** Pengguna yang login (JWT diverifikasi), atau redirect ke /login. */
 export const requireUser = cache(async () => {
@@ -71,6 +77,9 @@ function decryptCycle(row: Cycle): Cycle {
     partner_name: decryptOpt(row.partner_name),
     partner_email: decryptOpt(row.partner_email),
     commitment_name: decryptOpt(row.commitment_name),
+    vision_free_text: decryptOpt(row.vision_free_text),
+    meeting_schedule: decryptOpt(row.meeting_schedule),
+    meeting_link: decryptOpt(row.meeting_link),
   };
 }
 
@@ -91,7 +100,12 @@ export const getCurrentCycle = cache(async (): Promise<Cycle | null> => {
 /** Siklus aktif wajib ada; bila belum, arahkan ke wizard. */
 export async function requireActiveCycle(): Promise<Cycle & { start_date: string }> {
   const cycle = await getCurrentCycle();
-  if (!cycle || cycle.status !== "active" || !cycle.start_date) redirect("/mulai/visi");
+  if (!cycle) redirect("/mulai/visi");
+  if (cycle.status !== "active" || !cycle.start_date) {
+    // Surat komitmen sudah ditandatangani tetapi pembayaran belum selesai: halaman menunggu.
+    if (cycle.status === "draft" && cycle.commitment_signed_at && cycle.stake_required !== false) redirect("/taruhan");
+    redirect("/mulai/visi");
+  }
   return cycle as Cycle & { start_date: string };
 }
 
@@ -126,7 +140,7 @@ export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Pla
       .order("sort_order"),
     supabase
       .from("tactics")
-      .select("id, goal_id, title, schedule_type, weekdays, due_week, evidence_type, count_target, active_from, active_until, sort_order")
+      .select("id, goal_id, title, schedule_type, weekdays, due_week, start_time, evidence_type, count_target, active_from, active_until, sort_order")
       .eq("cycle_id", cycleId)
       .order("sort_order"),
     supabase.from("ownership_answers").select("question_no, answer").eq("cycle_id", cycleId),

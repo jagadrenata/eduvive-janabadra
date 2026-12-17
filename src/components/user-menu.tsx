@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { CalendarCheck, ChevronsUpDown, LayoutDashboard, Loader2, LogOut, UserRound } from "lucide-react";
+import { CalendarCheck, ChevronsUpDown, LayoutDashboard, Loader2, LogOut, Palette, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { logout } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
 
-export type MenuUser = { name: string; email: string; avatarUrl: string | null };
+export type MenuUser = { name: string; email: string; avatarUrl: string | null; avatarPreset?: string | null };
 
 /**
  * Avatar pengguna yang membuka menu akun.
@@ -37,7 +37,7 @@ export function UserMenu({ user, variant = "icon", className }: { user: MenuUser
         )}
         aria-label={sidebar ? undefined : `Menu akun ${user.name}`}
       >
-        <UserAvatar name={user.name} src={user.avatarUrl} size={sidebar ? "lg" : "default"} className={sidebar ? undefined : "size-9"} />
+        <UserAvatar name={user.name} src={user.avatarUrl} preset={user.avatarPreset} size={sidebar ? "lg" : "default"} className={sidebar ? undefined : "size-9"} />
         {sidebar ? (
           <>
             <span className="grid min-w-0 flex-1 leading-tight">
@@ -50,7 +50,7 @@ export function UserMenu({ user, variant = "icon", className }: { user: MenuUser
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-60" side={sidebar ? "top" : "bottom"} align={sidebar ? "start" : "end"} sideOffset={8}>
         <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
-          <UserAvatar name={user.name} src={user.avatarUrl} />
+          <UserAvatar name={user.name} src={user.avatarUrl} preset={user.avatarPreset} />
           <span className="grid min-w-0 leading-tight">
             <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
             <span className="truncate text-xs text-muted-foreground">{user.email}</span>
@@ -66,6 +66,11 @@ export function UserMenu({ user, variant = "icon", className }: { user: MenuUser
           <DropdownMenuItem asChild>
             <Link href="/dashboard">
               <LayoutDashboard aria-hidden /> Dashboard
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/pengaturan/tampilan">
+              <Palette aria-hidden /> Tema dan tampilan
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>

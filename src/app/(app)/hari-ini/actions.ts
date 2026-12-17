@@ -14,6 +14,7 @@ const logSchema = z.object({
   done: z.boolean().optional(),
   count: z.number().int().min(0).max(99).optional(),
   note: z.string().max(2000).optional(),
+  client_id: z.string().trim().min(8).max(80).optional(),
 });
 
 /** completedMinutes: jam selesai (menit-dalam-hari, zona waktu pengguna), null bila belum ada. */
@@ -48,7 +49,30 @@ export async function setLog(input: z.input<typeof logSchema>): Promise<LogResul
       .maybeSingle();
     if (!tactic) return { ok: false, error: "Taktik tidak ditemukan." };
 
-    const { data: existing } = await supabase.from("tactic_logs").select("count, note, done").eq("tactic_id", tactic_id).eq("log_date", date).maybeSingle();
+    const { timezone } = await getProfile();
+    type ExistingLog = { count: number; note: string | null; done: boolean; completed_at?: string | null; client_id?: string | null };
+    const fullExisting = await supabase
+      .from("tactic_logs")
+      .select("count, note, done, completed_at, client_id")
+      .eq("tactic_id", tactic_id)
+      .eq("log_date", date)
+      .maybeSingle();
+    let existingData: ExistingLog | null = (fullExisting.data as ExistingLog | null) ?? null;
+    if (fullExisting.error && missingColumn(fullExisting.error.code)) {
+      const fallback = await supabase.from("tactic_logs").select("count, note, done, client_id").eq("tactic_id", tactic_id).eq("log_date", date).maybeSingle();
+      existingData = (fallback.data as ExistingLog | null) ?? null;
+    }
+    // Idempotensi sinkronisasi offline: client_id yang sama sudah diterapkan → kembalikan state sekarang.
+    if (parsed.data.client_id && existingData?.client_id === parsed.data.client_id) {
+      const at = existingData.completed_at;
+      return {
+        ok: true,
+        done: existingData.done,
+        count: existingData.count,
+        completedMinutes: at ? localParts(at, timezone).minutes : null,
+      };
+    }
+    const existing = existingData;
     const count = parsed.data.count ?? existing?.count ?? 0;
     const note = parsed.data.note;
 
@@ -59,10 +83,10 @@ export async function setLog(input: z.input<typeof logSchema>): Promise<LogResul
 
     const row: Record<string, unknown> = { tactic_id, log_date: date, done, count };
     if (note !== undefined) row.note = encryptOpt(note);
+    if (parsed.data.client_id) row.client_id = parsed.data.client_id;
 
     // Jam selesai: dicatat saat berubah menjadi selesai di hari ini; dihapus bila dibatalkan.
     // Untuk hari yang sudah lewat, pengguna mengisinya sendiri lewat setCompletionTime.
-    const { timezone } = await getProfile();
     const nowIso = new Date().toISOString();
     let completedMinutes: number | null | undefined;
     if (!done) {
@@ -75,10 +99,24 @@ export async function setLog(input: z.input<typeof logSchema>): Promise<LogResul
     }
 
     let { error } = await supabase.from("tactic_logs").upsert(row);
-    if (error && missingColumn(error.code) && "completed_at" in row) {
+    if (error && missingColumn(error.code) && ("completed_at" in row || "client_id" in row)) {
       delete row.completed_at;
+      delete row.client_id;
       completedMinutes = null;
       ({ error } = await supabase.from("tactic_logs").upsert(row));
+    }
+    if (error && error.code === "23505" && parsed.data.client_id) {
+      // Balapan dua kiriman dengan client_id sama: baris sudah tersimpan oleh kiriman lain.
+      const { data } = await supabase
+        .from("tactic_logs")
+        .select("done, count, completed_at")
+        .eq("tactic_id", tactic_id)
+        .eq("log_date", date)
+        .maybeSingle();
+      if (data) {
+        const at = (data as { completed_at?: string | null }).completed_at;
+        return { ok: true, done: Boolean(data.done), count: Number(data.count) || 0, completedMinutes: at ? localParts(at, timezone).minutes : null };
+      }
     }
     if (error) return { ok: false, error: "Gagal menyimpan. Coba lagi." };
     if (completedMinutes === undefined) {

@@ -65,6 +65,7 @@ export async function saveVision(_: ActionState, formData: FormData): Promise<Ac
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.vision_fixed_at) return { error: "Visi sudah dikunci. Kamu tidak bisa mengubahnya lagi pada siklus ini." };
 
   const rows = data.visions.map((v, i) => ({
     id: v.id,
@@ -79,7 +80,12 @@ export async function saveVision(_: ActionState, formData: FormData): Promise<Ac
   await pruneRows(supabase, "visions", cycle.id, rows.map((r) => r.id));
   await supabase
     .from("cycles")
-    .update({ long_term_horizon: data.horizon, long_term_until: data.horizon === "custom" ? data.until : null })
+    .update({
+      long_term_horizon: data.horizon,
+      long_term_until: data.horizon === "custom" ? data.until : null,
+      // Pematangan visi 2 hari dimulai sejak visi pertama ditulis (PRD F14.4).
+      ...(cycle.vision_started_at ? {} : { vision_started_at: new Date().toISOString() }),
+    })
     .eq("id", cycle.id);
   await advance(supabase, cycle.id, cycle.wizard_step, 2);
   return finish(formData, "/mulai/kepemilikan");
@@ -275,11 +281,16 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
 
   const { count } = await supabase.from("tactics").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
   if (!count) return { error: "Rencana belum punya taktik." };
+  if (!cycle.vision_fixed_at) {
+    return { error: "Kunci visimu dulu lewat tombol Visi fix di Peta jaringan visi sebelum menandatangani komitmen." };
+  }
 
+  const stakeRequired = cycle.stake_required !== false;
   const { error } = await supabase
     .from("cycles")
     .update({
-      status: "active",
+      // Siklus wajib taruhan tetap draf sampai webhook Midtrans terverifikasi (PRD F15.2).
+      status: stakeRequired ? "draft" : "active",
       start_date: startDate,
       accountability_actions: encrypt(actions),
       commitment_name: encrypt(name),
@@ -289,5 +300,6 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
   if (error) return { error: "Komitmen gagal disimpan. Coba lagi." };
 
   revalidatePath("/", "layout");
+  if (stakeRequired) redirect("/taruhan");
   redirect("/dashboard?mulai=1");
 }

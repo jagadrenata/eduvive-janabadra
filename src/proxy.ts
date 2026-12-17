@@ -1,7 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/dashboard", "/hari-ini", "/rencana", "/skor", "/refleksi", "/profil", "/mulai", "/admin"];
+const PROTECTED = [
+  "/dashboard",
+  "/hari-ini",
+  "/rencana",
+  "/peta-visi",
+  "/taruhan",
+  "/dompet",
+  "/cetak",
+  "/pengaturan",
+  "/skor",
+  "/refleksi",
+  "/profil",
+  "/mulai",
+  "/admin",
+];
 const AUTH_PAGES = ["/login", "/register"];
 
 function matches(pathname: string, prefixes: string[]) {

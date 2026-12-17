@@ -2,7 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireActiveCycle, requireUser } from "@/lib/data";
+import { getProfile, requireActiveCycle, requireUser } from "@/lib/data";
+import { todayIn } from "@/lib/schedule";
+
+/** Heartbeat pagi untuk kotak hijau (PRD F16.1). Dihitung di server (SQL security definer). */
+export async function heartbeatCheckin(): Promise<{ ok: boolean; seconds?: number }> {
+  try {
+    const { supabase } = await requireUser();
+    const profile = await getProfile();
+    const today = todayIn(profile.timezone);
+    const { data, error } = await supabase.rpc("heartbeat_checkin", { p_date: today });
+    if (error) return { ok: false };
+    return { ok: true, seconds: Number(data) || 0 };
+  } catch {
+    return { ok: false };
+  }
+}
 
 /** Catat setiap kali visi dibuka (menjawab "seberapa sering melihat visi"). */
 export async function logVisionView() {

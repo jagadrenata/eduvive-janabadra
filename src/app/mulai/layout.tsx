@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Logo } from "@/components/common";
 import { UserMenu } from "@/components/user-menu";
 import { getOrCreateDraft, getProfile, requireUser } from "@/lib/data";
@@ -8,6 +9,8 @@ export const instant = false;
 
 export default async function WizardLayout({ children }: LayoutProps<"/mulai">) {
   const [cycle, profile, { email }] = await Promise.all([getOrCreateDraft(), getProfile(), requireUser()]);
+  // Setelah tanda tangan, siklus wajib taruhan menunggu pembayaran di /taruhan (PRD F15.2).
+  if (cycle.status === "draft" && cycle.commitment_signed_at && cycle.stake_required !== false) redirect("/taruhan");
   return (
     <div className="min-h-svh">
       <header className="border-b bg-card">

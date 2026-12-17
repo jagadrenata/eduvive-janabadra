@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Eye, Handshake, ListChecks, Plus, Target } from "lucide-react";
+import { Eye, Handshake, ListChecks, Network, Plus, Printer, Target } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { loadPlan, requireActiveCycle, requireUser, type Tactic } from "@/lib/data";
@@ -51,10 +51,36 @@ export default async function PlanPage() {
       <PageHeader
         title="Rencana 12 minggu"
         description={`Mulai ${formatDate(cycle.start_date, true)} · ${plan.goals.length} target · ${plan.tactics.length} taktik · ${weeklyLoad(plan.tactics)} item terjadwal per minggu`}
-      />
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/peta-visi">
+              <Network aria-hidden /> Peta visi
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/cetak">
+              <Printer aria-hidden /> Cetak lembar A4
+            </Link>
+          </Button>
+        </div>
+      </PageHeader>
 
       <section className="grid gap-4" aria-labelledby="visi">
-        <SectionTitle icon={Eye} id="visi" action={<AddLink href="/rencana/tambah/visi">Tambah visi</AddLink>}>
+        <SectionTitle
+          icon={Eye}
+          id="visi"
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/peta-visi">
+                  <Network aria-hidden /> Buka peta jaringan visi
+                </Link>
+              </Button>
+              <AddLink href="/rencana/tambah/visi">Tambah visi</AddLink>
+            </div>
+          }
+        >
           Visi
         </SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2">

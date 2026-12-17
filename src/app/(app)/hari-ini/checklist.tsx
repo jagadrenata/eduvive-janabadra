@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Clock, Minus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,10 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { EvidenceType } from "@/lib/schedule";
-import { formatClock, localParts, toTimeInput } from "@/lib/time";
+import { formatClock, localParts, parseClock, toTimeInput } from "@/lib/time";
 import { Input } from "@/components/ui/input";
+import { useOnline } from "@/components/online";
+import { enqueueOffline, newClientId } from "@/lib/offline-queue";
 import { saveDailyNote, setCompletionTime, setLog } from "./actions";
 
 export type ChecklistItem = {
@@ -22,6 +25,8 @@ export type ChecklistItem = {
   due_label: string | null;
   /** Jam biasa taktik ini diselesaikan (menit-dalam-hari), dari kebiasaan 4 minggu terakhir. */
   usual: number | null;
+  /** Jam mulai taktik bila diisi di wizard (fallback saran jam). */
+  startMinutes: number | null;
 };
 
 type LogState = { done: boolean; count: number; note: string; completedMinutes: number | null };
@@ -38,7 +43,36 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
   nowMinutes: number;
 }) {
   const [logs, setLogs] = useState<Record<string, LogState>>(initialLogs);
+  const [queued, setQueued] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
+  const online = useOnline();
+  const router = useRouter();
+
+  useEffect(() => {
+    const onSynced = () => {
+      setQueued(new Set());
+      router.refresh();
+    };
+    window.addEventListener("eduvive:synced", onSynced);
+    return () => window.removeEventListener("eduvive:synced", onSynced);
+  }, [router]);
+
+  function markQueued(id: string) {
+    setQueued((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }
+
+  function clearQueued(id: string) {
+    setQueued((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }
 
   const doneCount = items.filter((i) => logs[i.id]?.done).length;
   const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0;
@@ -57,12 +91,23 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
       if (!next.done) next.completedMinutes = null;
       return { ...l, [item.id]: next };
     });
+    const clientId = newClientId();
+    if (!online) {
+      // Mode offline (PRD F18.3-F18.4): simpan di antrean IndexedDB dengan client_id unik.
+      markQueued(item.id);
+      startTransition(async () => {
+        await enqueueOffline({ kind: "log", payload: { tactic_id: item.id, date, ...payload, client_id: clientId } });
+      });
+      toast.info("Tersimpan offline. Perubahan menunggu sinkron.");
+      return;
+    }
     startTransition(async () => {
-      const result = await setLog({ tactic_id: item.id, date, ...payload });
+      const result = await setLog({ tactic_id: item.id, date, ...payload, client_id: clientId });
       if (!result.ok) {
         setLogs((l) => ({ ...l, [item.id]: previous ?? EMPTY }));
         toast.error(result.error);
       } else {
+        clearQueued(item.id);
         setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), done: result.done, count: result.count, completedMinutes: result.completedMinutes } }));
       }
     });
@@ -119,20 +164,44 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className={cn("text-sm font-medium", log.done && "text-muted-foreground line-through decoration-1")}>{item.title}</p>
+                        <p className={cn("text-sm font-medium", log.done && "text-muted-foreground line-through decoration-1")}>
+                          {item.title}
+                          {queued.has(item.id) ? (
+                            <span className="ml-2 inline-flex items-center rounded-md border border-warning/50 bg-warning/10 px-1.5 py-0.5 align-middle text-[11px] font-normal text-foreground">
+                              Belum tersinkron
+                            </span>
+                          ) : null}
+                        </p>
                         {item.due_label ? <p className="text-xs text-muted-foreground">{item.due_label}</p> : null}
                         <TimeLine
                           done={log.done}
                           completedMinutes={log.completedMinutes}
                           usual={item.usual}
+                          startMinutes={item.startMinutes}
                           late={isToday && item.usual !== null && nowMinutes >= item.usual + 45}
                           title={item.title}
                           onSave={async (time) => {
+                            if (!online) {
+                              try {
+                                await enqueueOffline({ kind: "time", payload: { tacticId: item.id, date, time, client_id: newClientId() } });
+                              } catch {
+                                toast.error("Jam selesai gagal disimpan offline.");
+                                return false;
+                              }
+                              setLogs((l) => ({
+                                ...l,
+                                [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: time === null ? null : parseClock(time) },
+                              }));
+                              markQueued(item.id);
+                              toast.info("Jam selesai disimpan offline. Akan disinkronkan saat online.");
+                              return true;
+                            }
                             const result = await setCompletionTime(item.id, date, time);
                             if (!result.ok) {
                               toast.error(result.error);
                               return false;
                             }
+                            clearQueued(item.id);
                             setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: result.completedMinutes } }));
                             return true;
                           }}
@@ -181,16 +250,23 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
         </section>
       ))}
 
+      {queued.size ? (
+        <p role="status" className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+          {queued.size} perubahan di halaman ini menunggu sinkron. Tekan tombol sinkron di banner saat sudah online.
+        </p>
+      ) : null}
+
       <DailyNote date={date} initial={initialNote} />
     </div>
   );
 }
 
 /** Baris jam di bawah judul taktik: jam selesai (bisa diubah) atau jam biasanya. */
-function TimeLine({ done, completedMinutes, usual, late, title, onSave }: {
+function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, onSave }: {
   done: boolean;
   completedMinutes: number | null;
   usual: number | null;
+  startMinutes: number | null;
   late: boolean;
   title: string;
   onSave: (time: string | null) => Promise<boolean>;
@@ -245,12 +321,12 @@ function TimeLine({ done, completedMinutes, usual, late, title, onSave }: {
     );
   }
 
-  if (usual === null) return null;
+  if (usual === null && startMinutes === null) return null;
   return (
     <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", late ? "font-medium text-foreground" : "text-muted-foreground")}>
       <Clock className={cn("size-3", late && "text-warning")} aria-hidden />
       <span className="tabular">
-        Biasanya selesai sekitar {formatClock(usual)}
+        {usual !== null ? `Biasanya selesai sekitar ${formatClock(usual)}` : `Disarankan mulai sekitar ${formatClock(startMinutes!)}`}
         {late ? " · sudah lewat" : ""}
       </span>
     </p>
@@ -280,6 +356,7 @@ function DailyNote({ date, initial }: { date: string; initial: string }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [pending, startTransition] = useTransition();
+  const online = useOnline();
   return (
     <div className="grid gap-2">
       <Label htmlFor="daily-note">Catatan hari ini (opsional)</Label>
@@ -291,6 +368,12 @@ function DailyNote({ date, initial }: { date: string; initial: string }) {
         disabled={pending || value === saved}
         onClick={() =>
           startTransition(async () => {
+            if (!online) {
+              await enqueueOffline({ kind: "dailyNote", payload: { date, note: value, client_id: newClientId() } });
+              setSaved(value);
+              toast.info("Catatan disimpan offline. Akan disinkronkan saat online.");
+              return;
+            }
             const result = await saveDailyNote(date, value);
             if (result.ok) {
               setSaved(value);

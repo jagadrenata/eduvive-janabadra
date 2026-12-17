@@ -6,16 +6,17 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function SubmitButton({ children, pendingText, className, variant, size }: {
+export function SubmitButton({ children, pendingText, className, variant, size, disabled }: {
   children: React.ReactNode;
   pendingText?: string;
   className?: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
   size?: React.ComponentProps<typeof Button>["size"];
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending} className={className} variant={variant} size={size ?? "lg"}>
+    <Button type="submit" disabled={pending || disabled} className={className} variant={variant} size={size ?? "lg"}>
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
       {pending ? (pendingText ?? "Menyimpan…") : children}
     </Button>

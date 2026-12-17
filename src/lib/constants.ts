@@ -86,3 +86,104 @@ export const WIZARD_STEPS = [
   { slug: "taktik", label: "Taktik" },
   { slug: "komitmen", label: "Komitmen" },
 ] as const;
+
+// ---------------------------------------------------------------------------
+// Komitmen taruhan, peta visi, kotak hijau, dan personalisasi (PRD F14-F19)
+// ---------------------------------------------------------------------------
+
+export const MIN_STAKE = 90_000;
+export const STAKE_WEEKS = 12;
+/** Masa pematangan visi sebelum "Visi fix" bisa dikunci. */
+export const VISION_MATURATION_HOURS = 48;
+/** Total detik aktif di pagi hari untuk mendapat kotak hijau hari itu. */
+export const CHECKIN_TARGET_SECONDS = 300;
+/** Jendela pagi (menit-dalam-hari): 05.00-09.00. */
+export const MORNING_START = 5 * 60;
+export const MORNING_END = 9 * 60;
+
+export const THEMES = [
+  { value: "merah", label: "Merah", color: "#dc2626" },
+  { value: "hijau", label: "Hijau", color: "#16a34a" },
+  { value: "biru", label: "Biru", color: "#2563eb" },
+  { value: "oranye", label: "Oranye", color: "#ea580c" },
+] as const;
+
+export const MODES = [
+  { value: "system", label: "Ikuti sistem" },
+  { value: "light", label: "Terang" },
+  { value: "dark", label: "Gelap" },
+] as const;
+
+export const ORNAMENTS = [
+  { value: "off", label: "Tanpa ornamen" },
+  { value: "grid", label: "Garis kotak" },
+  { value: "dots", label: "Titik" },
+  { value: "garis", label: "Garis miring" },
+] as const;
+
+export const AVATAR_PRESETS = [
+  { value: "pelajar", label: "Pelajar" },
+  { value: "sarjana", label: "Sarjana" },
+  { value: "pembaca", label: "Pembaca" },
+  { value: "penjelajah", label: "Penjelajah" },
+  { value: "penggerak", label: "Penggerak" },
+] as const;
+
+export const VISION_HORIZONS = [
+  { value: "10y", label: "10 tahun" },
+  { value: "5y", label: "5 tahun" },
+  { value: "3y", label: "3 tahun" },
+  { value: "1y", label: "1 tahun" },
+  { value: "12w", label: "12 minggu" },
+] as const;
+
+export type VisionHorizon = (typeof VISION_HORIZONS)[number]["value"];
+
+export function cycleHorizonToNode(value: string): VisionHorizon {
+  if (value === "1y" || value === "3y" || value === "5y" || value === "10y") return value;
+  return "10y";
+}
+
+/** Kata motivasi harian yang dikurasi; dipilih deterministik dari tanggal. */
+export const DAILY_QUOTES = [
+  "Tindakan kecil hari ini mengalahkan rencana besar yang ditunda.",
+  "Disiplin adalah memilih apa yang paling penting, lalu mengerjakannya sekarang.",
+  "Kamu tidak harus sempurna; kamu hanya harus bergerak setiap hari.",
+  "Fokus pada satu taktik yang bisa selesai dalam lima menit ke depan.",
+  "Kejujuran pada skor hari ini adalah modal untuk minggu depan.",
+  "Ubah tekanan menjadi bahan bakar, bukan alasan untuk berhenti.",
+  "Kebiasaan terbentuk dari pengulangan, bukan dari niat.",
+  "Selesaikan yang sulit lebih dulu saat tenagamu masih penuh.",
+  "Visi yang jelas membuat godaan mudah ditolak.",
+  "Hari yang biasa, bila dikerjakan konsisten, menghasilkan hasil luar biasa.",
+  "Lawan yang sebenarnya adalah rasa malasmu sendiri, bukan orang lain.",
+  "Taruh usahamu di tempat yang bisa kamu kendalikan hari ini.",
+  "Satu langkah kecil yang jujur lebih berharga dari sepuluh rencana.",
+  "Kegagalan bukan akhir; ia data untuk memperbaiki taktik besok.",
+  "Kamu berutang pada dirimu di masa depan untuk menyelesaikan satu hal hari ini.",
+  "Jaga janji kecil pada diri sendiri, maka janji besar akan ikut terjaga.",
+  "Waktu tidak menunggu semangat; mulailah sebelum semangat datang.",
+  "Kemajuan diukur dari apa yang selesai, bukan dari yang dirasakan.",
+  "Berhenti membandingkan prosesmu dengan hasil akhir orang lain.",
+  "Istirahat yang cukup adalah bagian dari eksekusi yang berkelanjutan.",
+  "Hari ini cukup untuk mengalahkan kemarin, tidak perlu mengalahkan semua orang.",
+  "Taktik yang terlalu berat perlu dikecilkan, bukan ditinggalkan.",
+  "Konsistensi mengalahkan intensitas yang hanya bertahan sehari.",
+  "Ubah rasa takut kehilangan menjadi alasan untuk menyelesaikan.",
+  "Catat, centang, dan lanjut. Itu cara menjaga komitmen tetap hidup.",
+  "Tidak ada hari yang sia-sia selama kamu mencatat dan belajar darinya.",
+  "Pilih satu prioritas, selesaikan, baru lanjut ke berikutnya.",
+  "Orang yang tumbuh adalah orang yang mau mengevaluasi dirinya jujur.",
+  "Bersyukurlah pada kesempatan hari ini untuk mencoba lagi.",
+  "Satu taktik yang selesai hari ini adalah satu utang masa depan yang lunas.",
+  "Komitmen diuji justru pada hari ketika kamu paling tidak ingin bergerak.",
+] as const;
+
+export function dailyQuote(date: string): string {
+  let sum = 0;
+  for (const ch of date) sum = (sum * 31 + ch.charCodeAt(0)) % 100000;
+  return DAILY_QUOTES[sum % DAILY_QUOTES.length];
+}
+
+export const SUGGESTED_MEETING_TEXT =
+  "Pertemuan pertanggungjawaban santai: sharing kemajuan, saling menguatkan, dan saling mengingatkan target 12 minggu.";

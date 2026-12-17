@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { ArrowLeft, Handshake, Plus } from "lucide-react";
+import { ArrowLeft, Handshake, Network, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,11 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormMessage } from "@/components/common";
 import { SubmitButton } from "@/components/form-controls";
+import { OfflineNotice, useOnline } from "@/components/online";
 import { ACCOUNTABILITY_SUGGESTIONS, COMMITMENT_PROMISES } from "@/lib/constants";
 import { formatDate } from "@/lib/schedule";
 import { commit } from "../actions";
 
-export function CommitForm({ initialActions, defaultStart, minStart, partnerName, summary }: {
+export function CommitForm({ initialActions, defaultStart, minStart, partnerName, summary, visionFixed, stakeRequired }: {
+  visionFixed: boolean;
+  stakeRequired: boolean;
   initialActions: string;
   defaultStart: string;
   minStart: string;
@@ -24,6 +27,7 @@ export function CommitForm({ initialActions, defaultStart, minStart, partnerName
   const [state, action] = useActionState(commit, {});
   const [actions, setActions] = useState(initialActions);
   const [start, setStart] = useState(defaultStart);
+  const online = useOnline();
 
   const addSuggestion = (s: string) => setActions((a) => (a.includes(s) ? a : a.trim() ? `${a.trim()}\n${s}` : s));
 
@@ -97,6 +101,17 @@ export function CommitForm({ initialActions, defaultStart, minStart, partnerName
         </div>
       </section>
 
+      {!visionFixed ? (
+        <p role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+          <span>Visi belum dikunci. Selesaikan masa pematangan 2 hari lalu tekan Visi fix sebelum menandatangani komitmen.</span>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/peta-visi">
+              <Network aria-hidden /> Buka peta visi
+            </Link>
+          </Button>
+        </p>
+      ) : null}
+      <OfflineNotice action="Menandatangani surat komitmen" />
       <FormMessage state={state} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
         <Button asChild variant="ghost">
@@ -104,7 +119,12 @@ export function CommitForm({ initialActions, defaultStart, minStart, partnerName
             <ArrowLeft aria-hidden /> Kembali
           </Link>
         </Button>
-        <SubmitButton pendingText="Mengaktifkan…">Saya berkomitmen, mulai siklus</SubmitButton>
+        <div className="flex flex-col items-end gap-1">
+          <SubmitButton pendingText={stakeRequired ? "Menyimpan komitmen…" : "Mengaktifkan…"} disabled={!online || !visionFixed}>
+            {stakeRequired ? "Saya berkomitmen, lanjut ke taruhan" : "Saya berkomitmen, mulai siklus"}
+          </SubmitButton>
+          {!online ? <span className="text-xs text-muted-foreground">Tanda tangan membutuhkan koneksi internet.</span> : null}
+        </div>
       </div>
     </form>
   );

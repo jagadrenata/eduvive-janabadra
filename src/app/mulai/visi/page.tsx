@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Network } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { loadPlan, requireUser } from "@/lib/data";
 import { TAGLINE, type HorizonValue } from "@/lib/constants";
 import { requireStep } from "../guard";
@@ -19,6 +22,14 @@ export default async function VisionPage() {
           minggu ini adalah &ldquo;tahun&rdquo;-mu.
         </p>
       </StepIntro>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link href="/peta-visi">
+            <Network aria-hidden /> Buka peta jaringan visi
+          </Link>
+        </Button>
+        <span className="text-xs text-muted-foreground">Tulis visi di sini, lalu rapikan hubungan 10 tahun → 12 minggu di peta. Visi baru bisa dikunci setelah 2 hari.</span>
+      </div>
       <VisionForm
         initial={plan.visions.map(({ id, area, long_term_text, twelve_week_text }) => ({ id, area, long_term_text, twelve_week_text }))}
         horizon={cycle.long_term_horizon as HorizonValue}

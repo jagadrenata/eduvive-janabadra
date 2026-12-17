@@ -2,7 +2,7 @@
 
 > **Persingkat target tahunanmu menjadi 12 minggu saja.**
 
-Versi: 14 Desember 2026 · Sumber hidup: [PRD Eduvive di Claude Docs](https://claude.ai/artifact/WPCFa59GzN8tTsWn9rhXut)
+Versi: 17 Desember 2026 · Sumber hidup: [PRD Eduvive di Claude Docs](https://claude.ai/artifact/WPCFa59GzN8tTsWn9rhXut)
 
 ## Ringkasan produk
 
@@ -14,6 +14,8 @@ Versi: 14 Desember 2026 · Sumber hidup: [PRD Eduvive di Claude Docs](https://cl
 - Pengguna mencatat eksekusi harian dalam kurang dari 1 menit per hari.
 - Skor eksekusi mingguan dihitung otomatis, dengan ambang sukses 85% sesuai buku.
 
+**Lapisan komitmen taruhan (fase P1).** Setelah alur dasar di atas berjalan, Eduvive Janabadra menambahkan taruhan terhadap diri sendiri: pengguna menyetor minimal Rp90.000 untuk satu siklus 12 minggu, uang dibagi per taktik, dan taktik yang tidak dieksekusi hangus lalu dibagikan ke pengguna lain. Taruhan bukan judi dan bukan kompetisi: tidak ada cara memenangkan uang orang lain selain dengan mengeksekusi taktik sendiri. Rincian alur ada di bagian **Model komitmen taruhan**, dan kebutuhan teknisnya di F14–F20.
+
 **Masalah yang diselesaikan (dari dokumen Jagad Renata)**
 
 - Taktik harus disalin manual ke setiap hari dan setiap sheet minggu (`minggu 2`, `minggu 3`, `minggu 4`).
@@ -21,9 +23,11 @@ Versi: 14 Desember 2026 · Sumber hidup: [PRD Eduvive di Claude Docs](https://cl
 - Tidak ada ringkasan 12 minggu, tren skor, atau pengingat untuk melihat visi kembali.
 - Laporan Pertemuan Pertanggungjawaban Mingguan (PPM) ditulis terpisah di Word.
 
-**Dalam ruang lingkup MVP:** login dan register, wizard penyusunan rencana, dashboard, checklist harian, skor mingguan, refleksi mingguan (format PPM), laporan partner, halaman admin, enkripsi data. Model minggu kerja (F10) dan review minggu ke-13 (F11) masuk P1.
+**Dalam ruang lingkup MVP:** login dan register, wizard penyusunan rencana, dashboard, checklist harian, skor mingguan, refleksi mingguan (format PPM), laporan partner, halaman admin, enkripsi data. Model minggu kerja (F10), review minggu ke-13 (F11), dan seluruh lapisan komitmen taruhan (F14–F20) masuk P1.
 
-**Di luar ruang lingkup MVP:** grup akuntabilitas multi-pengguna, aplikasi mobile native, integrasi Google Calendar, saran yang dibuat AI, pembayaran.
+**Fase P1 — komitmen, offline, dan cetak:** peta jaringan visi (F14), taruhan komitmen dan dompet dengan Midtrans (F15), dashboard komitmen dan kotak hijau (F16), tema dan personalisasi (F17), PWA dan mode offline (F18), cetakan eksekusi (F19), admin keuangan (F20).
+
+**Di luar ruang lingkup:** grup akuntabilitas multi-pengguna, aplikasi mobile native, integrasi Google Calendar, saran yang dibuat AI generatif (pemetaan kebiasaan di F16 adalah statistik deterministik dari log, bukan model bahasa), transfer saldo antar-pengguna, dan kripto.
 
 ## Landasan metodologi
 
@@ -43,6 +47,8 @@ Setiap fitur Eduvive memetakan satu konsep dari buku *The 12 Week Year: Seni Bek
 | Minggu ke-13 | Jeda untuk review, perayaan, dan menyusun siklus berikutnya | Halaman review + tombol "Mulai siklus baru" |
 
 Kutipan dari dokumen Jagad yang dijadikan pegangan copy: "Pengukuran tidak harus selalu rumit agar bersifat efektif. Tapi pengukuran harus tepat waktu."
+
+Model taruhan (F15) tidak berasal dari buku; ia lapisan komitmen tambahan yang dipinjam dari pola orang sukses yang bangkit karena ancaman kehilangan dan keinginan bertumbuh. Karena itu taruhan tidak mengubah cara skor dihitung: skor tetap dari eksekusi taktik, dan uang hanya mengikuti skor itu. Buku tetap menjadi sumber kebenaran untuk visi, target, taktik, dan pertanggungjawaban.
 
 ## Persona pengguna
 
@@ -78,6 +84,67 @@ flowchart TD
 ```
 
 Rencana baru aktif setelah langkah Komitmen ditandatangani. Sebelum itu semua isian tersimpan sebagai draf. Rincian tiap langkah ada di F2–F11.
+
+## Model komitmen taruhan
+
+Bagian ini adalah lapisan P1 di atas alur 12 Week Year: pengguna menaruh uang pada dirinya sendiri dan kehilangan uang hanya jika taktik tidak dieksekusi. Taruhan bukan judi dan bukan kompetisi antar-pengguna; tidak ada cara mengalahkan orang lain untuk mendapat uangnya. Kebutuhan teknisnya ada di F14–F20.
+
+### Alur utama
+
+1. **Ajak teman.** Ajak teman-teman yang berpotensi memiliki impian agar bisa mencapainya lebih cepat.
+2. **Tulis impian.** Minta mereka menuliskan impian 1 tahun, 5 tahun, 10 tahun, dan impian lain secara bebas dalam bentuk list, boleh di catatan atau Google Keep. Beri waktu minimal 2 hari, boleh lebih.
+3. **Pastikan target.** Dari impian tersebut, pastikan kembali target 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu.
+4. **Daftar dan masukkan catatan.** Pengguna mendaftar ke **Eduvive Janabadra** dan memasukkan catatan impian tadi. Aplikasi memberikan **9 pertanyaan** (F3) untuk menguji seberapa besar visi melekat dalam diri dan menambah makna visi.
+5. **Surat komitmen dan biaya.** Setelah visi fix dan pertanyaan dijawab, pengguna dihadapkan pada **surat pernyataan komitmen** dan ketentuan biaya. Syarat dan hak pengguna ditulis di bagian akhir surat.
+6. **Taruhan.** Untuk memulai 12 minggu pertama, pengguna menaruh taruhan minimal **Rp90.000** ke platform. Ini bukan taruhan melawan orang lain, melainkan taruhan dengan diri sendiri: semakin besar taruhan, semakin besar komitmen.
+7. **Dasar model.** Model komitmen ini diambil dari pola orang sukses yang memiliki motivasi lebih besar karena ancaman, rasa takut kehilangan, dan keinginan bertumbuh—contohnya Jackie Chan, Jensen Huang, dan Liem Soe Liong/Salim. Mereka lahir dari masa lalu buruk dan ingin mengubah masa depan menjadi lebih baik.
+8. **Pembagian uang.** Uang taruhan dibagi ke dalam 12 minggu. Jika pengguna tidak mengeksekusi taktik, uang hilang sesuai nilai per taktik. Uang yang hilang dibagikan ke seluruh pengguna platform.
+9. **Cara untung.** Pengguna bisa untung dengan mengeksekusi taktik setiap hari dan mendukung orang lain berkembang, bukan memanfaatkan blunder orang lain. Platform ini untuk melawan diri sendiri, bukan menjatuhkan orang lain; gunakan sebijak mungkin. Jika tidak mengeksekusi taktik, pengguna berpotensi rugi dan orang lain memperoleh hasilnya.
+
+```mermaid
+flowchart TD
+  I[Impian bebas<br/>1, 5, 10 tahun] --> T[Target 10-5-3-1 tahun<br/>+ 12 minggu]
+  T --> D[Daftar dan masukkan<br/>catatan impian]
+  D --> Q[9 pertanyaan<br/>derajat kepemilikan]
+  Q --> SK[Surat komitmen<br/>dan ketentuan biaya]
+  SK --> ST[Taruhan minimal Rp90.000<br/>dibagi ke 12 minggu]
+  ST --> E[Eksekusi taktik harian]
+  E -- taktik selesai --> K[Saldo tetap]
+  E -- taktik tidak dieksekusi --> F[Uang hangus<br/>sesuai nilai per taktik]
+  F --> P[Pool dibagikan mingguan<br/>ke pengguna lain]
+  K --> W[Withdraw hari Minggu<br/>setelah 08.00]
+  P --> W
+```
+
+### Desain sistem
+
+- **Peta jaringan visi.** Pengguna memasukkan visi dan menyusunnya dengan **peta jaringan** interaktif untuk menghubungkan visi, misalnya visi 3 tahun dengan 10 tahun. Peta mencakup horizon 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Tampilan bisa peta jaringan, tabel, atau teks bebas; datanya sama.
+- **Pematangan visi.** Pembuatan visi minimal 2 hari, boleh seminggu atau dua minggu, yang penting pengguna benar-benar memahami artinya. Tombol "Visi fix" terkunci sampai masa pematangan selesai.
+- **Surat komitmen.** Setelah visi fix dan 9 pertanyaan dijawab, muncul surat komitmen dan ketentuan biaya (termasuk syarat dan hak pengguna).
+- **Taruhan dan pembagian.** Taruhan minimal Rp90.000 untuk 12 minggu. Server membagi nilai taruhan ke 12 minggu dan menghitung nilai per taktik; uang yang hangus dibagikan ke pengguna lain secara mingguan.
+- **Ritme Minggu.** Setiap hari Minggu admin mengecek keuangan pengguna; siapa yang kehilangan uang akan dibagikan ke pengguna lain. Pengguna juga bisa withdraw pada hari Minggu.
+- **Jendela maintenance.** Hari Minggu pukul **05.00–08.00** server maintenance: tidak bisa withdraw maupun deposit, tetapi taktik tetap bisa dijalankan. Setelah pukul 08.00 pengguna bisa menarik uang.
+- **Payment gateway.** Penarikan memakai **Midtrans**; proses penarikan ditangani satu per satu terlebih dahulu oleh admin.
+- **Dashboard keuangan.** Menampilkan saldo pertaruhan dan jumlah peserta, beserta rincian kenapa saldo berkurang atau bertambah. Rincian dapat diklik untuk melihat detail keuangan.
+- **Gerbang akses.** Jika sudah membayar, pengguna masuk ke tampilan aplikasi.
+
+### UI/UX
+
+- Dashboard menampilkan saldo pertaruhan yang tersisa.
+- Jika pengguna tidak login 5 menit di pagi hari untuk melihat taktik dan visi, kotak hijau bergaya **GitHub commit** untuk hari itu tidak muncul. Semakin banyak kotak hijau, semakin memotivasi.
+- Di bawahnya ada 3 taktik teratas yang harus diselesaikan, sisanya diberi teks "dan lihat 5 lainnya"; UI internal memfilter berdasarkan waktu penyelesaian sebagai pengingat.
+- Di bawahnya lagi ada kata-kata motivasi harian, visi 12 minggu dalam list, lalu kotak hijau GitHub.
+- Setiap minggu pengguna wajib mencatat evaluasi mingguan dengan format yang disediakan; pengingat diberikan 3 hari sebelumnya.
+- Halaman **"Hari Ini"** (eksekusi harian) menampilkan taktik dan target beserta jam pengguna melakukannya. Mulai minggu ke-2 mulai terbentuk pola jam penyelesaian target; AI internal memetakan kebiasaan pengguna dan menampilkannya di dashboard (3 teratas) dan di halaman eksekusi.
+- Setiap minggu ada pertemuan pertanggungjawaban: pertemuan santai untuk sharing, saling menguatkan, dan mengingatkan (jika ada partner).
+- Dalam pembuatan visi, gunakan peta jaringan untuk memetakan visi 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Target taktik dapat dibuat dalam bentuk peta jaringan interaktif, tabel, atau bebas.
+- Halaman pengaturan: pengguna dapat mengatur warna/tema aplikasi sesuai keinginan, misalnya tema hijau dengan ornamen hiasan seperti Quizizz; profil dapat menampilkan karakter/orang; tema aplikasi dapat disetting sesuai kenyamanan pengguna.
+
+### Fitur pendukung wajib
+
+- Mendukung penggunaan aplikasi **PWA** serta penanganan offline dan online.
+- Pengguna tidak harus online untuk mengeksekusi taktik; mereka juga bisa offline untuk mengedit taktik agar tetap nyaman digunakan tanpa internet.
+- Sediakan printout/cetakan bagi pengguna yang tidak memegang HP, misalnya teman-teman di pondok/asrama. Gunakan format kertas yang sudah dibuat agar koreksi dan evaluasi eksekusi target lebih mudah. Platform mendukung penggunaan online maupun offline.
 
 ## Kebutuhan fungsional
 
@@ -213,13 +280,78 @@ Isi rencana pengguna dienkripsi di aplikasi sebelum masuk database, sehingga dum
 
 1. **Lapisan 1:** enkripsi at-rest bawaan Supabase (AES-256) dan TLS untuk semua koneksi.
 2. **Lapisan 2:** enkripsi tingkat kolom di server Next.js dengan AES-256-GCM (`node:crypto`). IV 12 byte acak per nilai, disimpan sebagai teks `v1.<iv>.<tag>.<ciphertext>` (base64url). Kunci `DATA_ENCRYPTION_KEY` hanya ada di environment Vercel, tidak di Supabase.
-3. **Kolom terenkripsi:** `visions.long_term_text`, `visions.twelve_week_text`, `ownership_answers.answer`, `goals.title`, `goals.why_important`, `goals.what_changes`, `tactics.title`, `tactic_logs.note`, `daily_notes.note`, `weekly_reviews.intentions`, `weekly_reviews.successful_techniques`, `weekly_reviews.encouragement`, `cycles.accountability_actions`, `cycles.partner_name`, `cycles.partner_email`, `cycles.commitment_name`.
+3. **Kolom terenkripsi:** `visions.long_term_text`, `visions.twelve_week_text`, `ownership_answers.answer`, `goals.title`, `goals.why_important`, `goals.what_changes`, `tactics.title`, `tactic_logs.note`, `daily_notes.note`, `weekly_reviews.intentions`, `weekly_reviews.successful_techniques`, `weekly_reviews.encouragement`, `cycles.accountability_actions`, `cycles.partner_name`, `cycles.partner_email`, `cycles.commitment_name`, `vision_nodes.text`, `vision_links.label`.
 4. **Kolom polos** (dibutuhkan untuk skor dan statistik): aturan jadwal taktik, `done`, `count`, tanggal, dan angka skor.
 5. **Rotasi kunci:** prefix versi pada ciphertext; `DATA_ENCRYPTION_KEY_PREVIOUS` dipakai untuk membaca data lama selama rotasi, lalu skrip enkripsi ulang.
 6. **Admin tidak membaca konten:** halaman admin memakai fungsi `security definer` yang hanya mengembalikan metadata, dan tidak pernah memanggil fungsi dekripsi.
 7. **Data minimal:** tanpa pelacak pihak ketiga; statistik dihitung dari database sendiri; log server tidak memuat isi konten.
 8. **Hak pengguna:** ekspor seluruh data (sudah didekripsi) sebagai JSON dan hapus akun beserta semua datanya dari `/profil`.
 9. **Konsekuensi:** kolom terenkripsi tidak bisa dicari atau diurutkan lewat SQL; urutan memakai kolom `sort_order`.
+
+### F14. Peta jaringan visi (P1)
+
+1. Kanvas interaktif (geser, zoom, hubungkan node) dengan lima tingkat horizon: **10 tahun → 5 tahun → 3 tahun → 1 tahun → 12 minggu**. Setiap node menyimpan teks visi `[enc]`, horizon, area hidup, dan induknya.
+2. Hubungan antar-node bisa dibuat bebas (contoh: visi 3 tahun dihubungkan ke visi 10 tahun), tidak hanya satu induk; satu node boleh punya banyak anak.
+3. Node 12 minggu terhubung ke target (F4) dan taktik (F5). Peta tidak menggantikan wizard; ia tampilan penyusun yang bisa dibuka dari langkah Visi dan halaman Rencana.
+4. **Pematangan minimal 2 hari:** setelah impian dimasukkan, pengguna diberi waktu minimal 2 hari (boleh diperpanjang) untuk membaca ulang dan memahami visi. Tombol "Visi fix" terkunci sebelum masa itu lewat; masa pematangan bisa lebih lama, bukan lebih singkat.
+5. Tampilan alternatif **peta jaringan, tabel, atau teks bebas** dapat dipilih tanpa mengubah data. Semua node juga tersedia sebagai daftar berurutan agar kanvas bukan satu-satunya cara mengedit.
+6. Peta bisa dicetak (mengikuti F19); ekspor gambar belum termasuk MVP fase ini.
+
+### F15. Taruhan komitmen dan dompet (P1)
+
+1. **Surat komitmen dan biaya** (halaman `/taruhan`): ringkasan visi fix, ketentuan biaya, syarat dan hak pengguna, pernyataan komitmen bertanda tangan (F6), lalu pilihan nominal taruhan minimal **Rp90.000** untuk satu siklus 12 minggu. Nominal harus bilangan bulat rupiah.
+2. **Setoran lewat Midtrans Snap.** Setelah pembayaran terkonfirmasi oleh webhook Midtrans, taruhan berstatus `paid`, rencana berstatus `active`, dan pengguna masuk ke tampilan aplikasi. Selama `pending`, pengguna hanya melihat halaman menunggu pembayaran dan bisa mencoba ulang.
+3. **Pembagian per minggu.** Nilai taruhan dibagi rata ke 12 minggu saat taruhan aktif. Pada awal setiap minggu server mengambil snapshot: nilai minggu ÷ jumlah taktik terjadwal minggu itu = nilai per taktik. Perubahan taktik di tengah minggu baru berlaku minggu berikutnya (konsisten dengan F6.6).
+4. **Hangus.** Taktik terjadwal yang tidak selesai sampai batas pengisian (F7.5) dianggap hangus. Nilainya dipindahkan dari saldo taruhan pengguna ke pool redistribusi. Server yang menghitung; klien tidak menentukan nilai hangus.
+5. **Redistribusi mingguan.** Setiap hari Minggu job server menjalankan `finance_run` untuk pool minggu sebelumnya: pool dibagi ke pengguna yang mengeksekusi taktik secara proporsional terhadap jumlah taktik selesai minggu itu. Pengguna dengan nol taktik selesai tidak mendapat bagian. Tidak ada transfer langsung antar-pengguna dan tidak ada cara mengambil uang pengguna lain selain bagian otomatis ini.
+6. **Withdraw.** Hanya pada hari Minggu setelah pukul 08.00, lewat Midtrans, dan diproses satu per satu oleh admin (F20). Permintaan di luar jendela ditolak dengan pesan yang menjelaskan.
+7. **Maintenance.** Hari Minggu 05.00–08.00 (zona waktu pengguna): deposit dan withdraw ditolak di server; eksekusi taktik tetap berjalan dan log tetap diterima/di-antrekan.
+8. **Buku besar.** Semua mutasi dicatat sebagai baris `wallet_ledger` (nominal integer rupiah, positif/negatif) dengan `idempotency_key` unik. Saldo adalah jumlah ledger; tidak ada update saldo langsung. Webhook Midtrans idempoten: `order_id` yang sama tidak menghasilkan mutasi ganda.
+9. **Dashboard keuangan.** Menampilkan saldo tersisa, jumlah peserta, dan rincian mutasi (deposit, hangus, bagian pool, withdraw) yang bisa diklik untuk melihat detail. Selisih saldo harus bisa ditelusuri ke baris ledger.
+10. **Larangan penyalahgunaan.** Satu dompet per pengguna, tidak ada transfer antar-pengguna, taruhan tidak bisa dibatalkan setelah minggu 1. Admin hanya bisa menambah/mengurangi saldo lewat koreksi beralasan yang tercatat di audit log.
+
+### F16. Dashboard komitmen, kotak hijau, dan pemetaan kebiasaan (P1)
+
+1. **Kotak hijau gaya GitHub commit.** Kalender 12 minggu × 7 hari. Kotak untuk suatu hari hanya muncul jika pengguna membuka aplikasi pada pagi hari dan tinggal minimal 5 menit (heartbeat 30 detik dicatat di `checkins`). Tanpa itu, kotak hari tersebut kosong. Semakin banyak kotak hijau, semakin memotivasi.
+2. **Urutan dashboard komitmen:** (a) saldo pertaruhan tersisa; (b) 3 taktik teratas yang harus diselesaikan hari ini, dengan teks "dan lihat 5 lainnya" untuk sisanya; (c) kata motivasi harian; (d) visi 12 minggu dalam bentuk list; (e) kotak hijau 12 minggu.
+3. **Filter 3 taktik teratas.** Ditentukan dari waktu penyelesaian yang dipelajari (F16.4), dengan fallback ke jam mulai taktik lalu prioritas target. "Lihat 5 lainnya" membuka daftar penuh hari itu.
+4. **Pemetaan kebiasaan.** Mulai minggu ke-2, server menghitung rata-rata jam penyelesaian per taktik/hari dari `tactic_logs` dan menampilkannya di dashboard (3 teratas) serta halaman Hari Ini. Ini analisis statistik deterministik dari data pengguna sendiri, bukan AI generatif dan tidak mengirim data ke pihak ketiga.
+5. **Halaman Hari Ini** menampilkan taktik dan target beserta jam pengerjaan yang disarankan dari hasil pemetaan.
+6. **Kata motivasi harian** diambil dari daftar kurasi internal (tanpa API pihak ketiga) dan bisa dimatikan di pengaturan.
+7. **Pengingat mingguan.** Evaluasi mingguan wajib diisi dengan format PPM (F8); pengingat dikirim 3 hari sebelum tenggat (Kamis bila tenggat Minggu).
+8. **Pertemuan pertanggungjawaban.** Jika ada partner, pengguna bisa menjadwalkan pertemuan mingguan santai untuk sharing, saling menguatkan, dan mengingatkan; tautan pertemuan opsional dan tidak wajib.
+
+### F17. Tema dan personalisasi (P1)
+
+1. Halaman `/pengaturan/tampilan`: pilih preset tema warna (default merah, hijau, dan preset lain), mode terang/gelap/mengikuti sistem, serta ornamen hiasan opsional (pola dekoratif, bukan gradasi).
+2. Profil menampilkan karakter/orang dari avatar preset; unggah foto adalah pertanyaan terbuka.
+3. Preferensi disimpan di `user_preferences` dan diterapkan sebelum render pertama (atribut di `<html>` + cookie) agar tidak berkedip.
+4. Tema hanya mengubah token warna primer/permukaan; token semantik `--success`, `--warning`, `--destructive` tetap dan selalu disertai label teks. Semua preset wajib lolos kontras WCAG 2.2 AA.
+5. Ornamen bisa dimatikan dan tidak boleh mengganggu keterbacaan atau mode hemat data.
+
+### F18. PWA dan mode offline (P1)
+
+1. Aplikasi punya manifest, service worker, ikon, dan bisa dipasang (`display: standalone`).
+2. Cache shell dan data minggu berjalan ±7 hari (visi 12 minggu, target, taktik, log) dengan strategi stale-while-revalidate.
+3. **Eksekusi taktik offline:** centang, hitungan, dan catatan disimpan di IndexedDB dengan `client_id` unik lalu dikirim saat online. Server idempoten (upsert per `tactic_id` + `log_date` + `client_id`).
+4. **Edit taktik offline** disimpan lokal dan disinkronkan; konflik diselesaikan per field dengan penanda "belum tersinkron", perubahan baru berlaku sesuai aturan F6.6 setelah diterima server.
+5. Indikator status: banner "Mode offline — [n] perubahan menunggu sinkron" dan tombol "Sinkronkan sekarang".
+6. Deposit, withdraw, dan tanda tangan surat komitmen tidak bisa dilakukan offline dan menampilkan pesan jelas.
+
+### F19. Cetakan eksekusi (P1)
+
+1. Halaman `/cetak` menghasilkan lembar A4 siap cetak: daftar taktik per hari, kolom centang, kolom bukti/catatan, dan kotak skor mingguan, mengikuti format lembar kerja yang sudah ada di dokumen Jagad.
+2. Bisa mencetak 1 minggu atau 12 minggu sekaligus, dengan opsi hemat tinta (hitam-putih) dan tanpa navigasi aplikasi (`@media print`).
+3. Lembar bisa diisi manual lalu dimasukkan ke aplikasi lewat pengisian mundur (F7.5); OCR belum termasuk.
+4. Untuk pengguna tanpa HP di pondok/asrama, satu lembar per minggu bisa ditempel di meja; pendamping tetap bisa memakai tautan partner (F8).
+5. Halaman cetak memakai cache offline (F18) sehingga tetap bisa dibuka tanpa internet setelah pernah dimuat.
+
+### F20. Admin keuangan (P1)
+
+1. `/admin/keuangan` untuk admin: daftar setoran, status taruhan, pool mingguan, antrean penarikan, dan tombol jalankan `finance_run` bila job terjadwal gagal.
+2. **Antrean penarikan** diproses satu per satu: admin melihat nominal, tujuan, status Midtrans, lalu menandai `processing`, `paid`, atau `rejected` dengan alasan. Aksi tercatat di audit log.
+3. Admin bisa melakukan koreksi saldo hanya dengan alasan wajib; koreksi menjadi baris ledger `adjustment` dan tidak mengubah baris lain.
+4. Rekonsiliasi dilakukan terhadap laporan Midtrans (nominal, `order_id`, status) sebelum menandai penarikan selesai. Admin tidak bisa membaca isi visi, target, taktik, atau catatan pengguna.
 
 ## Model data (Supabase / PostgreSQL)
 
@@ -239,9 +371,24 @@ Satu siklus 12 minggu (`cycles`) menjadi akar semua data rencana; setiap tabel m
 | `time_blocks` | `cycle_id`, `weekday`, `start_time`, `end_time`, `block_type`, `label` | Model minggu kerja (P1) |
 | `vision_views` | `cycle_id`, `viewed_at` | Menjawab "seberapa sering melihat visi" |
 | `share_links` | `cycle_id`, `token`, `revoked_at` | Tautan baca-saja untuk partner |
+| `vision_nodes` | `cycle_id`, `parent_id`, `horizon` (`y10`, `y5`, `y3`, `y1`, `w12`), `area`, `text`, `x`, `y`, `sort_order` | `text` terenkripsi `[enc]`; `parent_id` hierarki utama |
+| `vision_links` | `cycle_id`, `from_node_id`, `to_node_id`, `label` | Hubungan silang pada peta jaringan |
+| `user_preferences` | `user_id`, `theme`, `mode`, `ornament`, `avatar`, `daily_quote_enabled` | Tema dan personalisasi |
+| `wallets` | `user_id`, `currency` (`IDR`), `balance_cached`, `updated_at` | Saldo adalah cache dari ledger, dijaga trigger |
+| `wallet_ledger` | `wallet_id`, `cycle_id`, `entry_type` (`deposit`, `stake_hold`, `forfeit`, `payout`, `withdrawal`, `adjustment`), `amount` (integer rupiah), `reference_id`, `idempotency_key`, `created_at` | Append-only; unik `idempotency_key` |
+| `stakes` | `cycle_id`, `amount`, `status` (`pending`, `paid`, `active`, `settled`), `midtrans_order_id`, `paid_at` | Maksimal 1 taruhan aktif per siklus |
+| `stake_allocations` | `stake_id`, `week_no`, `amount`, `planned_tactics`, `per_tactic_amount` | Snapshot saat minggu dimulai |
+| `forfeitures` | `allocation_id`, `tactic_id`, `amount`, `forfeited_at` | Taktik yang tidak selesai |
+| `finance_runs` | `week_no`, `pool_amount`, `status`, `started_at`, `finished_at` | Job redistribusi hari Minggu |
+| `payouts` | `finance_run_id`, `user_id`, `amount`, `basis_tactics` | Bagian pool per pengguna |
+| `withdrawals` | `user_id`, `amount`, `status` (`requested`, `processing`, `paid`, `rejected`), `midtrans_ref`, `destination_masked`, `processed_by`, `reason`, `processed_at` | Diproses satu per satu di F20 |
+| `checkins` | `cycle_id`, `checkin_date`, `first_seen_at`, `active_seconds` | Menentukan kotak hijau |
+| `habit_patterns` | `cycle_id`, `tactic_id`, `weekday`, `avg_completion_time`, `sample_count` | Hasil pemetaan kebiasaan minggu ≥ 2 |
 | `admin_audit_logs` | `admin_id`, `action`, `target_user_id`, `reason`, `created_at` | Hanya `insert` dan `select` oleh admin |
 
 **Perhitungan skor.** Fungsi Postgres `week_score(cycle_id, week_no)` membangkitkan item terjadwal dengan `generate_series` atas 7 tanggal minggu itu, mencocokkan aturan tiap taktik (`daily`, `weekdays`, `due_week`), lalu menggabungkannya dengan `tactic_logs`. Hasilnya `planned`, `completed`, dan `score`. Taktik `due_week` dihitung satu kali, di minggu tenggatnya. Logika yang sama tersedia di TypeScript (`lib/schedule.ts`) untuk tampilan harian.
+
+**Perhitungan keuangan.** Semua nominal adalah integer rupiah (tanpa floating point). Fungsi `week_score` yang sama menjadi dasar hangus: taktik terjadwal yang tidak punya log `done` sampai batas pengisian menjadi baris `forfeitures`. `finance_run` mingguan menjumlahkan `forfeitures` menjadi `pool_amount`, lalu membagi pool secara proporsional terhadap jumlah taktik selesai tiap pengguna yang aktif minggu itu. Setiap mutasi saldo ditulis ke `wallet_ledger` dengan `idempotency_key`; `wallets.balance_cached` hanya cache yang bisa dibangun ulang dari ledger. Deposit dan withdraw memakai `order_id` Midtrans sebagai kunci idempoten.
 
 **Keamanan (RLS).**
 
@@ -249,6 +396,9 @@ Satu siklus 12 minggu (`cycles`) menjadi akar semua data rencana; setiap tabel m
 - Laporan partner (`/laporan/[token]`) dibaca di server dengan service role setelah token dicocokkan dengan `share_links` yang belum dicabut. Query hanya memilih aturan jadwal taktik (tanpa judul), status log (tanpa catatan), dan refleksi mingguan; visi, jawaban kepemilikan, dan judul target tidak pernah dimuat. Dekripsi refleksi terjadi di server karena kunci enkripsi tidak ada di database.
 - Fungsi `is_admin()` membaca `auth.jwt() -> 'app_metadata' ->> 'role'`; fungsi `admin_user_overview()` dan `admin_stats()` bersifat `security definer` dan menolak pemanggil yang bukan admin.
 - Tidak ada kebijakan RLS yang memberi admin akses ke tabel konten.
+- `wallet_ledger`, `forfeitures`, `payouts`, dan `stakes` hanya bisa dibaca pemiliknya; penulisan hanya lewat fungsi `security definer` yang dipanggil Server Action atau job server, tidak pernah langsung dari klien.
+- `wallets.balance_cached`, antrean `withdrawals`, `finance_runs`, dan koreksi saldo hanya diubah lewat fungsi admin; setiap aksi admin tercatat di `admin_audit_logs`.
+- Webhook Midtrans diverifikasi di route server memakai `MIDTRANS_SERVER_KEY` dan status transaksi, bukan di klien; route webhook tidak memakai sesi pengguna.
 - Migrasi dikelola dengan Supabase CLI (`supabase/migrations`).
 
 ## Design system
@@ -268,6 +418,8 @@ UI dibangun dari komponen shadcn/ui di atas Tailwind CSS v4 dengan primary merah
 | `--destructive` | red-800 | red-400 | Skor < 70% dan aksi hapus; selalu disertai label teks |
 
 Base color shadcn: `neutral`. Radius: `0.5rem`. Mode gelap mengikuti sistem.
+
+**Tema dan ornamen (F17, P1).** Pengguna dapat memilih preset tema (default merah, hijau, dan preset lain) serta ornamen hiasan datar; preset hanya mengganti token `--primary` dan permukaan, sedangkan `--success`, `--warning`, dan `--destructive` tetap. Setiap preset wajib lolos kontras AA. Ornamen bisa dimatikan.
 
 ### Tipografi dan tata letak
 
@@ -290,12 +442,17 @@ Base color shadcn: `neutral`. Radius: `0.5rem`. Mode gelap mengikuti sistem.
 | Partner | `Users` |
 | Admin | `ShieldCheck` |
 | Data terkunci | `Lock` |
+| Peta visi | `Network` |
+| Taruhan dan saldo | `Wallet` |
+| Tema | `Palette` |
+| Cetak | `Printer` |
 
 ### Aturan anti AI slop
 
 - Dilarang: ikon `Sparkles`, `Stars`, `WandSparkles`, `Rocket`, dan bentuk SVG kilau sejenisnya.
 - Dilarang: gradasi warna di latar, teks, tombol, atau kartu; glassmorphism; blob dekoratif; bayangan tebal. Permukaan memakai warna solid dan border 1 px.
 - Dilarang: emoji di UI, ilustrasi stok 3D, dan palet ungu-biru.
+- Ornamen tema (F17) hanya pola datar berulang di latar/border dengan kontras rendah dan bisa dimatikan; bukan gradasi, blob, atau ilustrasi dekoratif.
 - Copy konkret tanpa jargon motivasi. Tulis angka dan tindakan: "5 dari 9 taktik selesai hari ini".
 - Empty state berupa teks satu kalimat + satu tombol aksi, tanpa ilustrasi.
 - Animasi hanya untuk umpan balik dengan durasi ≤ 200 ms, dan mematuhi `prefers-reduced-motion`.
@@ -321,18 +478,27 @@ Eduvive adalah satu aplikasi Next.js (App Router) yang di-deploy ke Vercel, deng
 | `/` | Landing dengan tagline |
 | `/login`, `/register`, `/lupa-password`, `/auth/callback`, `/auth/reset` | F1 Autentikasi |
 | `/mulai/visi`, `/mulai/kepemilikan`, `/mulai/target`, `/mulai/taktik`, `/mulai/komitmen` | Wizard F2–F6 |
-| `/dashboard` | F9 |
-| `/hari-ini` | F7 checklist harian |
-| `/rencana` | Lihat visi, target, taktik, jawaban kepemilikan |
+| `/dashboard` | F9, ditambah F16 (saldo, kotak hijau, pemetaan kebiasaan) pada P1 |
+| `/hari-ini` | F7 checklist harian, jam yang disarankan dari F16 |
+| `/rencana` | Lihat visi, target, taktik, jawaban kepemilikan; peta jaringan F14 |
+| `/peta-visi` | Editor peta jaringan visi F14 (P1) |
 | `/skor` | Riwayat skor mingguan 1–12 |
 | `/refleksi/[minggu]` | F8 refleksi format PPM |
+| `/taruhan` | Surat komitmen, ketentuan biaya, dan setoran taruhan F15 (P1) |
+| `/dompet` | Saldo, rincian mutasi, permintaan withdraw F15 (P1) |
+| `/cetak` | Cetakan eksekusi A4 F19 (P1) |
+| `/pengaturan/tampilan` | Tema, mode, ornamen, avatar F17 (P1) |
 | `/profil` | Nama, zona waktu, tautan partner, ekspor data, hapus akun |
 | `/laporan/[token]` | Laporan baca-saja untuk partner |
+| `/api/midtrans/webhook` | Webhook pembayaran dan status penarikan, tanpa sesi (P1) |
 | `/admin`, `/admin/pengguna`, `/admin/audit` | F12, hanya untuk role admin |
+| `/admin/keuangan` | F20 setoran, pool, antrean penarikan (P1) |
 
 ### Variabel lingkungan
 
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server saja), `NEXT_PUBLIC_APP_URL`, `DATA_ENCRYPTION_KEY` (32 byte base64, server saja), `DATA_ENCRYPTION_KEY_PREVIOUS` (opsional).
+
+Fase P1: `MIDTRANS_SERVER_KEY` (server saja), `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION`, `CRON_SECRET` (untuk job `finance_run` dan pengingat mingguan). Tidak ada data kartu yang disimpan di server Eduvive; Midtrans Snap menangani input pembayaran.
 
 ## Kebutuhan non-fungsional
 
@@ -345,6 +511,11 @@ Eduvive adalah satu aplikasi Next.js (App Router) yang di-deploy ke Vercel, deng
 | Zona waktu | Semua tanggal log disimpan sebagai `date` lokal pengguna; default `Asia/Jakarta` |
 | Bahasa | Bahasa Indonesia untuk seluruh UI; sapaan "kamu" |
 | Perangkat | Responsif mulai lebar 360 px |
+| Keuangan | Nominal integer rupiah; ledger append-only dan idempoten; webhook Midtrans terverifikasi; rekonsiliasi mingguan; tidak menyimpan data kartu |
+| Offline | Tanpa jaringan, pengguna tetap bisa membuka halaman Hari Ini, mencentang taktik, dan mengedit taktik; perubahan tersinkron otomatis begitu online dengan status yang jelas |
+| Cetak | Lembar A4, terbaca dalam hitam-putih, tanpa navigasi aplikasi |
+| Kepatuhan | Taruhan bukan judi dan tidak ada transfer antar-pengguna; syarat dan ketentuan serta hak pengguna ditampilkan sebelum pembayaran dan bisa dibuka ulang |
+| Jendela waktu | Maintenance Minggu 05.00–08.00 dan withdraw Minggu setelah 08.00 mengikuti zona waktu pengguna |
 
 ## Metrik keberhasilan
 
@@ -355,6 +526,13 @@ Eduvive adalah satu aplikasi Next.js (App Router) yang di-deploy ke Vercel, deng
 | Refleksi mingguan terkirim | ≥ 70% minggu memiliki `weekly_reviews.submitted_at` | Per siklus aktif |
 | Bertahan sampai minggu 12 | ≥ 40% siklus yang dimulai | Siklus dengan log di minggu 12 |
 | Rata-rata skor eksekusi | Dipantau; distribusi dibandingkan dengan ambang 85% | `weekly_reviews.score` |
+| Konversi taruhan | ≥ 50% pengguna yang menyelesaikan 9 pertanyaan membayar taruhan | `stakes.status = active` ÷ siklus siap taruhan |
+| Bertahan 12 minggu dengan taruhan | ≥ 60% siklus bertaruh mencapai minggu 12 | `stakes.status = settled` ÷ siklus bertaruh |
+| Nilai hangus mingguan | Dipantau; target < 20% nilai taruhan per minggu | `forfeitures` ÷ `stake_allocations` |
+| Penarikan diproses | 100% permintaan Minggu setelah 08.00 selesai < 1×24 jam | `withdrawals.processed_at` |
+| Sinkronisasi offline | ≥ 99% perubahan offline tersinkron tanpa duplikat | `client_id` unik di `tactic_logs` |
+| Kotak hijau harian | Dipantau; ≥ 50% hari aktif punya check-in pagi | `checkins` per hari |
+| Cetakan eksekusi | Dipantau; ≥ 10% siklus aktif membuka `/cetak` | Log halaman cetak |
 
 ## Tahapan rilis
 
@@ -362,7 +540,10 @@ Eduvive adalah satu aplikasi Next.js (App Router) yang di-deploy ke Vercel, deng
 2. **Wizard rencana** — F2 visi, F3 kepemilikan, F4 target, F5 taktik, F6 komitmen, dengan simpan draf.
 3. **Eksekusi** — F7 checklist harian, fungsi `week_score`, F8 skor dan refleksi PPM, F9 dashboard, F12 halaman admin.
 4. **Rilis MVP** — uji end-to-end, audit aksesibilitas, pengingat email, deploy produksi.
-5. **Setelah MVP** — F10 model minggu kerja, F11 minggu ke-13, Google OAuth, web push, email laporan partner otomatis.
+5. **Peta visi dan personalisasi** — F14 peta jaringan visi (termasuk masa pematangan 2 hari), F17 tema dan personalisasi, F10 model minggu kerja, F11 minggu ke-13.
+6. **Komitmen taruhan** — F15 dompet dan Midtrans (mulai sandbox, lalu produksi), F16 dashboard komitmen/kotak hijau/pemetaan kebiasaan, F20 admin keuangan, uji rekonsiliasi dan idempotensi webhook.
+7. **Offline dan cetak** — F18 PWA dan mode offline, F19 cetakan eksekusi A4, uji sinkronisasi dan cetak hitam-putih.
+8. **Setelah itu** — Google OAuth, web push, email laporan partner otomatis, unggah foto profil, ekspor gambar peta visi.
 
 ## Status implementasi (14 Desember 2026)
 
@@ -381,6 +562,13 @@ Kode ada di folder `eduvive/`. Cara menjalankan ada di `eduvive/README.md`.
 | F12 Halaman admin | Selesai | Ringkasan, daftar pengguna (nonaktifkan, aktifkan, hapus dengan alasan), audit log |
 | F13 Privasi dan enkripsi | Selesai | AES-256-GCM per kolom, rotasi kunci, ekspor JSON, hapus akun mandiri |
 | Mengubah rencana setelah aktif | Belum | Halaman Rencana masih baca-saja |
+| F14 Peta jaringan visi | Belum | P1; butuh tabel `vision_nodes` dan `vision_links` |
+| F15 Taruhan dan dompet | Belum | P1; butuh tabel keuangan, integrasi Midtrans, dan webhook |
+| F16 Dashboard komitmen | Belum | P1; kotak hijau dan pemetaan kebiasaan belum ada |
+| F17 Tema dan personalisasi | Belum | P1; token semantik sudah ada, preset tema dan ornamen belum |
+| F18 PWA dan mode offline | Belum | P1; manifest dan service worker belum ada |
+| F19 Cetakan eksekusi | Belum | P1; halaman `/cetak` belum ada |
+| F20 Admin keuangan | Belum | P1; halaman `/admin/keuangan` belum ada |
 
 Verifikasi yang sudah dijalankan: migrasi SQL diuji di PGlite (19 skenario RLS, trigger, `week_score`, fungsi admin, audit log tidak bisa diubah), `tsc --noEmit`, ESLint, `next build`, tes unit `lib/schedule.ts`, dan smoke test route dengan `next start`. Belum diuji terhadap project Supabase sungguhan.
 
@@ -391,6 +579,17 @@ Verifikasi yang sudah dijalankan: migrasi SQL diuji di PGlite (19 skenario RLS, 
 - [ ] Apakah partner perlu akun sendiri dan bisa memberi komentar, atau cukup tautan baca-saja di MVP?
 - [ ] Apakah satu pengguna boleh menjalankan lebih dari satu siklus aktif sekaligus?
 - [ ] Domain produksi dan pengirim email.
+- [ ] Jendela "pagi hari" untuk kotak hijau: 05.00–09.00? Apakah 5 menit dihitung dari durasi kunjungan aktif (heartbeat) atau sejak login?
+- [ ] Pool hangus dibagikan ke seluruh pengguna platform atau hanya pengguna yang menyelesaikan taktik? Dasar pembagiannya jumlah taktik selesai atau nilai taruhan?
+- [ ] Uang hangus minggu berjalan dibagikan di Minggu yang sama atau minggu berikutnya? (Draft F15.5 memakai Minggu untuk pool minggu sebelumnya.)
+- [ ] Boleh menambah taruhan di tengah siklus? Apakah ada batas atas?
+- [ ] Minimum withdraw, biaya platform/Midtrans, dan siapa yang menanggung fee, serta pajak?
+- [ ] Metode pembayaran Midtrans mana yang diaktifkan (QRIS, VA, e-wallet)?
+- [ ] Status hukum taruhan (bukan judi), batas usia, dan isi syarat-ketentuan perlu tinjauan hukum sebelum rilis.
+- [ ] Warna primary default: tetap merah sesuai panduan agen, atau hijau seperti contoh pengguna? (F17 menyediakan preset; default belum diputuskan.)
+- [ ] Unggah foto profil masuk fase ini atau cukup avatar karakter preset?
+- [ ] Pada peta jaringan, node 12 minggu cukup satu induk + link silang, atau boleh banyak induk?
+- [ ] Apakah siklus baru (F11) mewajibkan taruhan baru?
 
 ## Sumber
 
@@ -400,3 +599,4 @@ Verifikasi yang sudah dijalankan: migrasi SQL diuji di PGlite (19 skenario RLS, 
 - [The 12 Week Year time management system — monday.com](https://monday.com/blog/productivity/12-week-year-time-management-system/)
 - [12WY Weekly Accountability Meeting — catatan pribadi](https://ransurf.github.io/quartz/12WY-WAM)
 - [Get started with Modern Web Guidance — Chrome for Developers](https://developer.chrome.com/docs/modern-web-guidance/get-started)
+- Brief pengguna, 17 Desember 2026 — alur utama, desain sistem, UI/UX, dan fitur pendukung wajib untuk model komitmen taruhan.
