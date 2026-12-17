@@ -4,7 +4,7 @@ import { requireStep } from "../guard";
 import { StepIntro } from "../wizard-form";
 import { GoalsForm } from "./goals-form";
 
-export const metadata: Metadata = { title: "Target 12 minggu" };
+export const metadata: Metadata = { title: "Target 12 minggu dan taktik" };
 
 const str = (n: number | null) => (n === null ? "" : String(n));
 
@@ -14,8 +14,10 @@ export default async function GoalsPage() {
   const plan = await loadPlan(supabase, cycle.id);
   return (
     <div className="grid gap-8">
-      <StepIntro step={3} title="Pecah visi 12 minggu menjadi target">
-        <p>Target adalah hasil yang bisa dicek di akhir minggu ke-12. Tulis juga alasannya: alasan inilah yang kamu baca saat semangat turun.</p>
+      <StepIntro step={3} title="Susun target 12 minggu dan taktiknya">
+        <p>
+          Pecah visi 12 minggumu menjadi target terukur, lalu tentukan taktik harian atau mingguan beserta jadwal pelaksanaannya di halaman ini.
+        </p>
       </StepIntro>
       <GoalsForm
         visions={plan.visions}
@@ -28,6 +30,16 @@ export default async function GoalsPage() {
           metric_start: str(g.metric_start),
           metric_target: str(g.metric_target),
           metric_unit: g.metric_unit ?? "",
+        }))}
+        initialTactics={plan.tactics.map((t) => ({
+          id: t.id,
+          goal_id: t.goal_id,
+          title: t.title,
+          schedule_type: t.schedule_type,
+          weekdays: t.weekdays ?? [],
+          due_week: t.due_week,
+          evidence_type: t.evidence_type,
+          count_target: t.count_target,
         }))}
       />
     </div>

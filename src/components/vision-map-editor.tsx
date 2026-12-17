@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileText,
   GripVertical,
   Link2,
+  ListOrdered,
   Loader2,
-  Lock,
   Network,
   Plus,
   Save,
@@ -41,28 +41,76 @@ import {
   saveVisionFreeText,
   saveVisionNode,
   seedVisionMap,
-} from "./actions";
+} from "@/app/(app)/rencana/visi/actions";
 
-type View = "map" | "table" | "text";
+type View = "list" | "map" | "table" | "text";
 
 function horizonLabel(h: VisionHorizon) {
   return VISION_HORIZONS.find((x) => x.value === h)?.label ?? h;
+}
+
+type NumberedItem = {
+  node: VisionNode;
+  depth: number;
+  index: number;
+  linkLabel?: string;
+};
+
+function buildHierarchyList(nodes: VisionNode[], links: VisionLink[]): NumberedItem[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const incoming = new Set(links.map((l) => l.to_node_id));
+  const childrenOf = new Map<string, { node: VisionNode; label: string }[]>();
+
+  for (const link of links) {
+    const child = byId.get(link.to_node_id);
+    if (!child) continue;
+    const list = childrenOf.get(link.from_node_id) ?? [];
+    list.push({ node: child, label: link.label });
+    childrenOf.set(link.from_node_id, list);
+  }
+
+  const sortNodes = (a: VisionNode, b: VisionNode) => {
+    const ha = HORIZON_ORDER.indexOf(a.horizon);
+    const hb = HORIZON_ORDER.indexOf(b.horizon);
+    if (ha !== hb) return ha - hb;
+    return a.sort_order - b.sort_order;
+  };
+
+  const roots = nodes.filter((n) => !incoming.has(n.id)).sort(sortNodes);
+  const visited = new Set<string>();
+  const result: NumberedItem[] = [];
+
+  function walk(node: VisionNode, depth: number, index: number, linkLabel?: string) {
+    if (visited.has(node.id)) return;
+    visited.add(node.id);
+    result.push({ node, depth, index, linkLabel });
+    const kids = (childrenOf.get(node.id) ?? []).sort((a, b) => sortNodes(a.node, b.node));
+    kids.forEach((kid, i) => walk(kid.node, depth + 1, i + 1, kid.label));
+  }
+
+  roots.forEach((root, i) => walk(root, 0, i + 1));
+
+  // Jika ada node di dalam siklus yang belum terkunjungi, tampilkan di akhir.
+  const remaining = nodes.filter((n) => !visited.has(n.id)).sort(sortNodes);
+  remaining.forEach((node, i) => walk(node, 0, roots.length + i + 1));
+
+  return result;
 }
 
 export function VisionMapEditor({
   initialNodes,
   initialLinks,
   seeded,
-  locked,
   freeText,
   areaOptions,
+  defaultView = "list",
 }: {
   initialNodes: VisionNode[];
   initialLinks: VisionLink[];
   seeded: boolean;
-  locked: boolean;
   freeText: string;
   areaOptions: string[];
+  defaultView?: View;
 }) {
   const router = useRouter();
   const [nodes, setNodes] = useState(initialNodes);
@@ -72,7 +120,8 @@ export function VisionMapEditor({
   }, [nodes]);
 
   const [links, setLinks] = useState(initialLinks);
-  const [view, setView] = useState<View>("map");
+
+  const [view, setView] = useState<View>(defaultView);
   const [selectedId, setSelectedId] = useState<string | null>(initialNodes[0]?.id ?? null);
   const [zoom, setZoom] = useState(1);
   const [adding, setAdding] = useState(false);
@@ -101,6 +150,7 @@ export function VisionMapEditor({
     };
   }, [seeded, router]);
 
+  const numberedItems = useMemo(() => buildHierarchyList(nodes, links), [nodes, links]);
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
   const canvasH = Math.max(760, ...nodes.map((n) => n.y + NODE_H + 80));
   const canvasW = Math.max(1280, ...nodes.map((n) => n.x + NODE_W + 80));
@@ -118,6 +168,7 @@ export function VisionMapEditor({
     const sameHorizon = nodes.filter((n) => n.horizon === newNode.horizon);
     const x = 20 + column * (NODE_W + 32);
     const y = sameHorizon.length ? Math.max(...sameHorizon.map((n) => n.y)) + NODE_H + 28 : 20;
+
     startTransition(async () => {
       const result = await saveVisionNode({
         horizon: newNode.horizon,
@@ -209,7 +260,6 @@ export function VisionMapEditor({
   }
 
   function onHandlePointerDown(e: React.PointerEvent<HTMLButtonElement>, node: VisionNode) {
-    if (locked) return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -258,16 +308,11 @@ export function VisionMapEditor({
 
   return (
     <div className="grid gap-4">
-      {locked ? (
-        <p className="flex items-start gap-2 rounded-lg border bg-muted/50 p-3 text-sm text-muted-foreground">
-          <Lock className="mt-0.5 size-4 shrink-0" aria-hidden /> Visi sudah fix. Peta hanya bisa dibaca; ubah tampilan peta, tabel, atau teks bebas tanpa mengubah data.
-        </p>
-      ) : null}
-
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Tampilan peta visi" className="flex gap-1 rounded-lg border bg-card p-1">
+        <div role="tablist" aria-label="Tampilan peta visi" className="flex flex-wrap gap-1 rounded-lg border bg-card p-1">
           {(
             [
+              { value: "list", label: "Daftar bernomor", icon: ListOrdered },
               { value: "map", label: "Peta jaringan", icon: Network },
               { value: "table", label: "Tabel", icon: Table2 },
               { value: "text", label: "Teks bebas", icon: FileText },
@@ -301,15 +346,13 @@ export function VisionMapEditor({
               </Button>
             </div>
           ) : null}
-          {!locked ? (
-            <Button type="button" variant="outline" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
-              <Plus aria-hidden /> Tambah node
-            </Button>
-          ) : null}
+          <Button type="button" variant="outline" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
+            <Plus aria-hidden /> Tambah node
+          </Button>
         </div>
       </div>
 
-      {adding && !locked ? (
+      {adding ? (
         <section className="grid gap-3 rounded-xl border bg-card p-4" aria-label="Tambah node visi">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
@@ -349,6 +392,45 @@ export function VisionMapEditor({
               Batal
             </Button>
           </div>
+        </section>
+      ) : null}
+
+      {view === "list" ? (
+        <section className="grid gap-2 rounded-xl border bg-card p-4 sm:p-5" aria-label="Daftar visi berjenjang">
+          {numberedItems.length ? (
+            <ol className="grid gap-2">
+              {numberedItems.map(({ node, depth, index, linkLabel }) => {
+                const isSelected = selectedId === node.id;
+                const prefix = depth > 0 ? `↳ ${index}.` : `${index}.`;
+                return (
+                  <li key={node.id} style={{ paddingLeft: `${Math.min(depth, 5) * 1.25}rem` }}>
+                    <button
+                      type="button"
+                      onClick={() => selectNode(node.id)}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        "flex w-full flex-col gap-1 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
+                        isSelected ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "hover:bg-muted/60",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold tabular text-primary">
+                          {prefix} Visi {horizonLabel(node.horizon)}
+                        </span>
+                        <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{node.area}</span>
+                        {linkLabel ? <span className="text-xs text-muted-foreground">({linkLabel})</span> : null}
+                      </div>
+                      <p className={cn("whitespace-pre-line text-sm", node.text ? "text-foreground" : "italic text-muted-foreground")}>
+                        {node.text || "Belum diisi. Klik untuk menulis visi pada horizon ini."}
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted-foreground">Belum ada node visi. Tambahkan node atau simpan visi terlebih dahulu.</p>
+          )}
         </section>
       ) : null}
 
@@ -435,8 +517,7 @@ export function VisionMapEditor({
                       <button
                         type="button"
                         aria-label={`Geser node ${node.area}`}
-                        disabled={locked}
-                        className="ml-auto grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        className="ml-auto grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
                         onPointerDown={(e) => onHandlePointerDown(e, node)}
                         onPointerMove={onHandlePointerMove}
                         onPointerUp={onHandlePointerUp}
@@ -503,36 +584,29 @@ export function VisionMapEditor({
             rows={12}
             value={freeDraft}
             onChange={(e) => setFreeDraft(e.target.value)}
-            readOnly={locked}
             aria-label="Teks bebas visi"
             placeholder="Visi 10 tahunku... lalu 5 tahun... 3 tahun... 1 tahun... dan 12 minggu ini..."
           />
           <div className="flex flex-wrap gap-2">
-            {!locked ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    setFreeDraft(
-                      HORIZON_ORDER.map((h) => {
-                        const rows = nodes.filter((n) => n.horizon === h && n.text.trim());
-                        return rows.length ? `${horizonLabel(h)}\n${rows.map((n) => `- ${n.area}: ${n.text}`).join("\n")}` : "";
-                      })
-                        .filter(Boolean)
-                        .join("\n\n"),
-                    )
-                  }
-                >
-                  Susun dari node
-                </Button>
-                <Button type="button" onClick={saveFreeText} disabled={pending}>
-                  {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />} Simpan teks
-                </Button>
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">Teks hanya bisa dibaca karena visi sudah fix.</p>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setFreeDraft(
+                  HORIZON_ORDER.map((h) => {
+                    const rows = nodes.filter((n) => n.horizon === h && n.text.trim());
+                    return rows.length ? `${horizonLabel(h)}\n${rows.map((n) => `- ${n.area}: ${n.text}`).join("\n")}` : "";
+                  })
+                    .filter(Boolean)
+                    .join("\n\n"),
+                )
+              }
+            >
+              Susun dari node
+            </Button>
+            <Button type="button" onClick={saveFreeText} disabled={pending}>
+              {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />} Simpan teks
+            </Button>
           </div>
         </section>
       ) : null}
@@ -543,7 +617,6 @@ export function VisionMapEditor({
           node={selected}
           nodes={nodes}
           links={links}
-          locked={locked}
           pending={pending}
           onSave={(patch) => saveNode(selected.id, patch)}
           onDelete={() => removeNode(selected.id)}
@@ -559,7 +632,6 @@ function NodeEditor({
   node,
   nodes,
   links,
-  locked,
   pending,
   onSave,
   onDelete,
@@ -569,7 +641,6 @@ function NodeEditor({
   node: VisionNode;
   nodes: VisionNode[];
   links: VisionLink[];
-  locked: boolean;
   pending: boolean;
   onSave: (patch: { horizon: VisionHorizon; area: string; text: string }) => void;
   onDelete: () => void;
@@ -595,11 +666,9 @@ function NodeEditor({
         <h2 id="edit-node" className="font-semibold">
           Detail node
         </h2>
-        {!locked ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onDelete} disabled={pending}>
-            <Trash2 aria-hidden /> Hapus node
-          </Button>
-        ) : null}
+        <Button type="button" variant="ghost" size="sm" onClick={onDelete} disabled={pending}>
+          <Trash2 aria-hidden /> Hapus node
+        </Button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
@@ -607,9 +676,8 @@ function NodeEditor({
           <Label htmlFor={`node-horizon-${node.id}`}>Horizon</Label>
           <select
             id={`node-horizon-${node.id}`}
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm focus-visible:ring-3 focus-visible:ring-ring/50"
             value={horizon}
-            disabled={locked}
             onChange={(e) => setHorizon(e.target.value as VisionHorizon)}
           >
             {HORIZON_ORDER.map((h) => (
@@ -621,20 +689,18 @@ function NodeEditor({
         </div>
         <div className="grid content-start gap-1.5">
           <Label htmlFor={`node-area-${node.id}`}>Area hidup</Label>
-          <Input id={`node-area-${node.id}`} value={area} disabled={locked} maxLength={60} onChange={(e) => setArea(e.target.value)} />
+          <Input id={`node-area-${node.id}`} value={area} maxLength={60} onChange={(e) => setArea(e.target.value)} />
         </div>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor={`node-text-${node.id}`}>Teks visi</Label>
-        <Textarea id={`node-text-${node.id}`} rows={3} value={text} disabled={locked} onChange={(e) => setText(e.target.value)} placeholder="Tulis visi untuk horizon dan area ini." />
+        <Textarea id={`node-text-${node.id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Tulis visi untuk horizon dan area ini." />
       </div>
-      {!locked ? (
-        <div>
-          <Button type="button" onClick={() => onSave({ horizon, area, text })} disabled={pending}>
-            {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />} Simpan node
-          </Button>
-        </div>
-      ) : null}
+      <div>
+        <Button type="button" onClick={() => onSave({ horizon, area, text })} disabled={pending}>
+          {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />} Simpan node
+        </Button>
+      </div>
 
       <div className="grid gap-3 border-t pt-4">
         <h3 className="flex items-center gap-2 text-sm font-medium">
@@ -648,18 +714,16 @@ function NodeEditor({
                   {nameOf(l.from_node_id)} → {nameOf(l.to_node_id)}
                 </span>
                 {l.label ? <span className="text-xs text-muted-foreground">({l.label})</span> : null}
-                {!locked ? (
-                  <Button type="button" size="sm" variant="ghost" className="ml-auto" onClick={() => onUnlink(l.id)} disabled={pending}>
-                    Putuskan
-                  </Button>
-                ) : null}
+                <Button type="button" size="sm" variant="ghost" className="ml-auto" onClick={() => onUnlink(l.id)} disabled={pending}>
+                  Putuskan
+                </Button>
               </li>
             ))}
           </ul>
         ) : (
           <p className="text-xs text-muted-foreground">Belum ada tautan untuk node ini.</p>
         )}
-        {!locked && others.length ? (
+        {others.length ? (
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
             <div className="grid gap-1">
               <Label htmlFor={`node-link-to-${node.id}`} className="text-xs">

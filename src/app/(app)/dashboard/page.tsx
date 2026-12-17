@@ -130,7 +130,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <div className="flex flex-wrap gap-2">
           {needsReview ? (
             <Button asChild variant="outline">
-              <Link href={`/refleksi/${pendingReview}`}>
+              <Link href={`/skor?minggu=${pendingReview}#refleksi`}>
                 <NotebookPen aria-hidden /> Tulis refleksi minggu {pendingReview}
               </Link>
             </Button>
@@ -164,7 +164,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             </div>
           </div>
           <Button asChild size="sm">
-            <Link href={`/refleksi/${pendingReview}`}>Tulis refleksi</Link>
+            <Link href={`/skor?minggu=${pendingReview}#refleksi`}>Tulis refleksi</Link>
           </Button>
         </section>
       ) : null}
@@ -267,7 +267,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link href="/peta-visi">
+              <Link href="/rencana/visi">
                 <Network aria-hidden /> Peta visi
               </Link>
             </Button>

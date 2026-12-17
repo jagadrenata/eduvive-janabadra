@@ -180,7 +180,7 @@ export function buildInsights(input: InsightInput): Insight[] {
           last.score < 70
             ? "Pilih satu taktik yang paling sering terlewat, lalu kecilkan ukurannya atau pindahkan ke jam produktifmu."
             : "Sudah dekat. Menyelesaikan satu atau dua taktik tambahan per minggu biasanya cukup.",
-        href: `/refleksi/${week - 1}`,
+        href: `/skor?minggu=${week - 1}#refleksi`,
         cta: "Refleksi minggu lalu",
       });
     }

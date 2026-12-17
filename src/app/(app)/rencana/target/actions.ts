@@ -1,0 +1,236 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { encrypt } from "@/lib/crypto";
+import { getProfile, requireActiveCycle, requireUser, type Supabase } from "@/lib/data";
+import { addDays, cycleWeek, mondayOf, todayIn, WEEKS } from "@/lib/schedule";
+import type { ActionState } from "@/components/common";
+
+const text = (max = 4000) => z.string().trim().max(max);
+const optionalNumber = z
+  .string()
+  .trim()
+  .transform((s) => (s === "" ? null : Number(s.replace(",", "."))))
+  .refine((n) => n === null || Number.isFinite(n), "Indikator harus berupa angka.");
+
+function parse<T>(schema: z.ZodType<T>, formData: FormData): { data?: T; error?: string } {
+  const raw: Record<string, unknown> = {};
+  for (const key of new Set(formData.keys())) {
+    if (key.startsWith("$")) continue;
+    const values = formData.getAll(key);
+    raw[key] = key === "weekdays" ? values : values[0];
+  }
+  const parsed = schema.safeParse(raw);
+  return parsed.success ? { data: parsed.data } : { error: parsed.error.issues[0].message };
+}
+
+async function nextSortOrder(supabase: Supabase, table: "goals" | "tactics", cycleId: string) {
+  const { data } = await supabase.from(table).select("sort_order").eq("cycle_id", cycleId).order("sort_order", { ascending: false }).limit(1);
+  return (data?.[0]?.sort_order ?? -1) + 1;
+}
+
+function revalidatePlan() {
+  revalidatePath("/rencana/target");
+  revalidatePath("/rencana/visi");
+  revalidatePath("/hari-ini");
+  revalidatePath("/dashboard");
+  revalidatePath("/skor");
+  revalidatePath("/cetak");
+}
+
+// ---------------------------------------------------------------------------
+// CRUD Target
+// ---------------------------------------------------------------------------
+
+const goalSchema = z.object({
+  id: z.string().trim().optional(),
+  vision_id: z.uuid("Pilih visi yang didukung target ini."),
+  title: text(200).min(1, "Judul target wajib diisi."),
+  why_important: text().min(1, "Isi alasan kenapa target ini penting."),
+  what_changes: text().min(1, "Isi apa yang berbeda jika target ini tercapai."),
+  metric_start: optionalNumber,
+  metric_target: optionalNumber,
+  metric_unit: text(30).default(""),
+});
+
+export async function upsertGoal(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { data, error } = parse(goalSchema, formData);
+  if (!data) return { error };
+  if (data.metric_target === null && data.metric_start !== null) return { error: "Isi angka target, atau kosongkan angka awal." };
+
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+  const { data: vision } = await supabase.from("visions").select("id").eq("id", data.vision_id).eq("cycle_id", cycle.id).maybeSingle();
+  if (!vision) return { error: "Visi yang dipilih tidak ditemukan di rencana ini." };
+
+  const row = {
+    vision_id: data.vision_id,
+    title: encrypt(data.title),
+    why_important: encrypt(data.why_important),
+    what_changes: encrypt(data.what_changes),
+    metric_start: data.metric_target === null ? null : (data.metric_start ?? 0),
+    metric_target: data.metric_target,
+    metric_unit: data.metric_unit || null,
+  };
+
+  if (data.id && z.uuid().safeParse(data.id).success) {
+    const { error: updateError } = await supabase.from("goals").update(row).eq("id", data.id).eq("cycle_id", cycle.id);
+    if (updateError) return { error: "Target gagal diperbarui. Coba lagi." };
+    revalidatePlan();
+    return { ok: true, message: "Target diperbarui." };
+  }
+
+  const { error: insertError } = await supabase.from("goals").insert({
+    ...row,
+    cycle_id: cycle.id,
+    metric_current: row.metric_start,
+    sort_order: await nextSortOrder(supabase, "goals", cycle.id),
+  });
+  if (insertError) return { error: "Target gagal disimpan. Coba lagi." };
+  revalidatePlan();
+  return { ok: true, message: "Target ditambahkan. Tambahkan taktik untuk target ini." };
+}
+
+export async function deleteGoal(goalId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!z.uuid().safeParse(goalId).success) return { ok: false, error: "ID target tidak valid." };
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+
+  const { count } = await supabase.from("goals").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
+  if ((count ?? 0) <= 1) return { ok: false, error: "Minimal harus ada satu target dalam siklus." };
+
+  const { error } = await supabase.from("goals").delete().eq("id", goalId).eq("cycle_id", cycle.id);
+  if (error) return { ok: false, error: "Target gagal dihapus." };
+  revalidatePlan();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// CRUD Taktik (perubahan diterapkan mulai minggu berikutnya)
+// ---------------------------------------------------------------------------
+
+const tacticSchema = z
+  .object({
+    id: z.string().trim().optional(),
+    goal_id: z.uuid("Pilih target untuk taktik ini."),
+    title: text(200).min(1, "Tulis tindakan taktiknya."),
+    schedule_type: z.enum(["daily", "weekdays", "due_week"], "Pilih batas waktu."),
+    weekdays: z.array(z.coerce.number().int().min(1).max(7)).default([]),
+    due_week: z.coerce.number().int().min(1).max(WEEKS).optional(),
+    evidence_type: z.enum(["check", "count", "note"], "Pilih bukti eksekusi."),
+    count_target: z.coerce.number().int().min(1, "Target hitungan minimal 1.").max(50, "Target hitungan maksimal 50.").optional(),
+  })
+  .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari.")
+  .refine((t) => t.schedule_type !== "due_week" || t.due_week !== undefined, "Pilih minggu tenggat.")
+  .refine((t) => t.evidence_type !== "count" || t.count_target !== undefined, "Isi jumlah target untuk taktik hitungan.");
+
+export async function upsertTactic(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { data, error } = parse(tacticSchema, formData);
+  if (!data) return { error };
+
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+  const profile = await getProfile();
+  const today = todayIn(profile.timezone);
+  const week = cycleWeek(cycle.start_date, today);
+  if (week > WEEKS) return { error: "Siklus 12 minggu sudah selesai. Taktik baru masuk ke siklus berikutnya." };
+
+  const nextMonday = addDays(mondayOf(today), 7);
+  const endOfCurrentWeek = addDays(mondayOf(today), 6);
+  const effectiveWeek = week >= 1 ? week + 1 : 1;
+
+  if (data.schedule_type === "due_week" && data.due_week! < effectiveWeek) {
+    return { error: `Minggu tenggat tidak boleh sebelum minggu ke-${effectiveWeek}.` };
+  }
+
+  const { data: goal } = await supabase.from("goals").select("id").eq("id", data.goal_id).eq("cycle_id", cycle.id).maybeSingle();
+  if (!goal) return { error: "Target yang dipilih tidak ditemukan di rencana ini." };
+
+  const payload = {
+    goal_id: data.goal_id,
+    title: encrypt(data.title),
+    schedule_type: data.schedule_type,
+    weekdays: data.schedule_type === "weekdays" ? [...new Set(data.weekdays)].sort() : null,
+    due_week: data.schedule_type === "due_week" ? data.due_week : null,
+    evidence_type: data.evidence_type,
+    count_target: data.evidence_type === "count" ? data.count_target : null,
+  };
+
+  if (data.id && z.uuid().safeParse(data.id).success) {
+    const { data: existing } = await supabase
+      .from("tactics")
+      .select("id, active_from, sort_order")
+      .eq("id", data.id)
+      .eq("cycle_id", cycle.id)
+      .maybeSingle();
+    if (!existing) return { error: "Taktik tidak ditemukan." };
+
+    // Jika taktik sudah aktif minggu ini atau sebelumnya, akhiri di akhir minggu ini dan buat versi baru mulai Senin depan.
+    if (week >= 1 && (!existing.active_from || existing.active_from <= today)) {
+      const { error: closeError } = await supabase
+        .from("tactics")
+        .update({ active_until: endOfCurrentWeek })
+        .eq("id", existing.id)
+        .eq("cycle_id", cycle.id);
+      if (closeError) return { error: "Taktik gagal diperbarui. Coba lagi." };
+
+      const { error: insertError } = await supabase.from("tactics").insert({
+        ...payload,
+        cycle_id: cycle.id,
+        active_from: nextMonday,
+        sort_order: existing.sort_order,
+      });
+      if (insertError) return { error: "Versi baru taktik gagal disimpan. Coba lagi." };
+    } else {
+      const { error: updateError } = await supabase.from("tactics").update(payload).eq("id", existing.id).eq("cycle_id", cycle.id);
+      if (updateError) return { error: "Taktik gagal diperbarui. Coba lagi." };
+    }
+    revalidatePlan();
+    return { ok: true, message: week >= 1 ? "Taktik diperbarui. Perubahan berlaku mulai Senin minggu depan." : "Taktik diperbarui." };
+  }
+
+  const { error: insertError } = await supabase.from("tactics").insert({
+    ...payload,
+    cycle_id: cycle.id,
+    active_from: week >= 1 ? nextMonday : null,
+    sort_order: await nextSortOrder(supabase, "tactics", cycle.id),
+  });
+  if (insertError) return { error: "Taktik gagal disimpan. Coba lagi." };
+  revalidatePlan();
+  return { ok: true, message: week >= 1 ? "Taktik ditambahkan. Mulai berlaku Senin minggu depan." : "Taktik ditambahkan." };
+}
+
+export async function deleteTactic(tacticId: string): Promise<{ ok: true; scheduledStop: boolean } | { ok: false; error: string }> {
+  if (!z.uuid().safeParse(tacticId).success) return { ok: false, error: "ID taktik tidak valid." };
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+  const profile = await getProfile();
+  const today = todayIn(profile.timezone);
+  const week = cycleWeek(cycle.start_date, today);
+
+  const { data: existing } = await supabase
+    .from("tactics")
+    .select("id, active_from")
+    .eq("id", tacticId)
+    .eq("cycle_id", cycle.id)
+    .maybeSingle();
+  if (!existing) return { ok: false, error: "Taktik tidak ditemukan." };
+
+  if (week >= 1 && (!existing.active_from || existing.active_from <= today)) {
+    const endOfCurrentWeek = addDays(mondayOf(today), 6);
+    const { error } = await supabase
+      .from("tactics")
+      .update({ active_until: endOfCurrentWeek })
+      .eq("id", tacticId)
+      .eq("cycle_id", cycle.id);
+    if (error) return { ok: false, error: "Taktik gagal dihentikan." };
+    revalidatePlan();
+    return { ok: true, scheduledStop: true };
+  }
+
+  const { error } = await supabase.from("tactics").delete().eq("id", tacticId).eq("cycle_id", cycle.id);
+  if (error) return { ok: false, error: "Taktik gagal dihapus." };
+  revalidatePlan();
+  return { ok: true, scheduledStop: false };
+}

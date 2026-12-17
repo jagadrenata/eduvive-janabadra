@@ -102,8 +102,8 @@ export async function requireActiveCycle(): Promise<Cycle & { start_date: string
   const cycle = await getCurrentCycle();
   if (!cycle) redirect("/mulai/visi");
   if (cycle.status !== "active" || !cycle.start_date) {
-    // Surat komitmen sudah ditandatangani tetapi pembayaran belum selesai: halaman menunggu.
-    if (cycle.status === "draft" && cycle.commitment_signed_at && cycle.stake_required !== false) redirect("/taruhan");
+    // Surat komitmen sudah ditandatangani tetapi pembayaran belum selesai: halaman menunggu di /dompet.
+    if (cycle.status === "draft" && cycle.commitment_signed_at && cycle.stake_required !== false) redirect("/dompet");
     redirect("/mulai/visi");
   }
   return cycle as Cycle & { start_date: string };

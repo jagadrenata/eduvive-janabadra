@@ -36,7 +36,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
           text={`Siklusmu dimulai Senin, ${formatDate(start, true)}. Checklist harian muncul di hari itu.`}
           action={
             <Button asChild variant="outline">
-              <Link href="/rencana">Tinjau rencana</Link>
+              <Link href="/rencana/target">Tinjau target</Link>
             </Button>
           }
         />

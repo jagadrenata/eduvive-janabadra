@@ -5,9 +5,8 @@ import { usePathname } from "next/navigation";
 import {
   CalendarCheck,
   ChartLine,
+  Eye,
   LayoutDashboard,
-  Network,
-  NotebookPen,
   Palette,
   Printer,
   ShieldCheck,
@@ -20,10 +19,9 @@ import { cn } from "@/lib/utils";
 const ITEMS = [
   { href: "/hari-ini", label: "Hari ini", icon: CalendarCheck },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/rencana", label: "Rencana", icon: Target },
-  { href: "/peta-visi", label: "Peta visi", icon: Network },
-  { href: "/skor", label: "Skor", icon: ChartLine },
-  { href: "/refleksi", label: "Refleksi", icon: NotebookPen },
+  { href: "/rencana/visi", label: "Visi", icon: Eye },
+  { href: "/rencana/target", label: "Target", icon: Target },
+  { href: "/skor", label: "Skor & Refleksi", icon: ChartLine },
   { href: "/dompet", label: "Dompet", icon: Wallet },
   { href: "/cetak", label: "Cetak", icon: Printer },
   { href: "/pengaturan/tampilan", label: "Tampilan", icon: Palette },
@@ -31,7 +29,7 @@ const ITEMS = [
 ];
 
 // Urutan bar bawah: "Hari ini" sengaja di tengah sebagai aksi utama harian.
-const MOBILE_SIDE = { left: ["/dashboard", "/rencana"], right: ["/skor", "/profil"] };
+const MOBILE_SIDE = { left: ["/dashboard", "/rencana/target"], right: ["/skor", "/profil"] };
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);

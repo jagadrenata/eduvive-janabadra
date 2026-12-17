@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Eye, Info, Printer } from "lucide-react";
+import { PageHeader } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { stakeWeeklyAmount } from "@/lib/commitment";
+import { getProfile, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
+import { addDays, cycleWeek, formatDate, mondayOf, todayIn, weekRange, weeklyLoad } from "@/lib/schedule";
+import { PlanManager } from "./plan-manager";
+
+export const metadata: Metadata = { title: "Target dan taktik" };
+
+export default async function PlanTargetsPage() {
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+  const [plan, profile] = await Promise.all([loadPlan(supabase, cycle.id), getProfile()]);
+  const today = todayIn(profile.timezone);
+  const week = cycleWeek(cycle.start_date, today);
+  const nextMonday = addDays(mondayOf(today), 7);
+  const nextWeekRange = weekRange(cycle.start_date, Math.min(12, Math.max(1, week + 1)));
+
+  const nextWeekTactics = plan.tactics.filter((t) => {
+    if (t.active_from && t.active_from > nextWeekRange.end) return false;
+    if (t.active_until && t.active_until < nextWeekRange.start) return false;
+    return true;
+  });
+  const nextWeekLoad = weeklyLoad(nextWeekTactics);
+
+  const { data: stake } = await supabase
+    .from("stakes")
+    .select("amount, status")
+    .eq("cycle_id", cycle.id)
+    .eq("status", "paid")
+    .maybeSingle<{ amount: number; status: string }>();
+
+  const targetWeek = Math.min(12, Math.max(1, week >= 1 ? week + 1 : 1));
+  const weeklyStake = stake ? stakeWeeklyAmount(Number(stake.amount), targetWeek) : 0;
+
+  return (
+    <div className="grid gap-8">
+      <PageHeader
+        title="Target dan taktik"
+        description={`Mulai ${formatDate(cycle.start_date, true)} · ${plan.goals.length} target · ${nextWeekTactics.length} taktik · ${nextWeekLoad} item terjadwal per minggu`}
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/rencana/visi">
+              <Eye aria-hidden /> Visi & peta
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/cetak">
+              <Printer aria-hidden /> Cetak lembar A4
+            </Link>
+          </Button>
+        </div>
+      </PageHeader>
+
+      <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+        <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <span>
+          Kamu dapat membuat, mengedit, dan menghapus target maupun taktik di halaman ini. Perubahan taktik diterapkan mulai minggu berikutnya dan
+          nilai per taktik dihitung ulang sesuai alokasi terbaru.
+        </span>
+      </p>
+
+      <PlanManager
+        visions={plan.visions}
+        goals={plan.goals}
+        tactics={plan.tactics}
+        today={today}
+        nextMonday={nextMonday}
+        weeklyStake={weeklyStake}
+        nextWeekLoad={nextWeekLoad}
+      />
+    </div>
+  );
+}

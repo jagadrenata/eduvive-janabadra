@@ -65,7 +65,6 @@ export async function saveVision(_: ActionState, formData: FormData): Promise<Ac
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
-  if (cycle.vision_fixed_at) return { error: "Visi sudah dikunci. Kamu tidak bisa mengubahnya lagi pada siklus ini." };
 
   const rows = data.visions.map((v, i) => ({
     id: v.id,
@@ -173,6 +172,83 @@ const goalsSchema = z.object({
     .min(1, "Buat minimal satu target."),
 });
 
+const tacticsSchema = z.object({
+  tactics: z.array(
+    z
+      .object({
+        id: z.uuid(),
+        goal_id: z.uuid(),
+        title: text(200).min(1, "Setiap taktik wajib punya deskripsi tindakan."),
+        schedule_type: z.enum(["daily", "weekdays", "due_week"]),
+        weekdays: z.array(z.number().int().min(1).max(7)),
+        due_week: z.number().int().min(1).max(12).nullable(),
+        evidence_type: z.enum(["check", "count", "note"]),
+        count_target: z.number().int().min(1).max(50).nullable(),
+      })
+      .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari untuk taktik mingguan.")
+      .refine((t) => t.schedule_type !== "due_week" || t.due_week !== null, "Pilih minggu tenggat untuk taktik bertenggat.")
+      .refine((t) => t.evidence_type !== "count" || t.count_target !== null, "Isi jumlah target untuk taktik hitungan."),
+  ),
+});
+
+const goalsAndTacticsSchema = z.object({
+  goals: goalsSchema.shape.goals,
+  tactics: tacticsSchema.shape.tactics,
+});
+
+export async function saveGoalsAndTactics(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { data, error } = readPayload(formData, goalsAndTacticsSchema);
+  if (!data) return { error };
+
+  const { supabase } = await requireUser();
+  const cycle = await getOrCreateDraft();
+  const { data: visions } = await supabase.from("visions").select("id").eq("cycle_id", cycle.id);
+  const visionIds = new Set((visions ?? []).map((v) => v.id));
+  if (data.goals.some((g) => !visionIds.has(g.vision_id))) return { error: "Ada target yang terhubung ke visi yang sudah dihapus." };
+
+  const goalIds = data.goals.map((g) => g.id);
+  for (const goalId of goalIds) {
+    if (!data.tactics.some((t) => t.goal_id === goalId)) return { error: "Setiap target butuh minimal satu taktik." };
+  }
+  if (data.tactics.some((t) => !goalIds.includes(t.goal_id))) return { error: "Ada taktik untuk target yang sudah dihapus." };
+
+  const goalRows = data.goals.map((g, i) => ({
+    id: g.id,
+    cycle_id: cycle.id,
+    vision_id: g.vision_id,
+    title: encrypt(g.title),
+    why_important: encrypt(g.why_important),
+    what_changes: encrypt(g.what_changes),
+    metric_start: g.metric_start,
+    metric_target: g.metric_target,
+    metric_current: g.metric_start,
+    metric_unit: g.metric_unit || null,
+    sort_order: i,
+  }));
+  const { error: goalUpsertError } = await supabase.from("goals").upsert(goalRows);
+  if (goalUpsertError) return { error: "Target gagal disimpan. Coba lagi." };
+
+  const tacticRows = data.tactics.map((t, i) => ({
+    id: t.id,
+    goal_id: t.goal_id,
+    cycle_id: cycle.id,
+    title: encrypt(t.title),
+    schedule_type: t.schedule_type,
+    weekdays: t.schedule_type === "weekdays" ? [...new Set(t.weekdays)].sort() : null,
+    due_week: t.schedule_type === "due_week" ? t.due_week : null,
+    evidence_type: t.evidence_type,
+    count_target: t.evidence_type === "count" ? t.count_target : null,
+    sort_order: i,
+  }));
+  const { error: tacticUpsertError } = await supabase.from("tactics").upsert(tacticRows);
+  if (tacticUpsertError) return { error: "Taktik gagal disimpan. Coba lagi." };
+
+  await pruneRows(supabase, "tactics", cycle.id, tacticRows.map((r) => r.id));
+  await pruneRows(supabase, "goals", cycle.id, goalRows.map((r) => r.id));
+  await advance(supabase, cycle.id, cycle.wizard_step, 4);
+  return finish(formData, "/mulai/komitmen");
+}
+
 export async function saveGoals(_: ActionState, formData: FormData): Promise<ActionState> {
   const { data, error } = readPayload(formData, goalsSchema);
   if (!data) return { error };
@@ -200,31 +276,12 @@ export async function saveGoals(_: ActionState, formData: FormData): Promise<Act
   if (upsertError) return { error: "Target gagal disimpan. Coba lagi." };
   await pruneRows(supabase, "goals", cycle.id, rows.map((r) => r.id));
   await advance(supabase, cycle.id, cycle.wizard_step, 4);
-  return finish(formData, "/mulai/taktik");
+  return finish(formData, "/mulai/komitmen");
 }
 
 // ---------------------------------------------------------------------------
 // Langkah 4: Taktik dan batas waktu
 // ---------------------------------------------------------------------------
-
-const tacticsSchema = z.object({
-  tactics: z.array(
-    z
-      .object({
-        id: z.uuid(),
-        goal_id: z.uuid(),
-        title: text(200).min(1, "Setiap taktik wajib punya deskripsi tindakan."),
-        schedule_type: z.enum(["daily", "weekdays", "due_week"]),
-        weekdays: z.array(z.number().int().min(1).max(7)),
-        due_week: z.number().int().min(1).max(12).nullable(),
-        evidence_type: z.enum(["check", "count", "note"]),
-        count_target: z.number().int().min(1).max(50).nullable(),
-      })
-      .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari untuk taktik mingguan.")
-      .refine((t) => t.schedule_type !== "due_week" || t.due_week !== null, "Pilih minggu tenggat untuk taktik bertenggat.")
-      .refine((t) => t.evidence_type !== "count" || t.count_target !== null, "Isi jumlah target untuk taktik hitungan."),
-  ),
-});
 
 export async function saveTactics(_: ActionState, formData: FormData): Promise<ActionState> {
   const { data, error } = readPayload(formData, tacticsSchema);
@@ -274,16 +331,13 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
 
   const { supabase, userId } = await requireUser();
   const cycle = await getOrCreateDraft();
-  if (cycle.wizard_step < 5) return { error: "Selesaikan langkah sebelumnya dulu." };
+  if (cycle.wizard_step < 4) return { error: "Selesaikan langkah sebelumnya dulu." };
 
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   if (startDate < mondayOf(todayIn(profile?.timezone ?? "Asia/Jakarta"))) return { error: "Tanggal mulai tidak boleh sebelum minggu ini." };
 
   const { count } = await supabase.from("tactics").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
   if (!count) return { error: "Rencana belum punya taktik." };
-  if (!cycle.vision_fixed_at) {
-    return { error: "Kunci visimu dulu lewat tombol Visi fix di Peta jaringan visi sebelum menandatangani komitmen." };
-  }
 
   const stakeRequired = cycle.stake_required !== false;
   const { error } = await supabase
@@ -300,6 +354,6 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
   if (error) return { error: "Komitmen gagal disimpan. Coba lagi." };
 
   revalidatePath("/", "layout");
-  if (stakeRequired) redirect("/taruhan");
+  if (stakeRequired) redirect("/dompet");
   redirect("/dashboard?mulai=1");
 }

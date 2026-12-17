@@ -1,0 +1,532 @@
+"use client";
+
+import { useActionState, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ListChecks, Pencil, Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { FormMessage } from "@/components/common";
+import { SubmitButton } from "@/components/form-controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { WEEKDAY_SHORT } from "@/lib/constants";
+import type { Goal, Tactic, Vision } from "@/lib/data";
+import { WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
+import { cn } from "@/lib/utils";
+import { deleteGoal, deleteTactic, upsertGoal, upsertTactic } from "./actions";
+
+const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
+
+const fieldClass =
+  "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function scheduleLabel(t: Tactic) {
+  const when =
+    t.schedule_type === "daily"
+      ? "Setiap hari"
+      : t.schedule_type === "weekdays"
+        ? `Setiap ${(t.weekdays ?? []).map((d) => WEEKDAY_SHORT[d - 1]).join(", ")}`
+        : `Paling lambat minggu ke-${t.due_week}`;
+  const evidence = t.evidence_type === "count" ? ` · hitungan ${t.count_target} kali` : t.evidence_type === "note" ? " · dengan catatan" : "";
+  return when + evidence;
+}
+
+export function PlanManager({
+  visions,
+  goals,
+  tactics,
+  today,
+  nextMonday,
+  weeklyStake,
+  nextWeekLoad,
+}: {
+  visions: Vision[];
+  goals: Goal[];
+  tactics: Tactic[];
+  today: string;
+  nextMonday: string;
+  weeklyStake: number;
+  nextWeekLoad: number;
+}) {
+  const router = useRouter();
+  const [goalFormOpen, setGoalFormOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [tacticFormForGoal, setTacticFormForGoal] = useState<string | null>(null);
+  const [editingTactic, setEditingTactic] = useState<Tactic | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const [goalState, goalAction] = useActionState(upsertGoal, {});
+  const [tacticState, tacticAction] = useActionState(upsertTactic, {});
+
+  const visibleTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextMonday);
+  const perTacticValue = weeklyStake > 0 && nextWeekLoad > 0 ? Math.floor(weeklyStake / nextWeekLoad) : 0;
+
+  function handleDeleteGoal(goal: Goal) {
+    if (!window.confirm(`Hapus target "${goal.title}" beserta taktiknya?`)) return;
+    startTransition(async () => {
+      const res = await deleteGoal(goal.id);
+      if (res.ok) {
+        toast.success("Target dihapus.");
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    });
+  }
+
+  function handleDeleteTactic(tactic: Tactic) {
+    if (!window.confirm(`Hapus taktik "${tactic.title}"?`)) return;
+    startTransition(async () => {
+      const res = await deleteTactic(tactic.id);
+      if (res.ok) {
+        toast.success(res.scheduledStop ? "Taktik akan berhenti mulai Senin minggu depan." : "Taktik dihapus.");
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    });
+  }
+
+  return (
+    <div className="grid gap-6">
+      {weeklyStake > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
+          <span>
+            Alokasi taruhan minggu depan: <strong className="tabular">{rupiah(weeklyStake)}</strong> untuk{" "}
+            <strong className="tabular">{nextWeekLoad}</strong> item terjadwal.
+          </span>
+          <span className="font-medium text-primary tabular">
+            Nilai per taktik: {perTacticValue > 0 ? rupiah(perTacticValue) : "–"}
+          </span>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Daftar target & taktik</h2>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setEditingGoal(null);
+            setGoalFormOpen((v) => !v);
+          }}
+        >
+          {goalFormOpen ? <X aria-hidden /> : <Plus aria-hidden />}
+          {goalFormOpen ? "Tutup form target" : "Tambah target"}
+        </Button>
+      </div>
+
+      {goalFormOpen || editingGoal ? (
+        <GoalEditorForm
+          key={editingGoal?.id ?? "new-goal"}
+          visions={visions}
+          initial={editingGoal}
+          state={goalState}
+          action={async (fd) => {
+            await goalAction(fd);
+            setGoalFormOpen(false);
+            setEditingGoal(null);
+          }}
+          onCancel={() => {
+            setGoalFormOpen(false);
+            setEditingGoal(null);
+          }}
+        />
+      ) : (
+        <FormMessage state={goalState} />
+      )}
+
+      <FormMessage state={tacticState} />
+
+      <div className="grid gap-5">
+        {goals.map((g, i) => {
+          const ownTactics = visibleTactics.filter((t) => t.goal_id === g.id);
+          const showTacticForm = tacticFormForGoal === g.id || editingTactic?.goal_id === g.id;
+          return (
+            <article key={g.id} className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="grid gap-1">
+                  <h3 className="font-semibold">
+                    {i + 1}. {g.title}
+                  </h3>
+                  {g.metric_target !== null ? (
+                    <p className="text-sm text-muted-foreground tabular">
+                      Indikator: {g.metric_start ?? 0} → {g.metric_target} {g.metric_unit}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => {
+                      setGoalFormOpen(false);
+                      setEditingGoal(g);
+                    }}
+                    aria-label={`Edit target ${g.title}`}
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={pending || goals.length <= 1}
+                    onClick={() => handleDeleteGoal(g)}
+                    aria-label={`Hapus target ${g.title}`}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </div>
+              </div>
+
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="font-medium">Kenapa penting</dt>
+                  <dd className="text-muted-foreground">{g.why_important}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium">Jika tercapai</dt>
+                  <dd className="text-muted-foreground">{g.what_changes}</dd>
+                </div>
+              </dl>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <caption className="sr-only">Taktik untuk {g.title}</caption>
+                  <thead>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        <ListChecks className="mr-1 inline size-3.5" aria-hidden /> Taktik
+                      </th>
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        Batas waktu
+                      </th>
+                      <th scope="col" className="py-2 text-right font-medium">
+                        Aksi
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ownTactics.map((t) => {
+                      const startsNextWeek = Boolean(t.active_from && t.active_from > today);
+                      const stoppingNextWeek = Boolean(t.active_until && t.active_until < nextMonday);
+                      return (
+                        <tr key={t.id} className="border-b last:border-0">
+                          <td className="py-2 pr-4">
+                            <span>{t.title}</span>
+                            {startsNextWeek ? (
+                              <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">Mulai minggu depan</span>
+                            ) : null}
+                            {stoppingNextWeek ? (
+                              <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Berhenti minggu depan</span>
+                            ) : null}
+                          </td>
+                          <td className="py-2 pr-4 text-muted-foreground">{scheduleLabel(t)}</td>
+                          <td className="py-2 text-right">
+                            <div className="inline-flex gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => {
+                                  setTacticFormForGoal(null);
+                                  setEditingTactic(t);
+                                }}
+                                aria-label={`Edit taktik ${t.title}`}
+                              >
+                                <Pencil aria-hidden />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                disabled={pending}
+                                onClick={() => handleDeleteTactic(t)}
+                                aria-label={`Hapus taktik ${t.title}`}
+                              >
+                                <Trash2 aria-hidden />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!ownTactics.length ? (
+                      <tr>
+                        <td colSpan={3} className="py-3 text-sm text-muted-foreground">
+                          Belum ada taktik untuk target ini.
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+
+              {showTacticForm ? (
+                <TacticEditorForm
+                  key={editingTactic?.id ?? `new-tactic-${g.id}`}
+                  goalId={g.id}
+                  initial={editingTactic?.goal_id === g.id ? editingTactic : null}
+                  action={async (fd) => {
+                    await tacticAction(fd);
+                    setTacticFormForGoal(null);
+                    setEditingTactic(null);
+                  }}
+                  onCancel={() => {
+                    setTacticFormForGoal(null);
+                    setEditingTactic(null);
+                  }}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="justify-self-start"
+                  onClick={() => {
+                    setEditingTactic(null);
+                    setTacticFormForGoal(g.id);
+                  }}
+                >
+                  <Plus aria-hidden /> Tambah taktik<span className="sr-only"> untuk {g.title}</span>
+                </Button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function GoalEditorForm({
+  visions,
+  initial,
+  state,
+  action,
+  onCancel,
+}: {
+  visions: Vision[];
+  initial: Goal | null;
+  state: { error?: string; ok?: boolean; message?: string };
+  action: (fd: FormData) => Promise<void>;
+  onCancel: () => void;
+}) {
+  return (
+    <form action={action} className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+      {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{initial ? `Edit target: ${initial.title}` : "Tambah target baru"}</h3>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Batal
+        </Button>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="goal-vision">Untuk visi 12 minggu</Label>
+        <select id="goal-vision" name="vision_id" className={fieldClass} defaultValue={initial?.vision_id ?? visions[0]?.id ?? ""} required>
+          {visions.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.area}: {v.twelve_week_text}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="goal-title">Target</Label>
+        <Input id="goal-title" name="title" defaultValue={initial?.title ?? ""} required />
+      </div>
+      <fieldset className="grid gap-1.5">
+        <legend className="text-sm font-medium">Indikator terukur (opsional)</legend>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="grid gap-1">
+            <Label htmlFor="goal-start" className="text-xs font-normal text-muted-foreground">
+              Nilai awal
+            </Label>
+            <Input id="goal-start" name="metric_start" inputMode="decimal" defaultValue={initial?.metric_start ?? ""} />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor="goal-target" className="text-xs font-normal text-muted-foreground">
+              Nilai target
+            </Label>
+            <Input id="goal-target" name="metric_target" inputMode="decimal" defaultValue={initial?.metric_target ?? ""} />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor="goal-unit" className="text-xs font-normal text-muted-foreground">
+              Satuan
+            </Label>
+            <Input id="goal-unit" name="metric_unit" defaultValue={initial?.metric_unit ?? ""} placeholder="kg" />
+          </div>
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="goal-why">Kenapa target ini penting?</Label>
+          <Textarea id="goal-why" name="why_important" rows={3} defaultValue={initial?.why_important ?? ""} required />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="goal-change">Jika tercapai, apa yang berbeda?</Label>
+          <Textarea id="goal-change" name="what_changes" rows={3} defaultValue={initial?.what_changes ?? ""} required />
+        </div>
+      </div>
+      <FormMessage state={state} />
+      <div className="flex gap-2">
+        <SubmitButton pendingText="Menyimpan…">{initial ? "Simpan perubahan" : "Tambah target"}</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+function TacticEditorForm({
+  goalId,
+  initial,
+  action,
+  onCancel,
+}: {
+  goalId: string;
+  initial: Tactic | null;
+  action: (fd: FormData) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [schedule, setSchedule] = useState<ScheduleType>(initial?.schedule_type ?? "daily");
+  const [evidence, setEvidence] = useState<EvidenceType>(initial?.evidence_type ?? "check");
+
+  return (
+    <form action={action} className="grid gap-4 rounded-lg border bg-muted/20 p-4">
+      {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
+      <input type="hidden" name="goal_id" value={goalId} />
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">{initial ? "Edit taktik" : "Tambah taktik baru"}</h4>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Batal
+        </Button>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`tactic-title-${goalId}`}>Tindakan taktik</Label>
+        <Input
+          id={`tactic-title-${goalId}`}
+          name="title"
+          defaultValue={initial?.title ?? ""}
+          placeholder="Awali dengan kata kerja. Contoh: Belajar 45 menit"
+          required
+        />
+      </div>
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-sm font-medium">Batas waktu</legend>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { value: "daily", label: "Setiap hari" },
+              { value: "weekdays", label: "Hari tertentu" },
+              { value: "due_week", label: "Minggu ke-N" },
+            ] as const
+          ).map((s) => (
+            <label
+              key={s.value}
+              className={cn(
+                "flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                schedule === s.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
+              )}
+            >
+              <input
+                type="radio"
+                className="sr-only"
+                name="schedule_type"
+                value={s.value}
+                checked={schedule === s.value}
+                onChange={() => setSchedule(s.value)}
+              />
+              {s.label}
+            </label>
+          ))}
+        </div>
+        {schedule === "weekdays" ? (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih hari">
+            {WEEKDAY_SHORT.map((label, di) => {
+              const day = di + 1;
+              return (
+                <label
+                  key={day}
+                  className="grid size-10 cursor-pointer place-items-center rounded-md border text-xs font-medium has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground hover:bg-muted"
+                >
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    name="weekdays"
+                    value={day}
+                    defaultChecked={(initial?.weekdays ?? []).includes(day)}
+                  />
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+        ) : null}
+        {schedule === "due_week" ? (
+          <div className="flex items-center gap-2 text-sm">
+            <Label htmlFor={`tactic-due-${goalId}`}>Selesai paling lambat minggu ke</Label>
+            <select id={`tactic-due-${goalId}`} name="due_week" className={cn(fieldClass, "w-20")} defaultValue={initial?.due_week ?? WEEKS}>
+              {Array.from({ length: WEEKS }, (_, w) => (
+                <option key={w + 1} value={w + 1}>
+                  {w + 1}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+      </fieldset>
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-sm font-medium">Bukti eksekusi</legend>
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { value: "check", label: "Centang" },
+              { value: "count", label: "Hitungan" },
+              { value: "note", label: "Catatan" },
+            ] as const
+          ).map((ev) => (
+            <label
+              key={ev.value}
+              className={cn(
+                "flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                evidence === ev.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
+              )}
+            >
+              <input
+                type="radio"
+                className="sr-only"
+                name="evidence_type"
+                value={ev.value}
+                checked={evidence === ev.value}
+                onChange={() => setEvidence(ev.value)}
+              />
+              {ev.label}
+            </label>
+          ))}
+          {evidence === "count" ? (
+            <span className="flex items-center gap-2 text-sm">
+              <Label htmlFor={`tactic-count-${goalId}`}>Target</Label>
+              <Input
+                id={`tactic-count-${goalId}`}
+                name="count_target"
+                type="number"
+                min={1}
+                max={50}
+                className="w-20"
+                defaultValue={initial?.count_target ?? 5}
+                required
+              />
+              kali
+            </span>
+          ) : null}
+        </div>
+      </fieldset>
+      <div className="flex gap-2">
+        <SubmitButton pendingText="Menyimpan…">{initial ? "Simpan perubahan" : "Tambah taktik"}</SubmitButton>
+      </div>
+    </form>
+  );
+}

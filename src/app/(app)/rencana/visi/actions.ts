@@ -2,20 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { encryptOpt } from "@/lib/crypto";
-import { getCurrentCycle, loadPlan, requireUser, type Cycle, type Supabase } from "@/lib/data";
-import { VISION_HORIZONS, VISION_MATURATION_HOURS, type VisionHorizon } from "@/lib/constants";
-import { maturationStatus } from "@/lib/commitment";
+import { encrypt, encryptOpt } from "@/lib/crypto";
+import { getCurrentCycle, loadPlan, requireActiveCycle, requireUser, type Cycle, type Supabase } from "@/lib/data";
+import { VISION_HORIZONS, type VisionHorizon } from "@/lib/constants";
 import { seedVisionMap as buildSeed } from "@/lib/vision-map";
 import type { VisionLink, VisionNode } from "@/lib/vision-map";
+import type { ActionState } from "@/components/common";
 
 const horizonEnum = z.enum(VISION_HORIZONS.map((h) => h.value) as [VisionHorizon, ...VisionHorizon[]]);
 const text = (max = 2000) => z.string().trim().max(max);
 
 function revalidateVision() {
-  revalidatePath("/peta-visi");
+  revalidatePath("/rencana/visi");
   revalidatePath("/mulai/visi");
-  revalidatePath("/rencana");
+  revalidatePath("/rencana/target");
   revalidatePath("/dashboard");
 }
 
@@ -31,37 +31,78 @@ async function currentCycle(): Promise<CycleContext> {
 export type VisionActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 // ---------------------------------------------------------------------------
-// Pematangan dan Visi fix (PRD F14.4)
+// CRUD Visi pada siklus aktif (/rencana/visi)
 // ---------------------------------------------------------------------------
 
-export async function fixVision(): Promise<VisionActionResult> {
-  const ctx = await currentCycle();
-  if (!ctx.ok) return { ok: false, error: ctx.error };
-  const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci." };
+const visionCrudSchema = z.object({
+  id: z.uuid().optional(),
+  area: text(60).min(1, "Nama area wajib diisi."),
+  long_term_text: text(4000).min(1, "Tulis visi jangka panjang untuk area ini."),
+  twelve_week_text: text(600).min(1, "Tulis visi 12 minggu untuk area ini."),
+});
 
-  const { count } = await supabase.from("visions").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
-  if (!count) return { ok: false, error: "Tulis minimal satu visi 12 minggu sebelum mengunci visi." };
+export async function upsertVision(_: ActionState, formData: FormData): Promise<ActionState> {
+  const raw = {
+    id: String(formData.get("id") ?? "").trim() || undefined,
+    area: String(formData.get("area") ?? ""),
+    long_term_text: String(formData.get("long_term_text") ?? ""),
+    twelve_week_text: String(formData.get("twelve_week_text") ?? ""),
+  };
+  const parsed = visionCrudSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const now = new Date();
-  const startedAt = cycle.vision_started_at ?? null;
-  if (!startedAt) {
-    // Pertama kali masa pematangan dimulai: simpan waktunya dan minta pengguna kembali setelah 2 hari.
-    const { error } = await supabase.from("cycles").update({ vision_started_at: now.toISOString() }).eq("id", cycle.id);
-    if (error) return { ok: false, error: "Gagal memulai masa pematangan visi." };
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+
+  if (parsed.data.id) {
+    const { error } = await supabase
+      .from("visions")
+      .update({
+        area: parsed.data.area,
+        long_term_text: encrypt(parsed.data.long_term_text),
+        twelve_week_text: encrypt(parsed.data.twelve_week_text),
+      })
+      .eq("id", parsed.data.id)
+      .eq("cycle_id", cycle.id);
+    if (error) return { error: "Visi gagal diperbarui. Coba lagi." };
     revalidateVision();
-    return { ok: false, error: `Masa pematangan visi dimulai sekarang. Kamu bisa mengunci visi setelah ${VISION_MATURATION_HOURS} jam.` };
+    return { ok: true, message: "Visi diperbarui. Perubahan diterapkan mulai minggu berikutnya." };
   }
 
-  const status = maturationStatus(startedAt, now);
-  if (!status.ready) {
-    return { ok: false, error: `Visi belum matang. Masih kurang ${Math.ceil(status.remainingMs / 3_600_000)} jam lagi sebelum bisa dikunci.` };
-  }
+  const { data: last } = await supabase
+    .from("visions")
+    .select("sort_order")
+    .eq("cycle_id", cycle.id)
+    .order("sort_order", { ascending: false })
+    .limit(1);
+  const sort_order = (last?.[0]?.sort_order ?? -1) + 1;
 
-  const { error } = await supabase.from("cycles").update({ vision_fixed_at: now.toISOString() }).eq("id", cycle.id);
-  if (error) return { ok: false, error: "Visi gagal dikunci. Coba lagi." };
+  const { error } = await supabase.from("visions").insert({
+    cycle_id: cycle.id,
+    area: parsed.data.area,
+    long_term_text: encrypt(parsed.data.long_term_text),
+    twelve_week_text: encrypt(parsed.data.twelve_week_text),
+    sort_order,
+  });
+  if (error) return { error: "Visi gagal ditambahkan. Coba lagi." };
   revalidateVision();
-  revalidatePath("/mulai/komitmen");
+  return { ok: true, message: "Visi ditambahkan. Perubahan diterapkan mulai minggu berikutnya." };
+}
+
+export async function deleteVision(id: string): Promise<VisionActionResult> {
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: "ID visi tidak valid." };
+  const cycle = await requireActiveCycle();
+  const { supabase } = await requireUser();
+
+  const { count: totalVisions } = await supabase.from("visions").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
+  if ((totalVisions ?? 0) <= 1) return { ok: false, error: "Minimal harus ada satu visi dalam siklus." };
+
+  const { count: linkedGoals } = await supabase.from("goals").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id).eq("vision_id", id);
+  if ((linkedGoals ?? 0) > 0) return { ok: false, error: "Visi ini masih terhubung ke target. Pindahkan atau hapus targetnya lebih dulu." };
+
+  const { error } = await supabase.from("visions").delete().eq("id", id).eq("cycle_id", cycle.id);
+  if (error) return { ok: false, error: "Visi gagal dihapus." };
+  revalidateVision();
   return { ok: true, data: undefined };
 }
 
@@ -85,7 +126,6 @@ export async function saveVisionNode(input: z.input<typeof nodeSchema>): Promise
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci. Buka kunci tidak tersedia pada siklus ini." };
 
   if (!parsed.data.area) return { ok: false, error: "Isi nama area node." };
   const id = parsed.data.id ?? crypto.randomUUID();
@@ -126,7 +166,6 @@ export async function moveVisionNode(id: string, x: number, y: number): Promise<
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci." };
   const { error } = await supabase
     .from("vision_nodes")
     .update({ x: Math.min(5000, Math.max(0, Math.round(x))), y: Math.min(5000, Math.max(0, Math.round(y))) })
@@ -142,7 +181,6 @@ export async function deleteVisionNode(id: string): Promise<VisionActionResult> 
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci." };
   const { error } = await supabase.from("vision_nodes").delete().eq("id", id).eq("cycle_id", cycle.id);
   if (error) return { ok: false, error: "Node gagal dihapus." };
   revalidateVision();
@@ -162,7 +200,6 @@ export async function addVisionLink(input: z.input<typeof linkSchema>): Promise<
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci." };
 
   const { data: owned } = await supabase
     .from("vision_nodes")
@@ -197,7 +234,6 @@ export async function deleteVisionLink(id: string): Promise<VisionActionResult> 
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci." };
   const { error } = await supabase.from("vision_links").delete().eq("id", id).eq("cycle_id", cycle.id);
   if (error) return { ok: false, error: "Tautan gagal dihapus." };
   revalidateVision();
@@ -213,7 +249,6 @@ export async function saveVisionFreeText(value: string): Promise<VisionActionRes
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: false, error: "Visi sudah dikunci." };
   const { error } = await supabase.from("cycles").update({ vision_free_text: encryptOpt(value) }).eq("id", cycle.id);
   if (error) return { ok: false, error: "Teks visi gagal disimpan." };
   revalidateVision();
@@ -225,7 +260,6 @@ export async function seedVisionMap(): Promise<VisionActionResult> {
   const ctx = await currentCycle();
   if (!ctx.ok) return { ok: false, error: ctx.error };
   const { cycle, supabase } = ctx;
-  if (cycle.vision_fixed_at) return { ok: true, data: undefined };
 
   const { count } = await supabase.from("vision_nodes").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
   if (count) return { ok: true, data: undefined };

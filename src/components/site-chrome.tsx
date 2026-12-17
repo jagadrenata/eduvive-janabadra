@@ -38,7 +38,7 @@ export async function SiteFooter() {
       title: "Metode",
       links: [
         { href: "/#cara", label: "Cara kerja" },
-        { href: user ? "/rencana" : "/register", label: user ? "Rencana 12 minggu" : "Mulai siklus 12 minggu" },
+        { href: user ? "/rencana/target" : "/register", label: user ? "Rencana 12 minggu" : "Mulai siklus 12 minggu" },
         { href: "https://12weekyear.com", label: "Buku The 12 Week Year", external: true },
       ],
     },
@@ -49,7 +49,7 @@ export async function SiteFooter() {
             { href: "/hari-ini", label: "Hari ini" },
             { href: "/dashboard", label: "Dashboard" },
             { href: "/skor", label: "Skor eksekusi" },
-            { href: "/refleksi", label: "Refleksi mingguan" },
+            { href: "/skor#refleksi", label: "Refleksi mingguan" },
           ],
         }
       : {

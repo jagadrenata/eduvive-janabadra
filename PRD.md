@@ -37,10 +37,10 @@ Setiap fitur Eduvive memetakan satu konsep dari buku *The 12 Week Year: Seni Bek
 | --- | --- | --- |
 | Visi | Visi jangka panjang (horizon bebas: 1, 3, 5 tahun, dst.) + visi 12 minggu yang wajib ada | Langkah 1 wizard; kartu visi di dashboard |
 | Derajat kepemilikan | 9 pertanyaan reflektif dari buku | Langkah 2 wizard; jawaban bisa dibuka ulang kapan saja |
-| Target 12 minggu | Buku menyarankan 2–3 target per siklus; setiap target punya alasan "kenapa penting" dan "apa yang berbeda jika tercapai" | Langkah 3 wizard; peringatan lunak bila lebih dari 3 target (dokumen Jagad memakai 6) |
-| Taktik + batas waktu | Taktik = tindakan spesifik diawali kata kerja; batas waktu berupa setiap hari, hari tertentu tiap minggu, atau minggu ke-N | Langkah 4 wizard; otomatis menjadi checklist harian |
-| Pertanggungjawaban | Pertanggungjawaban = kepemilikan atas tindakan dan hasil, bukan konsekuensi | Langkah 5: tindakan untuk memperbesar pertanggungjawaban + partner berbagi visi |
-| Komitmen | Komitmen = janji untuk menjalankan tindakan, termasuk janji pada diri sendiri | Langkah 5: pernyataan komitmen ditandatangani (ketik nama) |
+| Target 12 minggu | Buku menyarankan 2–3 target per siklus; setiap target punya alasan "kenapa penting" dan "apa yang berbeda jika tercapai" | Langkah 3 wizard (`/mulai/target`) bersama taktik; peringatan lunak bila lebih dari 3 target (dokumen Jagad memakai 6) |
+| Taktik + batas waktu | Taktik = tindakan spesifik diawali kata kerja; batas waktu berupa setiap hari, hari tertentu tiap minggu, atau minggu ke-N | Disusun bersama target di langkah 3 wizard (`/mulai/target`); otomatis menjadi checklist harian |
+| Pertanggungjawaban | Pertanggungjawaban = kepemilikan atas tindakan dan hasil, bukan konsekuensi | Langkah 4 (`/mulai/komitmen`): tindakan untuk memperbesar pertanggungjawaban + partner berbagi visi |
+| Komitmen | Komitmen = janji untuk menjalankan tindakan, termasuk janji pada diri sendiri | Langkah 4 (`/mulai/komitmen`): pernyataan komitmen ditandatangani (ketik nama) |
 | Skor eksekusi mingguan | Taktik selesai ÷ taktik terjadwal minggu itu; target 85% | Dihitung otomatis setiap hari dan setiap minggu |
 | Pertemuan Pertanggungjawaban Mingguan (PPM) | 3 bagian: laporan individual (hasil s.d. kini, skor, niat minggu depan), teknik yang sukses, penyemangat | Form refleksi mingguan dengan format PPM yang bisa dibagikan |
 | Model minggu kerja | Strategic Block 3 jam tanpa gangguan, Buffer Block 30–60 menit, Breakout Block 3 jam | Editor jadwal mingguan per jam (04.00–23.00) |
@@ -64,15 +64,14 @@ Jobs-to-be-done: "Saat saya merasa target saya terlalu banyak dan jauh, saya ing
 
 ## Alur pengguna
 
-Pengguna menyusun rencana sekali lewat wizard 5 langkah, lalu menjalankannya dalam ritme harian dan mingguan selama 12 minggu, dan menutup siklus di minggu ke-13.
+Pengguna menyusun rencana sekali lewat wizard 4 langkah (dimulai dari `/mulai` → `/mulai/visi`), lalu menjalankannya dalam ritme harian dan mingguan selama 12 minggu, dan menutup siklus di minggu ke-13.
 
 ```mermaid
 flowchart TD
   subgraph W[Wizard penyusunan rencana, sekali per siklus]
-    V[1. Visi<br/>Horizon bebas + visi 12 minggu] --> K[2. Kepemilikan<br/>9 pertanyaan reflektif]
-    K --> T[3. Target<br/>2–3 target + alasan penting]
-    T --> TK[4. Taktik<br/>Tindakan + batas waktu]
-    TK --> C[5. Komitmen<br/>3 janji + tanda tangan]
+    V[1. Visi & Peta<br/>Horizon bebas + visi 12 minggu] --> K[2. Kepemilikan<br/>9 pertanyaan reflektif]
+    K --> T[3. Target & Taktik<br/>Target 12 minggu + taktik & jadwal]
+    T --> C[4. Komitmen<br/>3 janji + tanda tangan]
   end
   C -- rencana aktif --> H
   subgraph S[Minggu 1–12, berulang]
@@ -95,7 +94,7 @@ Bagian ini adalah lapisan P1 di atas alur 12 Week Year: pengguna menaruh uang pa
 2. **Tulis impian.** Minta mereka menuliskan impian 1 tahun, 5 tahun, 10 tahun, dan impian lain secara bebas dalam bentuk list, boleh di catatan atau Google Keep. Beri waktu minimal 2 hari, boleh lebih.
 3. **Pastikan target.** Dari impian tersebut, pastikan kembali target 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu.
 4. **Daftar dan masukkan catatan.** Pengguna mendaftar ke **Eduvive Janabadra** dan memasukkan catatan impian tadi. Aplikasi memberikan **9 pertanyaan** (F3) untuk menguji seberapa besar visi melekat dalam diri dan menambah makna visi.
-5. **Surat komitmen dan biaya.** Setelah visi fix dan pertanyaan dijawab, pengguna dihadapkan pada **surat pernyataan komitmen** dan ketentuan biaya. Syarat dan hak pengguna ditulis di bagian akhir surat.
+5. **Surat komitmen dan biaya.** Setelah visi disusun dan 9 pertanyaan dijawab, pengguna menandatangani **surat pernyataan komitmen** di `/mulai/komitmen` lalu melihat ketentuan biaya, syarat, hak pengguna, dan melakukan setoran taruhan di `/dompet`.
 6. **Taruhan.** Untuk memulai 12 minggu pertama, pengguna menaruh taruhan minimal **Rp90.000** ke platform. Ini bukan taruhan melawan orang lain, melainkan taruhan dengan diri sendiri: semakin besar taruhan, semakin besar komitmen.
 7. **Dasar model.** Model komitmen ini diambil dari pola orang sukses yang memiliki motivasi lebih besar karena ancaman, rasa takut kehilangan, dan keinginan bertumbuh—contohnya Jackie Chan, Jensen Huang, dan Liem Soe Liong/Salim. Mereka lahir dari masa lalu buruk dan ingin mengubah masa depan menjadi lebih baik.
 8. **Pembagian uang.** Uang taruhan dibagi ke dalam 12 minggu. Jika pengguna tidak mengeksekusi taktik, uang hilang sesuai nilai per taktik. Uang yang hilang dibagikan ke seluruh pengguna platform.
@@ -118,9 +117,9 @@ flowchart TD
 
 ### Desain sistem
 
-- **Peta jaringan visi.** Pengguna memasukkan visi dan menyusunnya dengan **peta jaringan** interaktif untuk menghubungkan visi, misalnya visi 3 tahun dengan 10 tahun. Peta mencakup horizon 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Tampilan bisa peta jaringan, tabel, atau teks bebas; datanya sama.
-- **Pematangan visi.** Pembuatan visi minimal 2 hari, boleh seminggu atau dua minggu, yang penting pengguna benar-benar memahami artinya. Tombol "Visi fix" terkunci sampai masa pematangan selesai.
-- **Surat komitmen.** Setelah visi fix dan 9 pertanyaan dijawab, muncul surat komitmen dan ketentuan biaya (termasuk syarat dan hak pengguna).
+- **Peta jaringan visi.** Pengguna memasukkan visi di `/mulai/visi` sekaligus menyusun **peta jaringan** interaktif untuk menghubungkan visi 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Pada list bernomor, relasi ditandai awalan seperti `↳ 1. Visi 5 tahun`. Tampilan bisa daftar bernomor, peta jaringan, tabel, atau teks bebas; datanya sama.
+- **Fleksibilitas visi.** Tidak ada fitur penguncian visi. Setelah siklus aktif, pengguna tetap dapat menambah atau mengubah visi melalui `/rencana/visi`; perubahan diterapkan mulai minggu berikutnya.
+- **Surat komitmen.** Setelah visi dan 9 pertanyaan dijawab, pengguna menandatangani surat komitmen di `/mulai/komitmen`, lalu melanjutkan ke `/dompet` untuk melihat ketentuan biaya, syarat dan hak pengguna, serta menyetor taruhan.
 - **Taruhan dan pembagian.** Taruhan minimal Rp90.000 untuk 12 minggu. Server membagi nilai taruhan ke 12 minggu dan menghitung nilai per taktik; uang yang hangus dibagikan ke pengguna lain secara mingguan.
 - **Ritme Minggu.** Setiap hari Minggu admin mengecek keuangan pengguna; siapa yang kehilangan uang akan dibagikan ke pengguna lain. Pengguna juga bisa withdraw pada hari Minggu.
 - **Jendela maintenance.** Hari Minggu pukul **05.00–08.00** server maintenance: tidak bisa withdraw maupun deposit, tetapi taktik tetap bisa dijalankan. Setelah pukul 08.00 pengguna bisa menarik uang.
@@ -222,7 +221,7 @@ Tujuannya membuat pengguna menulis visi yang personal, bukan kalimat umum. Tekni
     2. "Saya akan menghitung skor dan menulis refleksi setiap minggu."
     3. "Saya memiliki hasil saya sendiri; saya tidak menyalahkan keadaan."
 5. Pengguna mengetik nama lengkap sebagai tanda tangan; tersimpan bersama cap waktu. Setelah itu rencana berstatus **aktif** dan tidak bisa dihapus, hanya diarsipkan.
-6. Taktik tetap bisa diedit setelah aktif; perubahan berlaku mulai hari berikutnya dan tercatat di riwayat agar skor minggu lalu tidak berubah.
+6. Target dan taktik tetap bisa dibuat, diedit, dan dihapus setelah aktif di `/rencana/target`; perubahan taktik diterapkan mulai minggu berikutnya dan nilai per taktik dihitung ulang sesuai alokasi terbaru agar skor minggu lalu tidak berubah.
 
 ### F7. Eksekusi harian (P0)
 
@@ -290,16 +289,16 @@ Isi rencana pengguna dienkripsi di aplikasi sebelum masuk database, sehingga dum
 
 ### F14. Peta jaringan visi (P1)
 
-1. Kanvas interaktif (geser, zoom, hubungkan node) dengan lima tingkat horizon: **10 tahun → 5 tahun → 3 tahun → 1 tahun → 12 minggu**. Setiap node menyimpan teks visi `[enc]`, horizon, area hidup, dan induknya.
+1. Kanvas interaktif (geser, zoom, hubungkan node) dan format daftar bernomor dengan lima tingkat horizon: **10 tahun → 5 tahun → 3 tahun → 1 tahun → 12 minggu**. Relasi antarvisi pada daftar bernomor ditandai awalan sebelum nomor, misalnya `↳ 1. Visi 5 tahun`. Setiap node menyimpan teks visi `[enc]`, horizon, area hidup, dan induknya.
 2. Hubungan antar-node bisa dibuat bebas (contoh: visi 3 tahun dihubungkan ke visi 10 tahun), tidak hanya satu induk; satu node boleh punya banyak anak.
-3. Node 12 minggu terhubung ke target (F4) dan taktik (F5). Peta tidak menggantikan wizard; ia tampilan penyusun yang bisa dibuka dari langkah Visi dan halaman Rencana.
-4. **Pematangan minimal 2 hari:** setelah impian dimasukkan, pengguna diberi waktu minimal 2 hari (boleh diperpanjang) untuk membaca ulang dan memahami visi. Tombol "Visi fix" terkunci sebelum masa itu lewat; masa pematangan bisa lebih lama, bukan lebih singkat.
-5. Tampilan alternatif **peta jaringan, tabel, atau teks bebas** dapat dipilih tanpa mengubah data. Semua node juga tersedia sebagai daftar berurutan agar kanvas bukan satu-satunya cara mengedit.
+3. Node 12 minggu terhubung ke target (F4) dan taktik (F5). Peta jaringan tersedia langsung di langkah Visi (`/mulai/visi`) saat onboarding dan di halaman `/rencana/visi` setelah siklus aktif.
+4. **Tanpa penguncian visi:** tidak ada fitur penguncian visi ("Visi fix"). Pengguna dapat menambah, mengubah, atau menghapus visi kapan saja di `/rencana/visi`; perubahan diterapkan mulai minggu berikutnya.
+5. Tampilan alternatif **daftar bernomor, peta jaringan, tabel, atau teks bebas** dapat dipilih tanpa mengubah data.
 6. Peta bisa dicetak (mengikuti F19); ekspor gambar belum termasuk MVP fase ini.
 
 ### F15. Taruhan komitmen dan dompet (P1)
 
-1. **Surat komitmen dan biaya** (halaman `/taruhan`): ringkasan visi fix, ketentuan biaya, syarat dan hak pengguna, pernyataan komitmen bertanda tangan (F6), lalu pilihan nominal taruhan minimal **Rp90.000** untuk satu siklus 12 minggu. Nominal harus bilangan bulat rupiah.
+1. **Surat komitmen, biaya, dan dompet terpadu** (halaman `/dompet`): menggabungkan surat komitmen, ketentuan biaya, syarat dan hak pengguna, setoran taruhan minimal **Rp90.000** untuk satu siklus 12 minggu (bilangan bulat rupiah), saldo pertaruhan, rincian mutasi, pembagian hasil, dan permintaan penarikan dana.
 2. **Setoran lewat Midtrans Snap.** Setelah pembayaran terkonfirmasi oleh webhook Midtrans, taruhan berstatus `paid`, rencana berstatus `active`, dan pengguna masuk ke tampilan aplikasi. Selama `pending`, pengguna hanya melihat halaman menunggu pembayaran dan bisa mencoba ulang.
 3. **Pembagian per minggu.** Nilai taruhan dibagi rata ke 12 minggu saat taruhan aktif. Pada awal setiap minggu server mengambil snapshot: nilai minggu ÷ jumlah taktik terjadwal minggu itu = nilai per taktik. Perubahan taktik di tengah minggu baru berlaku minggu berikutnya (konsisten dengan F6.6).
 4. **Hangus.** Taktik terjadwal yang tidak selesai sampai batas pengisian (F7.5) dianggap hangus. Nilainya dipindahkan dari saldo taruhan pengguna ke pool redistribusi. Server yang menghitung; klien tidak menentukan nilai hangus.
@@ -471,28 +470,54 @@ Eduvive adalah satu aplikasi Next.js (App Router) yang di-deploy ke Vercel, deng
 | Hosting | Vercel |
 | Panduan agen | Modern Web Guidance (`npx modern-web-guidance@latest install`) |
 
-### Struktur route
+### Struktur route (25 endpoint final)
+
+Struktur halaman/URL disederhanakan menjadi **25 endpoint** pengguna, sementara logika backend tetap dipisahkan melalui Server Actions dan route handler internal (`/auth/callback`, `/profil/ekspor`, `/api/midtrans/webhook`, `/api/cron/finance-run`).
+
+#### 1. Publik dan autentikasi — 7 endpoint
 
 | Route | Isi |
 | --- | --- |
-| `/` | Landing dengan tagline |
-| `/login`, `/register`, `/lupa-password`, `/auth/callback`, `/auth/reset` | F1 Autentikasi |
-| `/mulai/visi`, `/mulai/kepemilikan`, `/mulai/target`, `/mulai/taktik`, `/mulai/komitmen` | Wizard F2–F6 |
-| `/dashboard` | F9, ditambah F16 (saldo, kotak hijau, pemetaan kebiasaan) pada P1 |
-| `/hari-ini` | F7 checklist harian, jam yang disarankan dari F16 |
-| `/rencana` | Lihat visi, target, taktik, jawaban kepemilikan; peta jaringan F14 |
-| `/peta-visi` | Editor peta jaringan visi F14 (P1) |
-| `/skor` | Riwayat skor mingguan 1–12 |
-| `/refleksi/[minggu]` | F8 refleksi format PPM |
-| `/taruhan` | Surat komitmen, ketentuan biaya, dan setoran taruhan F15 (P1) |
-| `/dompet` | Saldo, rincian mutasi, permintaan withdraw F15 (P1) |
-| `/cetak` | Cetakan eksekusi A4 F19 (P1) |
-| `/pengaturan/tampilan` | Tema, mode, ornamen, avatar F17 (P1) |
-| `/profil` | Nama, zona waktu, tautan partner, ekspor data, hapus akun |
-| `/laporan/[token]` | Laporan baca-saja untuk partner |
-| `/api/midtrans/webhook` | Webhook pembayaran dan status penarikan, tanpa sesi (P1) |
-| `/admin`, `/admin/pengguna`, `/admin/audit` | F12, hanya untuk role admin |
-| `/admin/keuangan` | F20 setoran, pool, antrean penarikan (P1) |
+| `/` | Landing dengan tagline dan pengenalan Eduvive |
+| `/login` | Masuk ke akun (F1) |
+| `/register` | Membuat akun (F1) |
+| `/lupa-password` | Memulai reset password (F1) |
+| `/auth/reset` | Membuat password baru (F1) |
+| `/offline` | Halaman pemberitahuan saat offline (F18) |
+| `/laporan/[token]` | Laporan mingguan baca-saja untuk partner (F8); token tidak valid menghasilkan 404 |
+
+#### 2. Onboarding — 5 endpoint
+
+| Route | Isi |
+| --- | --- |
+| `/mulai` | Mengarahkan pengguna ke `/mulai/visi` |
+| `/mulai/visi` | Menulis visi sekaligus menyusun peta jaringan visi dalam daftar bernomor dengan awalan relasi (F2, F14) |
+| `/mulai/kepemilikan` | Menjawab 9 pertanyaan reflektif kepemilikan visi (F3) |
+| `/mulai/target` | Menyusun target 12 minggu sekaligus membuat taktik dan jadwal pelaksanaannya (F4, F5) |
+| `/mulai/komitmen` | Menandatangani surat komitmen dan menyelesaikan aktivasi siklus (F6) |
+
+#### 3. Aplikasi pengguna — 9 endpoint
+
+| Route | Isi |
+| --- | --- |
+| `/dashboard` | Ringkasan progres, saldo pertaruhan, jumlah peserta, 3 taktik teratas, motivasi harian, visi 12 minggu, dan kotak hijau (F9, F16) |
+| `/hari-ini` | Eksekusi taktik harian, target, jadwal, serta rekomendasi jam kebiasaan; mendukung mode offline (F7, F16, F18) |
+| `/rencana/visi` | CRUD visi dan peta jaringan interaktif seluruh horizon tanpa penguncian visi; perubahan berlaku mulai minggu berikutnya (F14) |
+| `/rencana/target` | CRUD target dan taktik dalam satu halaman; perubahan taktik berlaku mulai minggu berikutnya dengan hitung ulang nilai per taktik (F4, F5) |
+| `/skor` | Riwayat skor eksekusi mingguan 1–12 beserta refleksi mingguan format PPM di bagian bawah halaman (F8) |
+| `/dompet` | Gabungan taruhan dan dompet: surat komitmen, setoran, saldo pertaruhan, rincian mutasi, pembagian hasil, dan penarikan dana (F15) |
+| `/profil` | Nama, zona waktu, tautan partner, ekspor data JSON, dan hapus akun (F13) |
+| `/pengaturan/tampilan` | Tema, warna, mode terang/gelap, ornamen, dan avatar (F17) |
+| `/cetak` | Lembar eksekusi dan evaluasi mingguan siap cetak A4 (F19) |
+
+#### 4. Admin — 4 endpoint
+
+| Route | Isi |
+| --- | --- |
+| `/admin` | Ringkasan aktivitas dan statistik platform (F12) |
+| `/admin/pengguna` | Melihat dan mengelola metadata pengguna (F12) |
+| `/admin/keuangan` | Mengelola setoran, pool redistribusi, dan antrean penarikan (F20) |
+| `/admin/audit` | Melihat riwayat aktivitas dan tindakan admin (F12) |
 
 ### Variabel lingkungan
 

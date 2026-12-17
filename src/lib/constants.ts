@@ -82,8 +82,7 @@ export const TIMEZONES = [
 export const WIZARD_STEPS = [
   { slug: "visi", label: "Visi" },
   { slug: "kepemilikan", label: "Kepemilikan" },
-  { slug: "target", label: "Target" },
-  { slug: "taktik", label: "Taktik" },
+  { slug: "target", label: "Target & Taktik" },
   { slug: "komitmen", label: "Komitmen" },
 ] as const;
 

@@ -10,7 +10,7 @@ import { saveReview } from "./actions";
 export function ReviewForm({ week, initial }: { week: number; initial: { intentions: string; successful_techniques: string; encouragement: string } }) {
   const [state, action] = useActionState(saveReview, {});
   return (
-    <form action={action} className="grid gap-6">
+    <form key={week} action={action} className="grid gap-6">
       <input type="hidden" name="week" value={week} />
       <div className="grid gap-1.5">
         <Label htmlFor="intentions">Niat untuk minggu depan</Label>
