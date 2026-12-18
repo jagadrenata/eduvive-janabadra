@@ -43,51 +43,28 @@ function finish(formData: FormData, nextPath: string): ActionState {
 // Langkah 1: Visi
 // ---------------------------------------------------------------------------
 
-const visionSchema = z.object({
-  horizon: z.enum(["1y", "3y", "5y", "10y", "custom"]),
-  until: z.string().nullable(),
-  visions: z
-    .array(
-      z.object({
-        id: z.uuid(),
-        area: text(60).min(1, "Nama area wajib diisi."),
-        long_term_text: text().min(1, "Tulis visi jangka panjang untuk setiap area."),
-        twelve_week_text: text(600).min(1, "Tulis visi 12 minggu untuk setiap area."),
-      }),
-    )
-    .min(1, "Pilih minimal satu area hidup."),
-});
-
-export async function saveVision(_: ActionState, formData: FormData): Promise<ActionState> {
-  const { data, error } = readPayload(formData, visionSchema);
-  if (!data) return { error };
-  if (data.horizon === "custom" && !data.until) return { error: "Pilih tanggal untuk horizon visimu." };
-
+/** Pastikan minimal satu visi 12 minggu ada, lalu naikkan langkah wizard. */
+export async function completeVisionStep(): Promise<ActionState> {
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  const { count } = await supabase
+    .from("vision_nodes")
+    .select("id", { count: "exact", head: true })
+    .eq("cycle_id", cycle.id)
+    .eq("horizon", "12w");
+  if (!count) return { error: "Tambahkan minimal satu visi 12 minggu sebelum lanjut." };
 
-  const rows = data.visions.map((v, i) => ({
-    id: v.id,
-    cycle_id: cycle.id,
-    area: v.area,
-    long_term_text: encrypt(v.long_term_text),
-    twelve_week_text: encrypt(v.twelve_week_text),
-    sort_order: i,
-  }));
-  const { error: upsertError } = await supabase.from("visions").upsert(rows);
-  if (upsertError) return { error: "Visi gagal disimpan. Coba lagi." };
-  await pruneRows(supabase, "visions", cycle.id, rows.map((r) => r.id));
-  await supabase
+  const { error } = await supabase
     .from("cycles")
     .update({
-      long_term_horizon: data.horizon,
-      long_term_until: data.horizon === "custom" ? data.until : null,
+      wizard_step: Math.max(cycle.wizard_step, 2),
       // Pematangan visi 2 hari dimulai sejak visi pertama ditulis (PRD F14.4).
       ...(cycle.vision_started_at ? {} : { vision_started_at: new Date().toISOString() }),
     })
     .eq("id", cycle.id);
-  await advance(supabase, cycle.id, cycle.wizard_step, 2);
-  return finish(formData, "/mulai/kepemilikan");
+  if (error) return { error: "Langkah visi gagal disimpan. Coba lagi." };
+  revalidatePath("/mulai", "layout");
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -178,7 +155,7 @@ const tacticsSchema = z.object({
       .object({
         id: z.uuid(),
         goal_id: z.uuid(),
-        title: text(200).min(1, "Setiap taktik wajib punya deskripsi tindakan."),
+        title: text(200),
         schedule_type: z.enum(["daily", "weekdays", "due_week"]),
         weekdays: z.array(z.number().int().min(1).max(7)),
         due_week: z.number().int().min(1).max(12).nullable(),

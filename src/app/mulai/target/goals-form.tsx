@@ -241,7 +241,6 @@ export function GoalsForm({
                             value={t.title}
                             onChange={(e) => updateTactic(t.id, { title: e.target.value })}
                             placeholder="Awali dengan kata kerja. Contoh: Membuka proyek minimal 1 jam"
-                            required
                           />
                         </div>
                         <Button

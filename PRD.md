@@ -35,7 +35,7 @@ Setiap fitur Eduvive memetakan satu konsep dari buku *The 12 Week Year: Seni Bek
 
 | Konsep buku | Aturan yang dipakai | Wujud di Eduvive |
 | --- | --- | --- |
-| Visi | Visi jangka panjang (horizon bebas: 1, 3, 5 tahun, dst.) + visi 12 minggu yang wajib ada | Langkah 1 wizard; kartu visi di dashboard |
+| Visi | Peta node lima horizon (10 tahun, 5 tahun, 3 tahun, 1 tahun, 12 minggu) dengan visi 12 minggu wajib ada | Langkah 1 wizard; kartu visi di dashboard |
 | Derajat kepemilikan | 9 pertanyaan reflektif dari buku | Langkah 2 wizard; jawaban bisa dibuka ulang kapan saja |
 | Target 12 minggu | Buku menyarankan 2–3 target per siklus; setiap target punya alasan "kenapa penting" dan "apa yang berbeda jika tercapai" | Langkah 3 wizard (`/mulai/target`) bersama taktik; peringatan lunak bila lebih dari 3 target (dokumen Jagad memakai 6) |
 | Taktik + batas waktu | Taktik = tindakan spesifik diawali kata kerja; batas waktu berupa setiap hari, hari tertentu tiap minggu, atau minggu ke-N | Disusun bersama target di langkah 3 wizard (`/mulai/target`); otomatis menjadi checklist harian |
@@ -69,7 +69,7 @@ Pengguna menyusun rencana sekali lewat wizard 4 langkah (dimulai dari `/mulai` �
 ```mermaid
 flowchart TD
   subgraph W[Wizard penyusunan rencana, sekali per siklus]
-    V[1. Visi & Peta<br/>Horizon bebas + visi 12 minggu] --> K[2. Kepemilikan<br/>9 pertanyaan reflektif]
+    V[1. Visi & Peta<br/>Peta node 5 horizon + visi 12 minggu] --> K[2. Kepemilikan<br/>9 pertanyaan reflektif]
     K --> T[3. Target & Taktik<br/>Target 12 minggu + taktik & jadwal]
     T --> C[4. Komitmen<br/>3 janji + tanda tangan]
   end
@@ -117,7 +117,7 @@ flowchart TD
 
 ### Desain sistem
 
-- **Peta jaringan visi.** Pengguna memasukkan visi di `/mulai/visi` sekaligus menyusun **peta jaringan** interaktif untuk menghubungkan visi 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Pada list bernomor, relasi ditandai awalan seperti `↳ 1. Visi 5 tahun`. Tampilan bisa daftar bernomor, peta jaringan, tabel, atau teks bebas; datanya sama.
+- **Peta jaringan visi.** Pengguna memasukkan visi di `/mulai/visi` dalam salah satu dari dua mode: **mode teks** berformat `# VISION NODES` dan `# RELATIONS`, atau **mode jaringan** interaktif untuk menghubungkan node visi 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Konsep area hidup tidak lagi dipakai.
 - **Fleksibilitas visi.** Tidak ada fitur penguncian visi. Setelah siklus aktif, pengguna tetap dapat menambah atau mengubah visi melalui `/rencana/visi`; perubahan diterapkan mulai minggu berikutnya.
 - **Surat komitmen.** Setelah visi dan 9 pertanyaan dijawab, pengguna menandatangani surat komitmen di `/mulai/komitmen`, lalu melanjutkan ke `/dompet` untuk melihat ketentuan biaya, syarat dan hak pengguna, serta menyetor taruhan.
 - **Taruhan dan pembagian.** Taruhan minimal Rp90.000 untuk 12 minggu. Server membagi nilai taruhan ke 12 minggu dan menghitung nilai per taktik; uang yang hangus dibagikan ke pengguna lain secara mingguan.
@@ -136,7 +136,7 @@ flowchart TD
 - Setiap minggu pengguna wajib mencatat evaluasi mingguan dengan format yang disediakan; pengingat diberikan 3 hari sebelumnya.
 - Halaman **"Hari Ini"** (eksekusi harian) menampilkan taktik dan target beserta jam pengguna melakukannya. Mulai minggu ke-2 mulai terbentuk pola jam penyelesaian target; AI internal memetakan kebiasaan pengguna dan menampilkannya di dashboard (3 teratas) dan di halaman eksekusi.
 - Setiap minggu ada pertemuan pertanggungjawaban: pertemuan santai untuk sharing, saling menguatkan, dan mengingatkan (jika ada partner).
-- Dalam pembuatan visi, gunakan peta jaringan untuk memetakan visi 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu. Target taktik dapat dibuat dalam bentuk peta jaringan interaktif, tabel, atau bebas.
+- Dalam pembuatan visi, pengguna menyusun peta jaringan node visi untuk memetakan horizon 10 tahun, 5 tahun, 3 tahun, 1 tahun, dan 12 minggu melalui mode teks atau kanvas interaktif.
 - Halaman pengaturan: pengguna dapat mengatur warna/tema aplikasi sesuai keinginan, misalnya tema hijau dengan ornamen hiasan seperti Quizizz; profil dapat menampilkan karakter/orang; tema aplikasi dapat disetting sesuai kenyamanan pengguna.
 
 ### Fitur pendukung wajib
@@ -159,18 +159,23 @@ Prioritas: **P0** wajib ada di MVP, **P1** boleh menyusul setelah MVP. Setiap la
 
 ### F2. Wizard visi — memancing visi (P0)
 
-Tujuannya membuat pengguna menulis visi yang personal, bukan kalimat umum. Teknik yang dipakai: pilih horizon dulu, lalu area hidup, lalu prompt imajinatif per area, lalu menyempitkan ke 12 minggu.
+Tujuannya membuat pengguna menulis visi yang personal, bukan kalimat umum. Pengguna menyusun node visi pada lima horizon dalam **mode teks** atau **mode jaringan interaktif**, lalu menentukan relasi antarnode. Tidak ada konsep area hidup.
 
-1. **Horizon visi.** Pilihan 1 tahun, 3 tahun, 5 tahun, 10 tahun, atau tanggal kustom. Horizon 12 minggu selalu ada dan tidak bisa dihapus.
-2. **Area hidup.** Pengguna memilih minimal 1 area dari: Studi/Karier, Kesehatan, Relasi & Keluarga, Keuangan, Spiritual, Pengembangan Diri, Kontribusi/Komunitas, atau area kustom.
-3. **Prompt pemancing per area.** Satu kolom teks besar per area, dengan prompt yang bisa diganti (tombol "Prompt lain"):
-    1. "Bayangkan [horizon] dari sekarang. Seperti apa hari biasamu di area [area]?"
-    2. "Kalau kamu yakin tidak akan gagal, apa yang akan kamu kejar di area ini?"
-    3. "Siapa yang paling merasakan perubahan jika area ini berhasil, dan apa yang mereka katakan tentangmu?"
-    4. "Tulis surat singkat dari dirimu di masa depan kepada dirimu hari ini."
-4. **Contoh tersembunyi.** Tautan "Lihat contoh" membuka contoh visi yang ditulis dengan gaya konkret ("Saya punya software CAD gratis dan legal untuk siswa SMK"), tidak tampil otomatis agar tidak ditiru mentah.
-5. **Visi 12 minggu.** Untuk setiap area, satu pernyataan singkat: "Dari visi itu, apa yang harus terlihat nyata dalam 12 minggu?" (contoh dari dokumen Jagad: "BMI 17", "Naik kelas", "Menyelesaikan NusantaraCAD").
-6. Ringkasan visi ditampilkan sebagai satu halaman yang bisa diedit sebelum lanjut.
+1. **Lima horizon visi.** Horizon tersedia dalam urutan 10 tahun → 5 tahun → 3 tahun → 1 tahun → 12 minggu. Setiap node memiliki kode otomatis `${HORIZON}.${URUTAN}` (`10Y.01`, `5Y.01`, `3Y.01`, `1Y.01`, `12W.01`) yang mengikuti horizon dan urutan dari atas di dalam horizonnya.
+2. **Mode teks.** Pengguna menulis node dan relasi dalam format:
+    ```
+    # VISION NODES
+    12W.01 = Menyelesaikan NusantaraCAD
+    1Y.01 = NusantaraCAD AI selesai
+    # RELATIONS
+    12W.01 <=> 1Y.01
+    TYPE: DEVELOPMENT
+    ```
+    Tipe relasi yang didukung: `DEVELOPMENT`, `ADOPTION`, `POSSIBLE_CONTRIBUTION`, `FINANCIAL_CONNECTION`, `NO_DIRECT_DEPENDENCY`. Teks yang valid disimpan ke graf node dan tautan yang sama dengan mode jaringan.
+3. **Mode jaringan.** Kanvas React Flow menampilkan node kustom dengan posisi tetap mengikuti horizon dan urutan (tidak bisa digeser bebas), kode horizon, filter horizon, mini-map, kontrol zoom, panel edit nama/horizon, daftar checkbox relasi beserta tipe relasi, serta tombol tambah, hapus, dan naik/turun urutan. React Flow, Zustand, dan dagre dipakai sebagai dependensi.
+4. **Contoh tersembunyi.** Contoh format teks dapat dibuka lewat tautan "Lihat contoh format", tidak tampil otomatis agar tidak ditiru mentah.
+5. **Visi 12 minggu.** Minimal satu node horizon 12 minggu diperlukan untuk melanjutkan wizard. Ringkasan node 12 minggu diselaraskan dengan data target agar target tetap dapat ditautkan ke visi 12 minggu.
+6. **Simpan draf dan lanjut.** Pengguna dapat menyimpan draf atau menyimpan lalu lanjut ke langkah kepemilikan. Peta juga tersedia di `/rencana/visi` setelah siklus aktif.
 
 ### F3. Derajat kepemilikan (P0)
 
@@ -293,11 +298,11 @@ Isi rencana pengguna dienkripsi di aplikasi sebelum masuk database, sehingga dum
 
 ### F14. Peta jaringan visi (P1)
 
-1. Kanvas interaktif (geser, zoom, hubungkan node) dan format daftar bernomor dengan lima tingkat horizon: **10 tahun → 5 tahun → 3 tahun → 1 tahun → 12 minggu**. Relasi antarvisi pada daftar bernomor ditandai awalan sebelum nomor, misalnya `↳ 1. Visi 5 tahun`. Setiap node menyimpan teks visi `[enc]`, horizon, area hidup, dan induknya.
-2. Hubungan antar-node bisa dibuat bebas (contoh: visi 3 tahun dihubungkan ke visi 10 tahun), tidak hanya satu induk; satu node boleh punya banyak anak.
-3. Node 12 minggu terhubung ke target (F4) dan taktik (F5). Peta jaringan tersedia langsung di langkah Visi (`/mulai/visi`) saat onboarding dan di halaman `/rencana/visi` setelah siklus aktif.
-4. **Tanpa penguncian visi:** tidak ada fitur penguncian visi ("Visi fix"). Pengguna dapat menambah, mengubah, atau menghapus visi kapan saja di `/rencana/visi`; perubahan diterapkan mulai minggu berikutnya.
-5. Tampilan alternatif **daftar bernomor, peta jaringan, tabel, atau teks bebas** dapat dipilih tanpa mengubah data.
+1. Peta jaringan visi memiliki lima horizon: **10 tahun → 5 tahun → 3 tahun → 1 tahun → 12 minggu**, dengan kode node otomatis `${HORIZON}.${URUTAN}`. Setiap node menyimpan teks visi `[enc]`, horizon, posisi tampilan, dan urutan.
+2. Dua mode penyusunan tersedia di `/mulai/visi` dan `/rencana/visi`: **mode teks** (`# VISION NODES`, `# RELATIONS`, relasi `A <=> B` diikuti `TYPE:`) dan **mode jaringan** interaktif React Flow (kanvas, node kustom, filter horizon, checkbox relasi, tambah/hapus/urutkan).
+3. Hubungan antar-node bisa dibuat bebas dalam dua arah tampilan, tidak hanya satu induk; satu node boleh punya banyak relasi. Tipe relasi: `DEVELOPMENT`, `ADOPTION`, `POSSIBLE_CONTRIBUTION`, `FINANCIAL_CONNECTION`, `NO_DIRECT_DEPENDENCY`.
+4. Node 12 minggu terhubung ke target (F4); baris `visions` diselaraskan dari node 12 minggu agar tautan target tetap valid. Peta jaringan tersedia langsung di langkah Visi (`/mulai/visi`) saat onboarding dan di halaman `/rencana/visi` setelah siklus aktif.
+5. **Tanpa penguncian visi:** tidak ada fitur penguncian visi ("Visi fix"). Pengguna dapat menambah, mengubah, atau menghapus visi kapan saja di `/rencana/visi`; perubahan diterapkan mulai minggu berikutnya.
 6. Peta bisa dicetak (mengikuti F19); ekspor gambar belum termasuk MVP fase ini.
 
 ### F15. Taruhan komitmen dan dompet (P1)
@@ -373,7 +378,7 @@ Satu siklus 12 minggu (`cycles`) menjadi akar semua data rencana; setiap tabel m
 | --- | --- | --- |
 | `profiles` | `id` (= `auth.users.id`), `full_name`, `timezone` (default `Asia/Jakarta`), `reminder_time`, `last_active_at` | Dibuat oleh trigger saat register |
 | `cycles` | `user_id`, `long_term_horizon`, `long_term_until`, `start_date` (Senin), `status` (`draft`, `active`, `review`, `archived`), `wizard_step`, `accountability_actions`, `partner_name`, `partner_email`, `vision_review_frequency`, `commitment_name`, `commitment_signed_at` | Maksimal 1 siklus `active` per user (partial unique index) |
-| `visions` | `cycle_id`, `area`, `long_term_text`, `twelve_week_text`, `sort_order` | Satu baris per area hidup |
+| `visions` | `cycle_id`, `area`, `long_term_text`, `twelve_week_text`, `sort_order` | Ringkasan visi 12 minggu yang diselaraskan dari node `12W`; `area` berisi kode `12W.NN` untuk tampilan target |
 | `ownership_answers` | `cycle_id`, `question_no` (1–9), `answer` | Unik per (`cycle_id`, `question_no`) |
 | `goals` | `cycle_id`, `vision_id`, `title`, `why_important`, `what_changes`, `metric_start`, `metric_target`, `metric_current`, `metric_unit`, `sort_order` | Indikator terukur opsional |
 | `tactics` | `goal_id`, `title`, `schedule_type` (`daily`, `weekdays`, `due_week`), `weekdays` (smallint[], 1 = Senin … 7 = Minggu), `due_week` (1–12), `start_time`, `end_time`, `evidence_type` (`check`, `count`, `note`), `count_target`, `active_from`, `active_until` | `active_from`/`active_until` menjaga skor minggu lalu saat taktik diedit |
@@ -383,8 +388,8 @@ Satu siklus 12 minggu (`cycles`) menjadi akar semua data rencana; setiap tabel m
 | `time_blocks` | `cycle_id`, `weekday`, `start_time`, `end_time`, `block_type`, `label` | Model minggu kerja (P1) |
 | `vision_views` | `cycle_id`, `viewed_at` | Menjawab "seberapa sering melihat visi" |
 | `share_links` | `cycle_id`, `token`, `revoked_at` | Tautan baca-saja untuk partner |
-| `vision_nodes` | `cycle_id`, `parent_id`, `horizon` (`y10`, `y5`, `y3`, `y1`, `w12`), `area`, `text`, `x`, `y`, `sort_order` | `text` terenkripsi `[enc]`; `parent_id` hierarki utama |
-| `vision_links` | `cycle_id`, `from_node_id`, `to_node_id`, `label` | Hubungan silang pada peta jaringan |
+| `vision_nodes` | `cycle_id`, `horizon` (`10y`, `5y`, `3y`, `1y`, `12w`), `area`, `text`, `x`, `y`, `sort_order` | `text` terenkripsi `[enc]`; posisi dan kode mengikuti horizon/urutan |
+| `vision_links` | `cycle_id`, `from_node_id`, `to_node_id`, `label` | `label` terenkripsi `[enc]` berisi tipe relasi; unik per pasangan node |
 | `user_preferences` | `user_id`, `theme`, `mode`, `ornament`, `avatar`, `daily_quote_enabled` | Tema dan personalisasi |
 | `wallets` | `user_id`, `currency` (`IDR`), `balance_cached`, `updated_at` | Saldo adalah cache dari ledger, dijaga trigger |
 | `wallet_ledger` | `user_id`, `cycle_id`, `entry_type` (`deposit`, `forfeit`, `payout`, `withdrawal`, `adjustment`), `amount` (integer rupiah), `description`, `reference_id`, `idempotency_key`, `created_at` | Append-only; unik `idempotency_key` |
@@ -511,7 +516,7 @@ Struktur halaman/URL disederhanakan menjadi **29 endpoint** pengguna, sementara 
 | Route | Isi |
 | --- | --- |
 | `/mulai` | Mengarahkan pengguna ke `/mulai/visi` |
-| `/mulai/visi` | Menulis visi sekaligus menyusun peta jaringan visi dalam daftar bernomor dengan awalan relasi (F2, F14) |
+| `/mulai/visi` | Menyusun peta jaringan visi dalam mode teks (`# VISION NODES` / `# RELATIONS`) atau mode jaringan interaktif React Flow (F2, F14) |
 | `/mulai/kepemilikan` | Menjawab 9 pertanyaan reflektif kepemilikan visi (F3) |
 | `/mulai/target` | Menyusun target 12 minggu sekaligus membuat taktik dan jadwal pelaksanaannya (F4, F5) |
 | `/mulai/komitmen` | Menandatangani surat komitmen dan menyelesaikan aktivasi siklus (F6) |
@@ -522,7 +527,7 @@ Struktur halaman/URL disederhanakan menjadi **29 endpoint** pengguna, sementara 
 | --- | --- |
 | `/dashboard` | Ringkasan progres, saldo pertaruhan, jumlah peserta, 3 taktik teratas, motivasi harian, visi 12 minggu, dan kotak hijau; modal harian visi/taktik dengan tombol OK (F9, F16) |
 | `/hari-ini` | Eksekusi taktik harian, target, jadwal, serta rekomendasi jam kebiasaan; mendukung mode offline (F7, F16, F18) |
-| `/rencana/visi` | CRUD visi dan peta jaringan interaktif seluruh horizon tanpa penguncian visi; perubahan berlaku mulai minggu berikutnya (F14) |
+| `/rencana/visi` | Mengelola peta jaringan visi dalam mode teks atau mode jaringan interaktif untuk seluruh horizon tanpa penguncian visi; perubahan berlaku mulai minggu berikutnya (F14) |
 | `/rencana/target` | CRUD target dan taktik dalam satu halaman; perubahan taktik berlaku mulai minggu berikutnya dengan hitung ulang nilai per taktik, lalu terkunci setelah tanggal mulai dan diarahkan ke tiket (F4, F5, F21) |
 | `/skor` | Riwayat skor eksekusi mingguan 1–12 beserta refleksi mingguan format PPM dalam tabel dengan draf lokal (F8) |
 | `/dompet` | Gabungan taruhan dan dompet: surat komitmen, setoran, saldo pertaruhan, rincian mutasi, pembagian hasil, penarikan dana, dan tambahan taruhan tengah siklus (F15) |
@@ -611,7 +616,7 @@ Kode ada di folder `eduvive/`. Cara menjalankan ada di `eduvive/README.md`.
 | F12 Halaman admin | Selesai | Ringkasan, daftar pengguna (nonaktifkan, aktifkan, hapus dengan alasan), admin tiket, audit log |
 | F13 Privasi dan enkripsi | Selesai | AES-256-GCM per kolom, rotasi kunci, ekspor JSON, hapus akun mandiri |
 | Mengubah rencana setelah aktif | Selesai | CRUD target/taktik sebelum tanggal mulai; setelah tanggal mulai terkunci di UI, Server Action, dan trigger database, perubahan lewat tiket |
-| F14 Peta jaringan visi | Selesai | Kanvas peta jaringan, daftar bernomor, dan tabel tanpa penguncian visi |
+| F14 Peta jaringan visi | Selesai | Mode teks dan kanvas React Flow interaktif (node kustom, filter horizon, relasi bertipe, tambah/hapus/urutkan) tanpa penguncian visi |
 | F15 Taruhan dan dompet | Selesai | Setoran dan penarikan Midtrans, webhook, ledger, `finance_run`, tambahan taruhan tengah siklus |
 | F16 Dashboard komitmen | Sebagian | Kotak hijau dengan tombol OK dan modal harian sudah ada; pemetaan kebiasaan (`habit_patterns`) belum dihitung |
 | F17 Tema dan personalisasi | Selesai | Preset tema, mode terang/gelap, ornamen, dan avatar |
