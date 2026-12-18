@@ -45,7 +45,7 @@ const TERMS = [
   "Nilai taruhan dibagi rata ke 12 minggu, lalu dibagi ke taktik yang terjadwal pada minggu tersebut.",
   "Taktik terjadwal yang tidak diselesaikan sampai batas pengisian dianggap hangus; nilainya berpindah ke pool redistribusi mingguan.",
   "Setiap Minggu pool dibagikan secara proporsional kepada pengguna aktif yang menyelesaikan taktik. Pengguna dengan nol taktik selesai tidak mendapat bagian.",
-  "Tidak ada transfer antar-pengguna dan tidak ada cara mengambil uang pengguna lain selain bagian pool otomatis. Taruhan bukan judi dan bukan kompetisi.",
+  "Tidak ada transfer antar-pengguna dan tidak ada cara mengambil uang pengguna lain selain bagian pool otomatis. Taruhan bukan perjudian dan bukan kompetisi.",
   "Penarikan hanya bisa diminta hari Minggu setelah pukul 08.00 waktu setempat, lalu diproses admin satu per satu lewat Midtrans.",
   "Hari Minggu 05.00–08.00 adalah maintenance: setoran dan penarikan ditolak, sedangkan eksekusi taktik tetap berjalan.",
   "Taruhan tidak bisa dibatalkan setelah minggu ke-1. Admin hanya dapat mengoreksi saldo dengan alasan wajib yang tercatat di audit log.",
@@ -61,6 +61,21 @@ const RIGHTS = [
 function formatWhen(iso: string | null) {
   if (!iso) return "–";
   return new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function TaruhanDefinition() {
+  return (
+    <section className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-5" aria-labelledby="pengertian-taruhan">
+      <h2 id="pengertian-taruhan" className="flex items-center gap-2 font-semibold">
+        <Info className="size-5 text-primary" aria-hidden /> Pengertian taruhan
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        Taruhan di Eduvive Janabadra <strong className="text-foreground">bukan perjudian</strong>, melainkan cara{" "}
+        <strong className="text-foreground">bertaruh untuk melawan diri sendiri</strong>. Kamu menaruh uang sebagai komitmen untuk menjalankan rencana 12
+        minggu; nilainya hangus sesuai taktik yang kamu jadwalkan tetapi tidak dikerjakan, bukan karena keberuntungan atau mengalahkan pengguna lain.
+      </p>
+    </section>
+  );
 }
 
 export default async function WalletPage() {
@@ -84,6 +99,7 @@ export default async function WalletPage() {
       return (
         <div className="grid max-w-3xl gap-6">
           <PageHeader title="Pembayaran taruhan" description="Satu langkah lagi sebelum siklus 12 minggumu aktif." />
+          <TaruhanDefinition />
           <WaitingPanel amount={Number(stake.amount)} orderId={stake.midtrans_order_id ?? "–"} redirectUrl={stake.redirect_url} />
           <p className="text-xs text-muted-foreground">
             Jika kamu sudah membayar tetapi halaman belum berubah, tekan <strong>Cek status pembayaran</strong>. Kamu juga bisa membuka halaman ini lagi
@@ -107,6 +123,8 @@ export default async function WalletPage() {
             </Link>
           </Button>
         </PageHeader>
+
+        <TaruhanDefinition />
 
         <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="surat-komitmen">
           <div className="flex items-center gap-2">
@@ -220,6 +238,8 @@ export default async function WalletPage() {
         title="Dompet taruhan"
         description="Surat komitmen, setoran, saldo pertaruhan, rincian mutasi, pembagian hasil, dan permintaan penarikan hari Minggu."
       />
+
+      <TaruhanDefinition />
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Ringkasan dompet">
         <div className="grid content-start gap-1 rounded-xl border bg-card p-4">
