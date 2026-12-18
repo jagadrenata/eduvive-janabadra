@@ -1,4 +1,5 @@
 import "server-only";
+import { greenLevel } from "@/lib/commitment";
 import type { Supabase } from "@/lib/data";
 
 export type WalletEntry = {
@@ -32,16 +33,28 @@ export async function loadParticipants(supabase: Supabase): Promise<number> {
   return Number(data) || 0;
 }
 
-/** Detik aktif check-in pagi per tanggal dalam rentang. */
+/** Tingkat kotak hijau (0-3) per tanggal dalam rentang. */
 export async function loadCheckins(supabase: Supabase, userId: string, from: string, to: string): Promise<Map<string, number>> {
   const { data, error } = await supabase
     .from("checkins")
-    .select("checkin_date, active_seconds")
+    .select("checkin_date, level")
     .eq("user_id", userId)
     .gte("checkin_date", from)
     .lte("checkin_date", to);
-  if (error) return new Map();
-  return new Map((data ?? []).map((r) => [r.checkin_date as string, Number(r.active_seconds) || 0]));
+  if (!error) {
+    return new Map((data ?? []).map((r) => [r.checkin_date as string, Number(r.level) || 0]));
+  }
+  // Sebelum migrasi kolom level ada: petakan detik aktif lama ke tingkat 0-3.
+  if (error.code === "42703") {
+    const legacy = await supabase
+      .from("checkins")
+      .select("checkin_date, active_seconds")
+      .eq("user_id", userId)
+      .gte("checkin_date", from)
+      .lte("checkin_date", to);
+    return new Map((legacy.data ?? []).map((r) => [r.checkin_date as string, greenLevel(Number(r.active_seconds) || 0)]));
+  }
+  return new Map();
 }
 
 export const rupiah = (value: number) => `Rp${Math.round(value).toLocaleString("id-ID")}`;

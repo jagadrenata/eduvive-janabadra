@@ -2,20 +2,32 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getProfile, requireActiveCycle, requireUser } from "@/lib/data";
-import { todayIn } from "@/lib/schedule";
+import { requireActiveCycle, requireUser } from "@/lib/data";
 
-/** Heartbeat pagi untuk kotak hijau (PRD F16.1). Dihitung di server (SQL security definer). */
-export async function heartbeatCheckin(): Promise<{ ok: boolean; seconds?: number }> {
+export type DailyCheckinResult = { ok: true; level: number; date: string; already: boolean } | { ok: false; error: string };
+
+/**
+ * Tombol OK modal harian mengisi kotak hijau hari ini.
+ * Tingkat warna ditentukan server menurut jam lokal saat ditekan (02.00–09.00, 09.00–12.00, 12.00–02.00).
+ */
+export async function submitDailyCheckin(): Promise<DailyCheckinResult> {
   try {
     const { supabase } = await requireUser();
-    const profile = await getProfile();
-    const today = todayIn(profile.timezone);
-    const { data, error } = await supabase.rpc("heartbeat_checkin", { p_date: today });
-    if (error) return { ok: false };
-    return { ok: true, seconds: Number(data) || 0 };
+    const { data, error } = await supabase.rpc("daily_checkin");
+    if (error) {
+      return { ok: false, error: "Kotak hijau gagal diisi. Coba lagi sebentar lagi." };
+    }
+    const result = (data ?? null) as { date?: string; level?: number; already?: boolean } | null;
+    revalidatePath("/dashboard");
+    revalidatePath("/", "layout");
+    return {
+      ok: true,
+      level: Math.min(3, Math.max(0, Number(result?.level) || 0)),
+      date: result?.date ?? "",
+      already: Boolean(result?.already),
+    };
   } catch {
-    return { ok: false };
+    return { ok: false, error: "Kotak hijau gagal diisi. Coba lagi sebentar lagi." };
   }
 }
 

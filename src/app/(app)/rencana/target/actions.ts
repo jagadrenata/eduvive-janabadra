@@ -2,10 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { isPlanLocked } from "@/lib/commitment";
 import { encrypt } from "@/lib/crypto";
-import { getProfile, requireActiveCycle, requireUser, type Supabase } from "@/lib/data";
+import { getProfile, requireActiveCycle, requireUser, type Cycle, type Supabase } from "@/lib/data";
 import { addDays, cycleWeek, mondayOf, todayIn, WEEKS } from "@/lib/schedule";
 import type { ActionState } from "@/components/common";
+
+const LOCKED_MESSAGE = "Siklus sudah dimulai. Target dan taktik tidak bisa diubah atau dihapus; kirim tiket dengan alasan yang kuat untuk meminta perubahan.";
+
+async function assertPlanUnlocked(cycle: Cycle & { start_date: string }): Promise<string | null> {
+  const profile = await getProfile();
+  const today = todayIn(profile.timezone);
+  return isPlanLocked(cycle.start_date, today) ? LOCKED_MESSAGE : null;
+}
 
 const text = (max = 4000) => z.string().trim().max(max);
 const optionalNumber = z
@@ -60,6 +69,8 @@ export async function upsertGoal(_: ActionState, formData: FormData): Promise<Ac
   if (data.metric_target === null && data.metric_start !== null) return { error: "Isi angka target, atau kosongkan angka awal." };
 
   const cycle = await requireActiveCycle();
+  const locked = await assertPlanUnlocked(cycle);
+  if (locked) return { error: locked };
   const { supabase } = await requireUser();
   const { data: vision } = await supabase.from("visions").select("id").eq("id", data.vision_id).eq("cycle_id", cycle.id).maybeSingle();
   if (!vision) return { error: "Visi yang dipilih tidak ditemukan di rencana ini." };
@@ -95,6 +106,8 @@ export async function upsertGoal(_: ActionState, formData: FormData): Promise<Ac
 export async function deleteGoal(goalId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!z.uuid().safeParse(goalId).success) return { ok: false, error: "ID target tidak valid." };
   const cycle = await requireActiveCycle();
+  const locked = await assertPlanUnlocked(cycle);
+  if (locked) return { ok: false, error: locked };
   const { supabase } = await requireUser();
 
   const { count } = await supabase.from("goals").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
@@ -130,9 +143,10 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
   if (!data) return { error };
 
   const cycle = await requireActiveCycle();
-  const { supabase } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
+  if (isPlanLocked(cycle.start_date, today)) return { error: LOCKED_MESSAGE };
+  const { supabase } = await requireUser();
   const week = cycleWeek(cycle.start_date, today);
   if (week > WEEKS) return { error: "Siklus 12 minggu sudah selesai. Taktik baru masuk ke siklus berikutnya." };
 
@@ -204,9 +218,10 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
 export async function deleteTactic(tacticId: string): Promise<{ ok: true; scheduledStop: boolean } | { ok: false; error: string }> {
   if (!z.uuid().safeParse(tacticId).success) return { ok: false, error: "ID taktik tidak valid." };
   const cycle = await requireActiveCycle();
-  const { supabase } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
+  if (isPlanLocked(cycle.start_date, today)) return { ok: false, error: LOCKED_MESSAGE };
+  const { supabase } = await requireUser();
   const week = cycleWeek(cycle.start_date, today);
 
   const { data: existing } = await supabase

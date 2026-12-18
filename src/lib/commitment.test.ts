@@ -6,10 +6,15 @@ import {
   formatDuration,
   greenLevel,
   isMorningWindow,
+  isPlanLocked,
   maturationStatus,
   parseStartMinutes,
+  pressGreenLevel,
+  stakeTopupEffectiveWeek,
   stakeWeeklyAmount,
+  tacticScheduleLabel,
   tacticSortKey,
+  topupWeeklyAmount,
   withdrawalWindow,
 } from "./commitment.ts";
 import { parseMode, parseOrnament, parseTheme } from "./theme.ts";
@@ -25,6 +30,47 @@ test("jendela pagi dan kotak hijau", () => {
   assert.equal(greenLevel(300), 1);
   assert.equal(greenLevel(600), 2);
   assert.equal(greenLevel(900), 3);
+});
+
+test("tingkat kotak hijau menurut waktu tekan modal harian", () => {
+  assert.equal(pressGreenLevel(1 * 60 + 59), 1);
+  assert.equal(pressGreenLevel(2 * 60), 3);
+  assert.equal(pressGreenLevel(8 * 60 + 59), 3);
+  assert.equal(pressGreenLevel(9 * 60), 2);
+  assert.equal(pressGreenLevel(11 * 60 + 59), 2);
+  assert.equal(pressGreenLevel(12 * 60), 1);
+  assert.equal(pressGreenLevel(0), 1);
+  assert.equal(pressGreenLevel(23 * 60 + 59), 1);
+});
+
+test("kunci rencana setelah siklus dimulai", () => {
+  assert.equal(isPlanLocked("2026-12-14", "2026-12-13"), false);
+  assert.equal(isPlanLocked("2026-12-14", "2026-12-14"), true);
+  assert.equal(isPlanLocked("2026-12-14", "2027-01-05"), true);
+  assert.equal(isPlanLocked(null, "2026-12-14"), false);
+});
+
+test("tambahan taruhan berlaku mulai minggu berikutnya", () => {
+  assert.equal(stakeTopupEffectiveWeek(0), 1);
+  assert.equal(stakeTopupEffectiveWeek(1), 2);
+  assert.equal(stakeTopupEffectiveWeek(11), 12);
+  assert.equal(stakeTopupEffectiveWeek(12), null);
+  const weekly = Array.from({ length: 12 }, (_, i) => topupWeeklyAmount(80_000, 5, i + 1));
+  assert.equal(weekly.slice(0, 4).every((v) => v === 0), true);
+  assert.equal(weekly.slice(4).reduce((a, b) => a + b, 0), 80_000);
+  assert.equal(weekly[4], 10_000);
+  assert.equal(weekly[11], 10_000);
+  assert.equal(topupWeeklyAmount(10_000, 12, 12), 10_000);
+  assert.equal(topupWeeklyAmount(5, 12, 11), 0);
+});
+
+test("label batas waktu taktik dalam tabel", () => {
+  assert.equal(tacticScheduleLabel({ schedule_type: "daily", weekdays: null, due_week: null }), "Setiap Hari");
+  assert.equal(tacticScheduleLabel({ schedule_type: "weekdays", weekdays: [7], due_week: null }), "Setiap Minggu");
+  assert.equal(tacticScheduleLabel({ schedule_type: "weekdays", weekdays: [6], due_week: null }), "Setiap Hari Sabtu");
+  assert.equal(tacticScheduleLabel({ schedule_type: "weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7], due_week: null }), "Setiap Hari");
+  assert.equal(tacticScheduleLabel({ schedule_type: "weekdays", weekdays: [1, 3], due_week: null }), "Setiap Senin, Rabu");
+  assert.equal(tacticScheduleLabel({ schedule_type: "due_week", weekdays: null, due_week: 4 }), "Selesai minggu ke-4");
 });
 
 test("pembagian taruhan ke 12 minggu adalah integer rupiah", () => {

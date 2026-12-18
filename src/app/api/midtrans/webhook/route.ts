@@ -35,7 +35,22 @@ export async function POST(request: Request) {
   if (stakeError) {
     return Response.json({ ok: false, error: "Gagal membaca taruhan." }, { status: 500 });
   }
+
+  let topup: { id: string; amount: number; status: string } | null = null;
   if (!stake) {
+    const { data: topupData, error: topupError } = await admin
+      .from("stake_topups")
+      .select("id, amount, status")
+      .eq("midtrans_order_id", notification.order_id)
+      .maybeSingle<{ id: string; amount: number; status: string }>();
+    if (topupError && topupError.code !== "42P01" && topupError.code !== "PGRST205") {
+      return Response.json({ ok: false, error: "Gagal membaca tambahan taruhan." }, { status: 500 });
+    }
+    topup = topupData;
+  }
+
+  const payment = stake ?? topup;
+  if (!payment) {
     // Bukan pembayaran taruhan (misalnya notifikasi lain): abaikan dengan 200 agar Midtrans tidak mengulang.
     return Response.json({ ok: true, ignored: true });
   }
@@ -46,14 +61,19 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, ignored: true });
   }
   const paidAmount = Number(remote.data.gross_amount);
-  if (!Number.isFinite(paidAmount) || paidAmount !== Number(stake.amount)) {
+  if (!Number.isFinite(paidAmount) || paidAmount !== Number(payment.amount)) {
     return Response.json({ ok: false, error: "Nominal pembayaran tidak sesuai." }, { status: 400 });
   }
 
-  const { error: settleError } = await admin.rpc("settle_stake", {
-    p_order_id: notification.order_id,
-    p_paid_amount: paidAmount,
-  });
+  const { error: settleError } = stake
+    ? await admin.rpc("settle_stake", {
+        p_order_id: notification.order_id,
+        p_paid_amount: paidAmount,
+      })
+    : await admin.rpc("settle_stake_topup", {
+        p_order_id: notification.order_id,
+        p_paid_amount: paidAmount,
+      });
   if (settleError) {
     return Response.json({ ok: false, error: "Gagal menyelesaikan taruhan." }, { status: 500 });
   }

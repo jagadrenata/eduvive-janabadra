@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { getPreferencesOptional } from "@/lib/preferences";
 import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
-import { CHECKIN_TARGET_SECONDS, dailyQuote, horizonLabel } from "@/lib/constants";
+import { dailyQuote, horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
 import { addDays, cycleWeek, formatDate, isoWeekday, itemsForDate, mondayOf, todayIn, weekRange, WEEKS, weekScore } from "@/lib/schedule";
-import { compareTacticKeys, greenLevel, parseStartMinutes, tacticSortKey } from "@/lib/commitment";
+import { compareTacticKeys, parseStartMinutes, tacticSortKey } from "@/lib/commitment";
 import { ENTRY_LABEL, loadCheckins, loadParticipants, loadWallet, rupiah } from "@/lib/wallet";
 import { formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -111,8 +111,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     week: wi + 1,
     cells: Array.from({ length: 7 }, (_, di) => {
       const date = addDays(start, wi * 7 + di);
-      const seconds = checkins.get(date) ?? 0;
-      return { date, seconds, level: greenLevel(seconds), future: date > today };
+      const level = Math.min(3, Math.max(0, checkins.get(date) ?? 0));
+      return { date, level, future: date > today };
     }),
   }));
 
@@ -296,7 +296,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             Kotak hijau 12 minggu
           </h2>
           <p className="text-sm text-muted-foreground">
-            Kotak suatu hari terisi hijau bila kamu membuka aplikasi di jendela pagi 05.00–09.00 dan tinggal minimal 5 menit ({CHECKIN_TARGET_SECONDS} detik aktif). Tanpa itu, kotak hari tersebut kosong.
+            Kotak suatu hari terisi saat kamu menekan tombol OK pada modal harian. Warna mengikuti waktu menekan: 02.00–09.00 hijau banget, 09.00–12.00 hijau, 12.00–02.00 hari berikutnya hijau muda. Tanpa menekan OK, kotak hari tersebut tetap abu-abu pudar.
           </p>
         </div>
         <div className="overflow-x-auto pb-1">
@@ -306,10 +306,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <span className="sr-only">Minggu {w.week}</span>
                 <ol className="grid grid-rows-7 gap-1">
                   {w.cells.map((cell) => {
-                    const minutes = Math.floor(cell.seconds / 60);
-                    const label = `${formatDate(cell.date, true)}: ${
-                      cell.future ? "belum tiba" : cell.level > 0 ? `${minutes} menit aktif di pagi hari, kotak hijau` : "kurang dari 5 menit aktif di pagi hari"
-                    }`;
+                    const levelLabel = cell.level === 3 ? "hijau banget" : cell.level === 2 ? "hijau" : cell.level === 1 ? "hijau muda" : "tidak terisi";
+                    const label = `${formatDate(cell.date, true)}: ${cell.future ? "belum tiba" : cell.level > 0 ? `kotak ${levelLabel}` : "tidak terisi (belum menekan OK)"}`;
                     return (
                       <li
                         key={cell.date}
@@ -320,7 +318,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                           cell.future
                             ? "border-dashed bg-transparent"
                             : cell.level === 0
-                              ? "border-border bg-muted"
+                              ? "border-border bg-muted/50"
                               : cell.level === 1
                                 ? "border-success/40 bg-success/30"
                                 : cell.level === 2
@@ -335,22 +333,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             ))}
           </ol>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <span>Sedikit</span>
-            {[0, 1, 2, 3].map((l) => (
-              <span
-                key={l}
-                aria-hidden
-                className={cn(
-                  "size-3 rounded-sm border",
-                  l === 0 ? "bg-muted" : l === 1 ? "bg-success/30" : l === 2 ? "bg-success/60" : "bg-success",
-                )}
-              />
-            ))}
-            <span>Banyak</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded-sm border border-border bg-muted/50" /> Abu-abu (belum diisi)
           </span>
-          <span>· Hanya hari yang terbuka ≥ 5 menit di pagi hari yang mendapat kotak.</span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded-sm border border-success/40 bg-success/30" /> Hijau muda (12.00–02.00 hari berikutnya)
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded-sm border border-success/60 bg-success/60" /> Hijau (09.00–12.00)
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded-sm border border-success bg-success" /> Hijau banget (02.00–09.00)
+          </span>
         </div>
 
         {habitTop.length ? (

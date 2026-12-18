@@ -1,0 +1,126 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Paperclip } from "lucide-react";
+import { PageHeader } from "@/components/common";
+import { decryptOpt } from "@/lib/crypto";
+import { getProfile, requireUser } from "@/lib/data";
+import { ticketPriorityLabel, ticketStatusLabel } from "@/lib/tickets";
+import { TicketReplyForm } from "../ticket-client";
+
+export const instant = false;
+
+export const metadata: Metadata = { title: "Detail tiket" };
+
+type TicketRecord = {
+  id: string;
+  subject: string;
+  priority: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type TicketMessage = {
+  id: string;
+  is_admin: boolean;
+  body: string;
+  attachment_path: string | null;
+  attachment_name: string | null;
+  created_at: string;
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function formatWhen(iso: string, timezone: string) {
+  return new Date(iso).toLocaleString("id-ID", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
+}
+
+export default async function TicketDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
+  const { supabase, userId } = await requireUser();
+  const profile = await getProfile();
+
+  const { data: ticketData, error: ticketError } = await supabase
+    .from("tickets")
+    .select("id, subject, priority, status, created_at, updated_at")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle<TicketRecord>();
+  if (ticketError?.code === "42P01" || ticketError?.code === "PGRST205") notFound();
+  if (!ticketData) notFound();
+
+  const { data: messageData } = await supabase
+    .from("ticket_messages")
+    .select("id, is_admin, body, attachment_path, attachment_name, created_at")
+    .eq("ticket_id", id)
+    .order("created_at");
+  const messages = ((messageData ?? []) as TicketMessage[]).map((m) => ({ ...m, body: decryptOpt(m.body) }));
+
+  const attachmentUrls = new Map<string, string>();
+  await Promise.all(
+    messages
+      .filter((m) => m.attachment_path)
+      .map(async (m) => {
+        const path = m.attachment_path!;
+        const { data } = await supabase.storage.from("ticket-attachments").createSignedUrl(path, 3600);
+        if (data?.signedUrl) attachmentUrls.set(path, data.signedUrl);
+      }),
+  );
+
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-3">
+        <Link href="/tiket" className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
+          <ArrowLeft className="size-4" aria-hidden /> Kembali ke daftar tiket
+        </Link>
+        <PageHeader
+          title={decryptOpt(ticketData.subject) || "Tiket"}
+          description={`Prioritas ${ticketPriorityLabel(ticketData.priority)} · Status ${ticketStatusLabel(ticketData.status)} · Dibuat ${formatWhen(ticketData.created_at, profile.timezone)}`}
+        />
+      </div>
+
+      <section className="grid gap-3" aria-labelledby="percakapan">
+        <h2 id="percakapan" className="font-semibold">
+          Percakapan
+        </h2>
+        {messages.map((m) => (
+          <article
+            key={m.id}
+            className={`grid gap-2 rounded-xl border p-4 ${m.is_admin ? "border-primary/30 bg-primary/5" : "bg-card"}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{m.is_admin ? "Admin Eduvive" : "Kamu"}</span>
+              <span>{formatWhen(m.created_at, profile.timezone)}</span>
+            </div>
+            <p className="whitespace-pre-line text-sm">{m.body}</p>
+            {m.attachment_path ? (
+              attachmentUrls.has(m.attachment_path) ? (
+                <a
+                  href={attachmentUrls.get(m.attachment_path)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
+                >
+                  <Paperclip className="size-4" aria-hidden /> {m.attachment_name || "Lampiran"}
+                </a>
+              ) : (
+                <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Paperclip className="size-4" aria-hidden /> {m.attachment_name || "Lampiran"}
+                </span>
+              )
+            ) : null}
+          </article>
+        ))}
+      </section>
+
+      <section className="grid gap-3" aria-labelledby="balas-tiket">
+        <h2 id="balas-tiket" className="font-semibold">
+          Tambah balasan
+        </h2>
+        <TicketReplyForm ticketId={id} userId={userId} />
+      </section>
+    </div>
+  );
+}

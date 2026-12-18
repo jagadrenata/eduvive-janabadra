@@ -31,7 +31,7 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
   const scores = allWeekScores(plan.tactics, logs, cycle.start_date, today);
   const { data: reviews } = await supabase
     .from("weekly_reviews")
-    .select("week_no, score, intentions, successful_techniques, encouragement, submitted_at")
+    .select("week_no, planned, completed, score, intentions, successful_techniques, encouragement, submitted_at")
     .eq("cycle_id", cycle.id);
 
   const reviewed = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
@@ -42,6 +42,10 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
   const selectedScore = selectedWeek <= WEEKS ? scores[selectedWeek - 1] : null;
   const toDate = average(scores.filter((s) => s.week <= Math.min(selectedWeek, WEEKS)));
   const maxSelectableWeek = Math.max(1, Math.min(current, WEEKS + 1));
+  const frozen = Boolean(review?.submitted_at);
+  const displayWeekScore = frozen && review?.score !== null && review?.score !== undefined ? review.score : (selectedScore?.score ?? null);
+  const displayCompleted = frozen && review?.completed !== null && review?.completed !== undefined ? review.completed : (selectedScore?.completed ?? null);
+  const displayPlanned = frozen && review?.planned !== null && review?.planned !== undefined ? review.planned : (selectedScore?.planned ?? null);
 
   return (
     <div className="grid gap-10">
@@ -127,49 +131,23 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
             Minggu ini belum tiba. Refleksi bisa ditulis mulai {formatDate(weekRange(cycle.start_date, selectedWeek).start, true)}.
           </p>
         ) : (
-          <>
-            <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="laporan">
-              <h3 id="laporan" className="font-semibold">
-                1. Laporan individual
-              </h3>
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <div className="grid gap-1">
-                  <dt className="text-xs text-muted-foreground">Skor eksekusi minggu ini{selectedWeek === current ? " (sampai hari ini)" : ""}</dt>
-                  <dd>
-                    <ScoreBadge score={review?.submitted_at && review.score !== null ? review.score : (selectedScore?.score ?? null)} className="text-sm" />
-                    {selectedScore ? (
-                      <span className="ml-2 text-xs text-muted-foreground tabular">
-                        {selectedScore.completed} dari {selectedScore.planned} item
-                      </span>
-                    ) : null}
-                  </dd>
-                </div>
-                <div className="grid gap-1">
-                  <dt className="text-xs text-muted-foreground">Hasil 12 minggu sampai saat ini (rata-rata)</dt>
-                  <dd>
-                    <ScoreBadge score={toDate} className="text-sm" />
-                  </dd>
-                </div>
-              </dl>
-              {previous?.intentions ? (
-                <p className="rounded-md bg-muted p-3 text-sm">
-                  <span className="font-medium">Niatmu minggu lalu:</span> {decryptOpt(previous.intentions)}
-                </p>
-              ) : null}
-              {review?.submitted_at ? (
-                <p className="text-xs text-muted-foreground">Terakhir disimpan {new Date(review.submitted_at).toLocaleString("id-ID", { timeZone: profile.timezone })}.</p>
-              ) : null}
-            </section>
-
-            <ReviewForm
-              week={selectedWeek}
-              initial={{
-                intentions: decryptOpt(review?.intentions),
-                successful_techniques: decryptOpt(review?.successful_techniques),
-                encouragement: decryptOpt(review?.encouragement),
-              }}
-            />
-          </>
+          <ReviewForm
+            key={selectedWeek}
+            cycleId={cycle.id}
+            week={selectedWeek}
+            initial={{
+              intentions: decryptOpt(review?.intentions),
+              successful_techniques: decryptOpt(review?.successful_techniques),
+              encouragement: decryptOpt(review?.encouragement),
+            }}
+            previousIntentions={decryptOpt(previous?.intentions)}
+            toDate={toDate}
+            weekScore={displayWeekScore}
+            weekCompleted={displayCompleted}
+            weekPlanned={displayPlanned}
+            submittedAt={review?.submitted_at ?? null}
+            timezone={profile.timezone}
+          />
         )}
       </section>
     </div>

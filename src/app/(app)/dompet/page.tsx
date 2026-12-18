@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, CircleCheck, Handshake, Info, Network, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, CircleCheck, Handshake, Info, Network, ShieldCheck, TrendingUp, Users, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { stakeWeeklyAmount, withdrawalWindow } from "@/lib/commitment";
+import { stakeTopupEffectiveWeek, stakeWeeklyAmount, withdrawalWindow } from "@/lib/commitment";
 import { MIN_STAKE, STAKE_WEEKS, horizonLabel } from "@/lib/constants";
 import { getCurrentCycle, getProfile, loadPlan, requireUser } from "@/lib/data";
-import { formatDate, isoWeekday, todayIn, weeklyLoad } from "@/lib/schedule";
+import { cycleWeek, formatDate, isoWeekday, todayIn, weeklyLoad } from "@/lib/schedule";
 import { currentLocalParts } from "@/lib/time";
 import { ENTRY_LABEL, loadParticipants, loadWallet, rupiah } from "@/lib/wallet";
 import { StakeForm } from "./stake-form";
+import { StakeTopupPanel, type StakeTopup } from "./stake-topup";
 import { WaitingPanel } from "./waiting-panel";
 import { WithdrawalForm } from "./withdrawal-form";
 
@@ -181,12 +182,14 @@ export default async function WalletPage() {
     );
   }
 
+  if (!cycle.start_date) redirect("/mulai/visi");
+
   // Mode siklus aktif: saldo pertaruhan, surat komitmen, mutasi, pembagian hasil, dan penarikan dana.
   const today = todayIn(profile.timezone);
   const local = currentLocalParts(profile.timezone);
   const windowCheck = withdrawalWindow(isoWeekday(today), local.minutes);
 
-  const [wallet, participants, withdrawalsRes] = await Promise.all([
+  const [wallet, participants, withdrawalsRes, topupsRes] = await Promise.all([
     loadWallet(supabase, userId, 100),
     loadParticipants(supabase),
     supabase
@@ -195,8 +198,17 @@ export default async function WalletPage() {
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("stake_topups")
+      .select("id, amount, effective_week, status, redirect_url, created_at")
+      .eq("cycle_id", cycle.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
   ]);
   const withdrawals = (withdrawalsRes.data ?? []) as WithdrawalRow[];
+  const topups = (topupsRes.data ?? []) as StakeTopup[];
+  const pendingTopup = topups.find((t) => t.status === "pending") ?? null;
+  const topupEffectiveWeek = stakeTopupEffectiveWeek(cycleWeek(cycle.start_date, today));
   const pendingTotal = withdrawals
     .filter((w) => w.status === "requested" || w.status === "processing")
     .reduce((sum, w) => sum + Number(w.amount), 0);
@@ -262,6 +274,19 @@ export default async function WalletPage() {
         windowReason={windowCheck.reason}
         timezone={profile.timezone}
       />
+
+      <section className="grid gap-3" aria-labelledby="tambah-taruhan">
+        <div className="grid gap-1">
+          <h2 id="tambah-taruhan" className="flex items-center gap-2 font-semibold">
+            <TrendingUp className="size-5 text-primary" aria-hidden /> Tambah taruhan
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Setelah siklus dimulai kamu tetap bisa menambah taruhan. Tambahan yang dibayar hari ini baru berlaku mulai minggu berikutnya, lalu dibagi rata
+            sampai minggu ke-12.
+          </p>
+        </div>
+        <StakeTopupPanel effectiveWeek={topupEffectiveWeek} pending={pendingTopup} history={topups} />
+      </section>
 
       <section className="grid gap-3" aria-labelledby="mutasi">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

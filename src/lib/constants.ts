@@ -91,6 +91,7 @@ export const WIZARD_STEPS = [
 // ---------------------------------------------------------------------------
 
 export const MIN_STAKE = 90_000;
+export const MIN_TOPUP = 10_000;
 export const STAKE_WEEKS = 12;
 /** Masa pematangan visi sebelum "Visi fix" bisa dikunci. */
 export const VISION_MATURATION_HOURS = 48;

@@ -22,6 +22,8 @@ const ENCRYPTED: Record<string, string[]> = {
   tactic_logs: ["note"],
   daily_notes: ["note"],
   weekly_reviews: ["intentions", "successful_techniques", "encouragement"],
+  tickets: ["subject"],
+  ticket_messages: ["body"],
 };
 
 // Include newer tables (own rows only via RLS) so "ekspor seluruh data" covers F14–F20.
@@ -44,10 +46,13 @@ const TABLES = [
   "wallet_ledger",
   "stakes",
   "stake_allocations",
+  "stake_topups",
   "forfeitures",
   "payouts",
   "withdrawals",
   "share_links",
+  "tickets",
+  "ticket_messages",
 ];
 
 export async function GET() {

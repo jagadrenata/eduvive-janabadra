@@ -3,12 +3,12 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { depositWindow, withdrawalWindow } from "@/lib/commitment";
-import { MIN_STAKE } from "@/lib/constants";
+import { depositWindow, stakeTopupEffectiveWeek, withdrawalWindow } from "@/lib/commitment";
+import { MIN_STAKE, MIN_TOPUP } from "@/lib/constants";
 import { getCurrentCycle, getProfile, requireUser } from "@/lib/data";
 import { createSnapTransaction, getTransactionStatus, isMidtransConfigured, isSettledStatus } from "@/lib/midtrans";
 import { createAdminClient } from "@/lib/supabase/server";
-import { isoWeekday } from "@/lib/schedule";
+import { cycleWeek, isoWeekday, todayIn } from "@/lib/schedule";
 import { localParts } from "@/lib/time";
 
 export type WithdrawalActionState = { ok?: boolean; error?: string; message?: string };
@@ -255,6 +255,156 @@ export async function retryStakePayment(): Promise<StakeActionState> {
   if (error) return { error: "Tautan pembayaran gagal disimpan." };
   revalidatePath("/dompet");
   return { ok: true, redirectUrl: snap.data.redirect_url };
+}
+
+// ---------------------------------------------------------------------------
+// Tambahan taruhan di tengah siklus: berlaku mulai minggu berikutnya.
+// ---------------------------------------------------------------------------
+
+const topupAmountSchema = z
+  .string()
+  .trim()
+  .regex(/^\d+$/, "Nominal harus bilangan bulat rupiah tanpa titik atau koma.")
+  .transform((v) => Number(v))
+  .refine((n) => Number.isSafeInteger(n) && n >= MIN_TOPUP, `Tambahan taruhan minimal Rp${MIN_TOPUP.toLocaleString("id-ID")}.`)
+  .refine((n) => n <= 2_000_000_000, "Nominal tambahan taruhan terlalu besar.");
+
+type TopupRow = {
+  id: string;
+  amount: number;
+  effective_week: number;
+  status: string;
+  midtrans_order_id: string | null;
+  redirect_url: string | null;
+};
+
+export async function createStakeTopup(_: StakeActionState, formData: FormData): Promise<StakeActionState> {
+  const parsedAmount = topupAmountSchema.safeParse(String(formData.get("amount") ?? ""));
+  if (!parsedAmount.success) return { error: parsedAmount.error.issues[0].message };
+  const amount = parsedAmount.data;
+
+  if (!isMidtransConfigured()) {
+    return { error: "Pembayaran Midtrans belum dikonfigurasi. Hubungi admin untuk mengatur MIDTRANS_SERVER_KEY." };
+  }
+
+  const { supabase, email } = await requireUser();
+  const [cycle, profile] = await Promise.all([getCurrentCycle(), getProfile()]);
+  if (!cycle || cycle.status !== "active" || !cycle.start_date) {
+    return { error: "Tambahan taruhan hanya tersedia setelah siklus aktif." };
+  }
+
+  const today = todayIn(profile.timezone);
+  const effectiveWeek = stakeTopupEffectiveWeek(cycleWeek(cycle.start_date, today));
+  if (effectiveWeek === null) {
+    return { error: "Tambahan taruhan hanya bisa dibuat sampai minggu ke-11 agar berlaku mulai minggu berikutnya." };
+  }
+
+  const blocked = await maintenanceBlock(profile.timezone);
+  if (blocked) return { error: blocked };
+
+  const { data: pending, error: pendingError } = await supabase
+    .from("stake_topups")
+    .select("id, amount, effective_week, status, midtrans_order_id, redirect_url")
+    .eq("cycle_id", cycle.id)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<TopupRow>();
+  if (pendingError) {
+    if (pendingError.code === "42P01" || pendingError.code === "PGRST205") {
+      return { error: "Fitur tambahan taruhan belum tersedia. Jalankan migrasi terbaru di Supabase." };
+    }
+    return { error: "Status tambahan taruhan gagal dibaca. Coba lagi." };
+  }
+  if (pending) {
+    return {
+      error: `Masih ada tambahan taruhan menunggu pembayaran Rp${Number(pending.amount).toLocaleString("id-ID")}. Selesaikan dulu pembayaran itu.`,
+      redirectUrl: pending.redirect_url ?? undefined,
+    };
+  }
+
+  const orderId = `TOPUP-${crypto.randomUUID()}`;
+  const { data, error } = await supabase.rpc("create_stake_topup", { p_amount: amount, p_order_id: orderId });
+  if (error || !data) {
+    return {
+      error:
+        error?.code === "23505"
+          ? "Masih ada tambahan taruhan menunggu pembayaran. Selesaikan dulu pembayaran itu."
+          : dbMessage(error?.message, "Tambahan taruhan gagal dibuat. Coba lagi."),
+    };
+  }
+  const topup = data as { id: string; effective_week: number; amount: number };
+
+  const snap = await createSnapTransaction({
+    orderId,
+    amount,
+    email,
+    name: cycle.commitment_name ?? profile.full_name,
+    finishUrl: `${await appUrl()}/dompet`,
+  });
+  if (!snap.ok) {
+    await supabase.rpc("cancel_stake_topup", { p_id: topup.id });
+    return { error: snap.error };
+  }
+
+  const { error: attachError } = await supabase.rpc("attach_stake_topup_snap", {
+    p_id: topup.id,
+    p_token: snap.data.token,
+    p_url: snap.data.redirect_url,
+  });
+  if (attachError) {
+    await supabase.rpc("cancel_stake_topup", { p_id: topup.id });
+    return { error: "Tautan pembayaran gagal disimpan. Coba lagi." };
+  }
+
+  revalidatePath("/dompet");
+  return {
+    ok: true,
+    redirectUrl: snap.data.redirect_url,
+    message: `Tambahan taruhan Rp${amount.toLocaleString("id-ID")} berlaku mulai minggu ke-${topup.effective_week}.`,
+  };
+}
+
+/** Cek status pembayaran tambahan taruhan langsung ke Midtrans. */
+export async function checkStakeTopupPayment(topupId: string): Promise<StakeActionState> {
+  if (!/^[0-9a-f-]{36}$/i.test(topupId)) return { error: "Tambahan taruhan tidak valid." };
+  const { supabase } = await requireUser();
+  const { data: topup } = await supabase
+    .from("stake_topups")
+    .select("id, amount, effective_week, status, midtrans_order_id, redirect_url")
+    .eq("id", topupId)
+    .maybeSingle<TopupRow>();
+  if (!topup) return { error: "Tambahan taruhan tidak ditemukan." };
+  if (topup.status === "paid") return { ok: true, settled: true, message: "Pembayaran tambahan taruhan sudah diterima." };
+  if (topup.status !== "pending" || !topup.midtrans_order_id) {
+    return { ok: false, expired: true, message: "Transaksi tambahan taruhan sudah tidak aktif." };
+  }
+  if (!isMidtransConfigured()) return { error: "MIDTRANS_SERVER_KEY belum diset." };
+
+  const remote = await getTransactionStatus(topup.midtrans_order_id);
+  if (!remote.ok) return { error: remote.error };
+
+  if (isSettledStatus(remote.data)) {
+    if (Number(remote.data.gross_amount) !== Number(topup.amount)) {
+      return { error: "Nominal pembayaran Midtrans tidak sesuai dengan tambahan taruhan." };
+    }
+    const admin = createAdminClient();
+    const { error } = await admin.rpc("settle_stake_topup", {
+      p_order_id: topup.midtrans_order_id,
+      p_paid_amount: Number(topup.amount),
+    });
+    if (error) return { error: "Pembayaran terverifikasi tetapi gagal mencatat tambahan taruhan. Coba lagi." };
+    revalidatePath("/dompet");
+    revalidatePath("/dashboard");
+    return { ok: true, settled: true, message: "Pembayaran terverifikasi. Tambahan taruhan berlaku mulai minggu berikutnya." };
+  }
+
+  if (["expire", "cancel", "deny", "failure"].includes(remote.data.transaction_status ?? "")) {
+    await supabase.rpc("cancel_stake_topup", { p_id: topup.id });
+    revalidatePath("/dompet");
+    return { ok: false, expired: true, message: "Pembayaran tambahan taruhan kedaluwarsa. Kamu bisa membuat transaksi baru." };
+  }
+  return { ok: true, settled: false, message: "Pembayaran tambahan taruhan belum diterima Midtrans." };
 }
 
 /** Ganti transaksi yang kedaluwarsa/dibatalkan dengan order id baru setelah status lama dipastikan tidak lunas. */

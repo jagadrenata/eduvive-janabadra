@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Eye, Info, Printer } from "lucide-react";
+import { Eye, Info, Printer, ShieldAlert, Ticket } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { stakeWeeklyAmount } from "@/lib/commitment";
+import { isPlanLocked, stakeWeeklyAmount } from "@/lib/commitment";
 import { getProfile, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
 import { addDays, cycleWeek, formatDate, mondayOf, todayIn, weekRange, weeklyLoad } from "@/lib/schedule";
 import { PlanManager } from "./plan-manager";
@@ -16,6 +16,7 @@ export default async function PlanTargetsPage() {
   const [plan, profile] = await Promise.all([loadPlan(supabase, cycle.id), getProfile()]);
   const today = todayIn(profile.timezone);
   const week = cycleWeek(cycle.start_date, today);
+  const locked = isPlanLocked(cycle.start_date, today);
   const nextMonday = addDays(mondayOf(today), 7);
   const nextWeekRange = weekRange(cycle.start_date, Math.min(12, Math.max(1, week + 1)));
 
@@ -53,16 +54,33 @@ export default async function PlanTargetsPage() {
               <Printer aria-hidden /> Cetak lembar A4
             </Link>
           </Button>
+          {locked ? (
+            <Button asChild variant="outline">
+              <Link href="/tiket?baru=1">
+                <Ticket aria-hidden /> Kirim tiket perubahan
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </PageHeader>
 
-      <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
-        <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-        <span>
-          Kamu dapat membuat, mengedit, dan menghapus target maupun taktik di halaman ini. Perubahan taktik diterapkan mulai minggu berikutnya dan
-          nilai per taktik dihitung ulang sesuai alokasi terbaru.
-        </span>
-      </p>
+      {locked ? (
+        <p className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <span>
+            Siklus sudah dimulai, jadi target dan taktik dikunci agar rencana tetap fokus dan tidak berubah di tengah jalan. Jika ada perubahan
+            mendesak, kirim tiket dengan alasan yang kuat; admin akan meninjau permintaanmu.
+          </span>
+        </p>
+      ) : (
+        <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <span>
+            Kamu dapat membuat, mengedit, dan menghapus target maupun taktik di halaman ini sebelum siklus dimulai. Perubahan taktik diterapkan
+            mulai minggu berikutnya dan nilai per taktik dihitung ulang sesuai alokasi terbaru.
+          </span>
+        </p>
+      )}
 
       <PlanManager
         visions={plan.visions}
@@ -72,6 +90,7 @@ export default async function PlanTargetsPage() {
         nextMonday={nextMonday}
         weeklyStake={weeklyStake}
         nextWeekLoad={nextWeekLoad}
+        locked={locked}
       />
     </div>
   );

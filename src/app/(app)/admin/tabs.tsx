@@ -8,15 +8,16 @@ const TABS = [
   { href: "/admin", label: "Ringkasan" },
   { href: "/admin/pengguna", label: "Pengguna" },
   { href: "/admin/keuangan", label: "Keuangan" },
+  { href: "/admin/tiket", label: "Tiket" },
   { href: "/admin/audit", label: "Audit log" },
 ];
 
 export function AdminTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Menu admin" className="flex gap-1">
+    <nav aria-label="Menu admin" className="flex flex-wrap gap-1">
       {TABS.map((t) => {
-        const active = pathname === t.href;
+        const active = pathname === t.href || (t.href !== "/admin" && pathname.startsWith(`${t.href}/`));
         return (
           <Link
             key={t.href}
