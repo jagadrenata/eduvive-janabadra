@@ -81,11 +81,9 @@ export function GoalsForm({
   });
 
   const [goals, setGoals] = useState<GoalDraft[]>(() => (initial.length ? initial : visions.map((v) => blankGoal(v.id))));
-  const [tactics, setTactics] = useState<TacticDraft[]>(() => {
-    if (initialTactics.length) return initialTactics;
-    const baseGoals = initial.length ? initial : visions.map((v) => blankGoal(v.id));
-    return baseGoals.map((g) => blankTactic(g.id));
-  });
+  const [tactics, setTactics] = useState<TacticDraft[]>(() =>
+    initialTactics.length ? initialTactics : goals.map((g) => blankTactic(g.id)),
+  );
 
   const updateGoal = (id: string, patch: Partial<GoalDraft>) => setGoals((gs) => gs.map((g) => (g.id === id ? { ...g, ...patch } : g)));
   const updateTactic = (id: string, patch: Partial<TacticDraft>) => setTactics((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
