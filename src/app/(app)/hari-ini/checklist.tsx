@@ -32,7 +32,7 @@ export type ChecklistItem = {
 type LogState = { done: boolean; count: number; note: string; completedMinutes: number | null };
 const EMPTY: LogState = { done: false, count: 0, note: "", completedMinutes: null };
 
-export function Checklist({ date, items, initialLogs, initialNote, isToday, timezone, nowMinutes }: {
+export function Checklist({ date, items, initialLogs, initialNote, isToday, timezone, nowMinutes, preview = false }: {
   date: string;
   items: ChecklistItem[];
   initialLogs: Record<string, LogState>;
@@ -41,6 +41,8 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
   timezone: string;
   /** Jam server saat halaman dirender, untuk menandai taktik yang lewat dari jam biasanya. */
   nowMinutes: number;
+  /** Pratinjau belum berbayar: semua kontrol dinonaktifkan dan tidak ada log yang ditulis. */
+  preview?: boolean;
 }) {
   const [logs, setLogs] = useState<Record<string, LogState>>(initialLogs);
   const [queued, setQueued] = useState<Set<string>>(new Set());
@@ -79,6 +81,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
   const groups = Array.from(new Set(items.map((i) => i.goal)));
 
   function save(item: ChecklistItem, patch: Partial<LogState>, payload: { done?: boolean; count?: number; note?: string }) {
+    if (preview) return;
     const previous = logs[item.id];
     // Optimistic update: tampilkan perubahan dulu, kembalikan bila gagal.
     setLogs((l) => {
@@ -144,9 +147,11 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           role="checkbox"
                           aria-checked={log.done}
                           aria-label={item.title}
+                          aria-disabled={preview || undefined}
+                          disabled={preview}
                           onClick={() => save(item, { done: !log.done }, { done: !log.done })}
                           className={cn(
-                            "grid size-11 shrink-0 place-items-center rounded-lg border-2 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            "grid size-11 shrink-0 place-items-center rounded-lg border-2 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
                             log.done ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-primary/60",
                           )}
                         >
@@ -180,6 +185,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           startMinutes={item.startMinutes}
                           late={isToday && item.usual !== null && nowMinutes >= item.usual + 45}
                           title={item.title}
+                          preview={preview}
                           onSave={async (time) => {
                             if (!online) {
                               try {
@@ -220,7 +226,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                             variant="outline"
                             size="icon-lg"
                             onClick={() => save(item, { count: Math.max(0, log.count - 1) }, { count: Math.max(0, log.count - 1) })}
-                            disabled={log.count === 0}
+                            disabled={preview || log.count === 0}
                             aria-label="Kurangi satu"
                           >
                             <Minus aria-hidden />
@@ -228,7 +234,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           <span className="w-12 text-center text-sm tabular" aria-live="polite">
                             {log.count}/{item.count_target}
                           </span>
-                          <Button type="button" variant="outline" size="icon-lg" onClick={() => save(item, { count: log.count + 1 }, { count: log.count + 1 })} aria-label="Tambah satu">
+                          <Button type="button" variant="outline" size="icon-lg" onClick={() => save(item, { count: log.count + 1 }, { count: log.count + 1 })} aria-label="Tambah satu" disabled={preview}>
                             <Plus aria-hidden />
                           </Button>
                         </div>
@@ -240,6 +246,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                         id={`note-${item.id}`}
                         label={`Catatan bukti untuk ${item.title}`}
                         initial={log.note}
+                        preview={preview}
                         onSave={(note) => save(item, { note }, { note })}
                       />
                     ) : null}
@@ -256,13 +263,14 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
         </p>
       ) : null}
 
-      <DailyNote date={date} initial={initialNote} />
+      <DailyNote date={date} initial={initialNote} preview={preview} />
     </div>
   );
 }
 
 /** Baris jam di bawah judul taktik: jam selesai (bisa diubah) atau jam biasanya. */
-function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, onSave }: {
+function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, preview, onSave }: {
+  preview: boolean;
   done: boolean;
   completedMinutes: number | null;
   usual: number | null;
@@ -274,6 +282,26 @@ function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, on
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
+
+  if (preview) {
+    if (done) {
+      return (
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Clock className="size-3" aria-hidden />
+          {completedMinutes !== null ? <span className="tabular">Selesai pukul {formatClock(completedMinutes)}</span> : <span>Jam selesai belum diisi</span>}
+        </p>
+      );
+    }
+    if (usual === null && startMinutes === null) return null;
+    return (
+      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Clock className="size-3" aria-hidden />
+        <span className="tabular">
+          {usual !== null ? `Biasanya selesai sekitar ${formatClock(usual)}` : `Disarankan mulai sekitar ${formatClock(startMinutes!)}`}
+        </span>
+      </p>
+    );
+  }
 
   if (done && editing) {
     return (
@@ -333,7 +361,7 @@ function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, on
   );
 }
 
-function NoteField({ id, label, initial, onSave }: { id: string; label: string; initial: string; onSave: (note: string) => void }) {
+function NoteField({ id, label, initial, preview, onSave }: { id: string; label: string; initial: string; preview: boolean; onSave: (note: string) => void }) {
   const [value, setValue] = useState(initial);
   return (
     <div className="grid gap-1.5 pl-14">
@@ -345,14 +373,15 @@ function NoteField({ id, label, initial, onSave }: { id: string; label: string; 
         rows={2}
         value={value}
         placeholder="Tulis buktinya, misalnya topik yang dipelajari."
+        disabled={preview}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={() => value !== initial && onSave(value)}
+        onBlur={() => !preview && value !== initial && onSave(value)}
       />
     </div>
   );
 }
 
-function DailyNote({ date, initial }: { date: string; initial: string }) {
+function DailyNote({ date, initial, preview }: { date: string; initial: string; preview: boolean }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [pending, startTransition] = useTransition();
@@ -360,14 +389,16 @@ function DailyNote({ date, initial }: { date: string; initial: string }) {
   return (
     <div className="grid gap-2">
       <Label htmlFor="daily-note">Catatan hari ini (opsional)</Label>
-      <Textarea id="daily-note" rows={3} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Apa yang menghambat atau membantu hari ini?" />
+      <Textarea id="daily-note" rows={3} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Apa yang menghambat atau membantu hari ini?" disabled={preview} />
       <Button
         type="button"
         variant="outline"
         className="justify-self-start"
-        disabled={pending || value === saved}
+        disabled={preview || pending || value === saved}
+        aria-disabled={preview || undefined}
         onClick={() =>
           startTransition(async () => {
+            if (preview) return;
             if (!online) {
               await enqueueOffline({ kind: "dailyNote", payload: { date, note: value, client_id: newClientId() } });
               setSaved(value);

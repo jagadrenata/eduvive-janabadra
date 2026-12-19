@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { encryptOpt } from "@/lib/crypto";
-import { getCurrentCycle, requireUser } from "@/lib/data";
+import { getActiveCycle, requireUser } from "@/lib/data";
 
 const schema = z.object({
   schedule: z.string().trim().max(1000, "Catatan jadwal terlalu panjang (maksimal 1000 karakter)."),
@@ -24,8 +24,8 @@ export async function saveMeetingNote(_: MeetingActionState, formData: FormData)
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const cycle = await getCurrentCycle();
-  if (!cycle) return { error: "Belum ada rencana." };
+  const cycle = await getActiveCycle();
+  if (!cycle) return { error: "Siklus belum aktif. Selesaikan pembayaran taruhan terlebih dahulu." };
   const { supabase } = await requireUser();
   const { error } = await supabase
     .from("cycles")

@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/common";
 import { SubmitButton } from "@/components/form-controls";
 import { TIMEZONES } from "@/lib/constants";
-import { fieldClass } from "../../mulai/wizard-form";
+import { fieldClass } from "@/app/(app)/dashboard/onboarding/wizard-form";
 import { UserAvatar } from "@/components/user-avatar";
 import { deleteAccount, removeAvatar, updateAvatar, updateProfile, type AvatarState } from "./actions";
 

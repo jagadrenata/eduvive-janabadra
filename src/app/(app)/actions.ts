@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireActiveCycle, requireUser } from "@/lib/data";
+import { getActiveCycle, requireActiveCycle, requireUser } from "@/lib/data";
 
 export type DailyCheckinResult = { ok: true; level: number; date: string; already: boolean } | { ok: false; error: string };
 
@@ -12,6 +12,8 @@ export type DailyCheckinResult = { ok: true; level: number; date: string; alread
  */
 export async function submitDailyCheckin(): Promise<DailyCheckinResult> {
   try {
+    const cycle = await getActiveCycle();
+    if (!cycle) return { ok: false, error: "Siklus belum aktif. Selesaikan pembayaran taruhan terlebih dahulu." };
     const { supabase } = await requireUser();
     const { data, error } = await supabase.rpc("daily_checkin");
     if (error) {

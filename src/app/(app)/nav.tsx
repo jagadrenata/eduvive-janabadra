@@ -15,6 +15,7 @@ import {
   Target,
   Ticket,
   UserRound,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const ITEMS = [
   { href: "/rencana/visi", label: "Visi", icon: Eye },
   { href: "/rencana/target", label: "Target", icon: Target },
   { href: "/skor", label: "Skor & Refleksi", icon: ChartLine },
+  { href: "/partner", label: "Partner & PPM", icon: Users },
   { href: "/dompet", label: "Dompet", icon: Wallet },
   { href: "/tiket", label: "Tiket", icon: Ticket },
   { href: "/cetak", label: "Cetak", icon: Printer },

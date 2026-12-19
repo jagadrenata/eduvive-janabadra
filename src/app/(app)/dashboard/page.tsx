@@ -1,23 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, CircleCheck, Clock, ExternalLink, Flame, Handshake, Network, NotebookPen, Quote, Users, Wallet } from "lucide-react";
+import { CalendarCheck, CircleCheck, Clock, ExternalLink, Flame, Handshake, Lock, Network, NotebookPen, Quote, Users, Wallet } from "lucide-react";
 import { PageHeader, ScoreBadge } from "@/components/common";
 import { WeekChart } from "@/components/week-chart";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { getPreferencesOptional } from "@/lib/preferences";
-import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
-import { dailyQuote, horizonLabel } from "@/lib/constants";
+import { getOrCreateDraft, getProfile, loadLogs, loadPlan, requireUser } from "@/lib/data";
+import { WEEKDAY_LABELS, dailyQuote, horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
-import { addDays, cycleWeek, formatDate, isoWeekday, itemsForDate, mondayOf, todayIn, weekRange, WEEKS, weekScore } from "@/lib/schedule";
+import { addDays, cycleWeek, daysLeftInWeek, formatDate, itemsForDate, pendingReviewWeek, reflectionWeekday, shouldShowReviewReminder, todayIn, weekRange, weekStartDate, WEEKS, weekScore } from "@/lib/schedule";
 import { compareTacticKeys, parseStartMinutes, tacticSortKey } from "@/lib/commitment";
 import { ENTRY_LABEL, loadCheckins, loadParticipants, loadWallet, rupiah } from "@/lib/wallet";
+import { stakeTopupEffectiveWeek } from "@/lib/commitment";
 import { formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { MetricEditor, VisionDialog } from "./widgets";
 import { MeetingNoteForm, TodayTopTactics, type TodayTactic } from "./commitment-widgets";
 import { loadRecommendations } from "@/lib/recommendations";
 import { Recommendations } from "@/components/recommendations";
+import { OnboardingFlow } from "./onboarding/onboarding";
+import { StakeForm } from "../dompet/stake-form";
+import { WaitingPanel } from "../dompet/waiting-panel";
+import { StakeTopupPanel, type StakeTopup } from "../dompet/stake-topup";
 
 // Membaca params/searchParams per permintaan; boleh menunggu server.
 export const instant = false;
@@ -35,13 +40,20 @@ function Stat({ label, children, hint }: { label: string; children: React.ReactN
 }
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
-  const cycle = await requireActiveCycle();
+  const { mulai, langkah } = await searchParams;
+  const cycle = await getOrCreateDraft();
+
+  // Belum menandatangani komitmen: tampilkan seluruh langkah onboarding di /dashboard.
+  if (cycle.status !== "active" && !(cycle.commitment_signed_at && cycle.stake_required !== false)) {
+    return <OnboardingFlow cycle={cycle} langkah={typeof langkah === "string" ? langkah : undefined} />;
+  }
+
   const { supabase, userId } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  const start = cycle.start_date;
+  const isPreview = cycle.status !== "active";
+  const start = cycle.start_date ?? today;
   const week = cycleWeek(start, today);
-  const { mulai } = await searchParams;
 
   const plan = await loadPlan(supabase, cycle.id);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
@@ -51,26 +63,47 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const finishedWeeks = scores.filter((s) => s.week < week);
   const todayItems = inCycle ? itemsForDate(plan.tactics, logs, start, today) : [];
   const todayDone = todayItems.filter((t) => logs.some((l) => l.tactic_id === t.id && l.log_date === today && l.done)).length;
-  const daysLeft = 7 - isoWeekday(today);
+  const daysLeft = daysLeftInWeek(start, today);
 
   const { count: viewsThisWeek } = await supabase
     .from("vision_views")
     .select("id", { count: "exact", head: true })
     .eq("cycle_id", cycle.id)
-    .gte("viewed_at", `${mondayOf(today)}T00:00:00`);
-  const [{ data: reviews }, recs, wallet, participants, preferences, checkins] = await Promise.all([
+    .gte("viewed_at", `${weekStartDate(start, today < start ? start : today)}T00:00:00`);
+  const [{ data: reviews }, recs, wallet, participants, preferences, checkins, paymentRes, topupsRes] = await Promise.all([
     supabase.from("weekly_reviews").select("week_no, submitted_at").eq("cycle_id", cycle.id),
-    loadRecommendations({ supabase, cycle, plan, logs, timezone: profile.timezone, today }),
+    loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today }),
     loadWallet(supabase, userId, 20),
     loadParticipants(supabase),
     getPreferencesOptional(),
     loadCheckins(supabase, userId, start, addDays(start, WEEKS * 7 - 1)),
+    isPreview
+      ? supabase.from("stakes").select("amount, status, midtrans_order_id, redirect_url").eq("cycle_id", cycle.id).maybeSingle<{
+          amount: number;
+          status: string;
+          midtrans_order_id: string | null;
+          redirect_url: string | null;
+        }>()
+      : Promise.resolve({ data: null, error: null }),
+    isPreview
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
+          .from("stake_topups")
+          .select("id, amount, effective_week, status, redirect_url, created_at")
+          .eq("cycle_id", cycle.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
   ]);
+  const payment = paymentRes.data;
+  const topups = (topupsRes.data ?? []) as StakeTopup[];
+  const pendingTopup = topups.find((t) => t.status === "pending") ?? null;
+  const topupEffectiveWeek = stakeTopupEffectiveWeek(week);
   const reviewedWeeks = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
-  const pendingReview = inCycle && (isoWeekday(today) === 7 ? week : week - 1);
+  const pendingReview = inCycle ? pendingReviewWeek(start, today) : null;
   const needsReview = typeof pendingReview === "number" && pendingReview >= 1 && !reviewedWeeks.has(pendingReview);
-  // Pengingat evaluasi mingguan mulai 3 hari sebelum tenggat Minggu (Kamis–Minggu), PRD F16.7.
-  const showReviewReminder = needsReview && isoWeekday(today) >= 4;
+  // Pengingat evaluasi mingguan muncul 3 hari sebelum hari refleksi pilihan pengguna (PRD F16.7).
+  const showReviewReminder = needsReview && shouldShowReviewReminder(start, today) && !isPreview;
+  const reflectionDayLabel = WEEKDAY_LABELS[reflectionWeekday(start) - 1];
 
   const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
   const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
@@ -119,16 +152,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const quote = preferences.daily_quote ? dailyQuote(today) : null;
 
   const description = inCycle
-    ? `${formatDate(weekRange(start, week).start)} – ${formatDate(weekRange(start, week).end, true)} · ${daysLeft ? `${daysLeft} hari lagi minggu ini` : "hari terakhir minggu ini"}`
+    ? `${formatDate(weekRange(start, week).start)} – ${formatDate(weekRange(start, week).end, true)} · ${daysLeft ? `${daysLeft} hari lagi minggu ini` : "hari terakhir minggu ini"}${isPreview ? " · mode pratinjau" : ""}`
     : week < 1
-      ? `Siklus dimulai ${formatDate(start, true)}`
-      : "Dua belas minggu selesai. Ini minggu ke-13: tinjau hasil dan rencanakan siklus berikutnya.";
+      ? `Siklus dimulai ${formatDate(start, true)}${isPreview ? " · mode pratinjau" : ""}`
+      : `Dua belas minggu selesai. Ini minggu ke-13: tinjau hasil dan rencanakan siklus berikutnya.${isPreview ? " · mode pratinjau" : ""}`;
 
   return (
     <div className="grid gap-8">
       <PageHeader title={inCycle ? `Minggu ${week} dari ${WEEKS}` : week < 1 ? "Siklus belum dimulai" : "Minggu ke-13"} description={description}>
         <div className="flex flex-wrap gap-2">
-          {needsReview ? (
+          {needsReview && !isPreview ? (
             <Button asChild variant="outline">
               <Link href={`/skor?minggu=${pendingReview}#refleksi`}>
                 <NotebookPen aria-hidden /> Tulis refleksi minggu {pendingReview}
@@ -136,19 +169,54 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             </Button>
           ) : null}
           {inCycle ? (
-            <Button asChild>
+            <Button asChild variant={isPreview ? "outline" : "default"}>
               <Link href="/hari-ini">
-                <CalendarCheck aria-hidden /> Isi checklist hari ini
+                <CalendarCheck aria-hidden /> {isPreview ? "Lihat pratinjau checklist" : "Isi checklist hari ini"}
               </Link>
             </Button>
           ) : null}
         </div>
       </PageHeader>
 
+      {isPreview ? (
+        <section className="grid gap-4 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-5" aria-labelledby="pembayaran-taruhan">
+          <div className="grid gap-1">
+            <h2 id="pembayaran-taruhan" className="flex items-center gap-2 font-semibold">
+              <Wallet className="size-5 text-primary" aria-hidden /> Pembayaran taruhan
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Surat komitmen sudah ditandatangani. Selesaikan setoran taruhan minimal Rp90.000 agar siklus 12 minggu aktif mulai{" "}
+              {formatDate(start, true)}. Taruhan bukan perjudian: nilainya hangus sesuai taktik yang tidak dieksekusi lalu dibagikan ke pengguna lain.
+            </p>
+          </div>
+          {payment?.status === "pending" ? (
+            <WaitingPanel amount={Number(payment.amount)} orderId={payment.midtrans_order_id ?? "–"} redirectUrl={payment.redirect_url} />
+          ) : payment?.status === "paid" ? (
+            <p role="status" className="rounded-lg border bg-card p-3 text-sm">
+              Pembayaran sudah diterima Midtrans. Siklus akan aktif otomatis setelah verifikasi selesai; muat ulang halaman ini.
+            </p>
+          ) : (
+            <StakeForm />
+          )}
+        </section>
+      ) : null}
+
+      {isPreview ? (
+        <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+          <Lock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <span>
+            Mode pratinjau: kamu bisa melihat dashboard dan checklist, tetapi pencatatan taktik, refleksi, mutasi metrik, dan tindakan lain dinonaktifkan
+            sampai taruhan aktif.
+          </span>
+        </p>
+      ) : null}
+
       {mulai ? (
         <p role="status" className="flex items-start gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
           <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-          Komitmen tersimpan. Siklus 12 minggumu aktif mulai {formatDate(start, true)}.
+          {isPreview
+            ? `Komitmen tersimpan untuk siklus mulai ${formatDate(start, true)}. Selesaikan pembayaran taruhan untuk mengaktifkan siklus.`
+            : `Komitmen tersimpan. Siklus 12 minggumu aktif mulai ${formatDate(start, true)}.`}
         </p>
       ) : null}
 
@@ -159,7 +227,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <div className="grid gap-0.5 text-sm">
               <p className="font-medium">Pengingat evaluasi mingguan (format PPM)</p>
               <p className="text-muted-foreground">
-                Tenggat hari Minggu. Refleksi minggu {pendingReview} belum terisi; luangkan beberapa menit untuk menulis laporan individual, niat, dan teknik yang sukses.
+                Tenggat hari {reflectionDayLabel}. Refleksi minggu {pendingReview} belum terisi; luangkan beberapa menit untuk menulis laporan individual, niat, dan teknik yang sukses.
               </p>
             </div>
           </div>
@@ -212,6 +280,26 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <p className="text-sm text-muted-foreground">Belum ada mutasi. Setoran taruhan yang lunas akan tercatat di buku besar dompet.</p>
         )}
       </section>
+
+      {!isPreview ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="tambah-taruhan-dashboard">
+          <div className="grid gap-1">
+            <h2 id="tambah-taruhan-dashboard" className="flex items-center gap-2 font-semibold">
+              <Wallet className="size-4 text-primary" aria-hidden /> Tambah taruhan
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Tambahan taruhan yang dibayar hari ini berlaku mulai minggu ke-{topupEffectiveWeek ?? "-"} dan dibagi rata sampai minggu ke-12. Rincian
+              mutasi dan penarikan tetap tersedia di halaman Dompet.
+            </p>
+          </div>
+          <StakeTopupPanel effectiveWeek={topupEffectiveWeek} pending={pendingTopup} history={topups} />
+          <div>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dompet">Buka dompet dan mutasi</Link>
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {/* (b) 3 taktik teratas hari ini + "dan lihat N lainnya". */}
       <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="taktik-hari-ini">
@@ -274,6 +362,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <VisionDialog
               horizon={horizonLabel(cycle.long_term_horizon, cycle.long_term_until)}
               visions={plan.visions.map((v) => ({ area: v.area, long: v.long_term_text, short: v.twelve_week_text }))}
+              preview={isPreview}
             />
           </div>
         </div>
@@ -399,7 +488,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               </a>
             </Button>
           ) : null}
-          <MeetingNoteForm initialSchedule={cycle.meeting_schedule ?? ""} initialLink={cycle.meeting_link ?? ""} />
+          {!isPreview ? <MeetingNoteForm initialSchedule={cycle.meeting_schedule ?? ""} initialLink={cycle.meeting_link ?? ""} /> : null}
         </section>
       ) : null}
 
@@ -473,7 +562,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                       </div>
                       {progress !== null ? <Progress value={progress} aria-label={`Kemajuan ${g.title}`} /> : null}
                     </div>
-                    <MetricEditor goalId={g.id} current={g.metric_current} unit={g.metric_unit ?? ""} />
+                    <MetricEditor goalId={g.id} current={g.metric_current} unit={g.metric_unit ?? ""} preview={isPreview} />
                   </div>
                 ) : null}
               </li>

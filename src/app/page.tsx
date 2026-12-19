@@ -41,7 +41,7 @@ const STEPS = [
   {
     icon: CalendarCheck,
     title: "Berkomitmen",
-    text: "Pilih Senin pertama, tulis cara menjaga pertanggungjawaban, lalu tanda tangani komitmenmu.",
+    text: "Pilih hari mulai minggu pertama (dalam batas 1 minggu, disarankan Jumat–Minggu), tulis cara menjaga pertanggungjawaban, lalu tanda tangani komitmenmu.",
     result: "Siklus 12 minggu aktif",
   },
 ];
@@ -103,7 +103,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                 Dari visi sampai checklist harian
               </h2>
               <p className="max-w-prose text-pretty text-muted-foreground">
-                Lima langkah, sekitar 30 menit. Setiap langkah tersimpan sebagai draf, jadi kamu bisa berhenti dan lanjut kapan saja.
+                Empat langkah di Dashboard, sekitar 30 menit. Setiap langkah tersimpan sebagai draf, jadi kamu bisa berhenti dan lanjut kapan saja.
               </p>
               <div>
                 <Button asChild variant="outline" className="mt-2">
@@ -180,7 +180,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <section className="mx-auto grid max-w-5xl gap-6 px-4 py-14 sm:grid-cols-3" aria-label="Keunggulan">
           {[
             { icon: Gauge, title: "Satu angka tiap minggu", text: `Skor = taktik selesai ÷ taktik terjadwal. ${TARGET_SCORE_LABEL} ke atas berarti kamu di jalur yang benar.` },
-            { icon: Users, title: "Partner akuntabilitas", text: "Bagikan tautan laporan baca-saja ke mentor atau teman. Cabut kapan saja." },
+            { icon: Users, title: "Partner akuntabilitas", text: "Terhubung dengan teman atau mentor untuk berbagi skor harian, saling mengingatkan, dan menjadwalkan PPM mingguan." },
             { icon: Lock, title: "Datamu milikmu", text: "Visi, target, dan catatanmu dienkripsi di database. Admin pun tidak bisa membacanya." },
           ].map(({ icon: Icon, title, text }) => (
             <div key={title} className="grid content-start gap-2">

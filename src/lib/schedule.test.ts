@@ -1,7 +1,25 @@
 // Jalankan: npm test  (Node 23+ menjalankan TypeScript langsung)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cycleWeek, isoWeekday, itemsForDate, mondayOf, scoreStatus, weekRange, weekScore, type LogEntry, type TacticRule } from "./schedule.ts";
+import {
+  cycleWeek,
+  daysLeftInWeek,
+  daysUntilReflection,
+  editableDates,
+  isValidStartDate,
+  isoWeekday,
+  itemsForDate,
+  nextWeekStart,
+  pendingReviewWeek,
+  recommendedStartDate,
+  scoreStatus,
+  shouldShowReviewReminder,
+  startDateRange,
+  weekRange,
+  weekScore,
+  type LogEntry,
+  type TacticRule,
+} from "./schedule.ts";
 
 const START = "2027-01-04"; // Senin
 const rule = (id: string, extra: Partial<TacticRule>): TacticRule => ({
@@ -17,12 +35,59 @@ const rule = (id: string, extra: Partial<TacticRule>): TacticRule => ({
 });
 const done = (tactic_id: string, log_date: string): LogEntry => ({ tactic_id, log_date, done: true, count: 0 });
 
-test("tanggal dan minggu siklus", () => {
+test("tanggal dan minggu siklus tidak terikat hari Senin", () => {
   assert.equal(isoWeekday(START), 1);
-  assert.equal(mondayOf("2027-01-10"), START);
   assert.equal(cycleWeek(START, "2027-01-10"), 1);
   assert.equal(cycleWeek(START, "2027-01-11"), 2);
   assert.deepEqual(weekRange(START, 12), { start: "2027-03-22", end: "2027-03-28", dates: weekRange(START, 12).dates });
+
+  // Siklus boleh dimulai hari Jumat: minggu tetap bergeser 7 hari.
+  const friday = "2027-01-08";
+  assert.equal(isoWeekday(friday), 5);
+  assert.equal(cycleWeek(friday, "2027-01-14"), 1);
+  assert.equal(cycleWeek(friday, "2027-01-15"), 2);
+  assert.deepEqual(weekRange(friday, 1), { start: "2027-01-08", end: "2027-01-14", dates: weekRange(friday, 1).dates });
+  assert.equal(daysLeftInWeek(friday, "2027-01-08"), 6);
+  assert.equal(daysLeftInWeek(friday, "2027-01-14"), 0);
+  assert.equal(nextWeekStart(friday, "2027-01-10"), "2027-01-15");
+});
+
+test("hari mulai minggu pertama dalam batas 1 minggu dan saran hari libur", () => {
+  assert.deepEqual(startDateRange("2027-01-05"), { min: "2027-01-05", max: "2027-01-12" });
+  assert.equal(isValidStartDate("2027-01-05", "2027-01-05"), true);
+  assert.equal(isValidStartDate("2027-01-12", "2027-01-05"), true);
+  assert.equal(isValidStartDate("2027-01-13", "2027-01-05"), false);
+  assert.equal(isValidStartDate("2027-01-04", "2027-01-05"), false);
+  assert.equal(isValidStartDate("bukan-tanggal", "2027-01-05"), false);
+  assert.equal(recommendedStartDate("2027-01-04"), "2027-01-08"); // Senin -> Jumat
+  assert.equal(recommendedStartDate("2027-01-08"), "2027-01-08"); // Jumat -> hari ini
+  assert.equal(recommendedStartDate("2027-01-10"), "2027-01-10"); // Minggu -> hari ini
+});
+
+test("refleksi dan pengingat mengikuti hari mulai pilihan pengguna", () => {
+  const friday = "2027-01-08";
+  assert.equal(daysUntilReflection(friday, "2027-01-08"), 0);
+  assert.equal(daysUntilReflection(friday, "2027-01-14"), 1);
+  assert.equal(daysUntilReflection(friday, "2027-01-15"), 0);
+  // Minggu pertama belum perlu refleksi pada hari mulai.
+  assert.equal(pendingReviewWeek(friday, "2027-01-08"), null);
+  // H-3 sebelum hari refleksi berikutnya: minggu 1 mulai diingatkan.
+  assert.equal(pendingReviewWeek(friday, "2027-01-12"), 1);
+  assert.equal(shouldShowReviewReminder(friday, "2027-01-12"), true);
+  // Pada hari refleksi (awal minggu ke-2): refleksi minggu 1.
+  assert.equal(pendingReviewWeek(friday, "2027-01-15"), 1);
+  assert.equal(shouldShowReviewReminder(friday, "2027-01-15"), true);
+  // Di tengah minggu ke-2 tetap mengingatkan minggu 1.
+  assert.equal(pendingReviewWeek(friday, "2027-01-18"), 1);
+});
+
+test("tanggal editable memberi tenggang pada hari refleksi", () => {
+  const friday = "2027-01-08";
+  assert.deepEqual(editableDates(friday, "2027-01-08"), ["2027-01-08"]);
+  assert.deepEqual(editableDates(friday, "2027-01-15"), [
+    "2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15",
+  ]);
+  assert.deepEqual(editableDates(friday, "2027-01-07"), []);
 });
 
 test("skor = total selesai ÷ total terjadwal, bukan rata-rata harian", () => {

@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { encryptOpt } from "@/lib/crypto";
 import { getProfile, requireActiveCycle, requireUser } from "@/lib/data";
-import { editableDates } from "@/lib/progress";
-import { todayIn } from "@/lib/schedule";
+import { editableDates, todayIn } from "@/lib/schedule";
 import { localParts, parseClock, zonedToUtcIso } from "@/lib/time";
 
 const logSchema = z.object({

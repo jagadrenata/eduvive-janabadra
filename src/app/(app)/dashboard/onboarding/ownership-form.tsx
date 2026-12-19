@@ -9,8 +9,8 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { OWNERSHIP_QUESTIONS, REQUIRED_OWNERSHIP } from "@/lib/constants";
-import { saveOwnership } from "../actions";
-import { WizardForm } from "../wizard-form";
+import { saveOwnership } from "./actions";
+import { WizardForm } from "./wizard-form";
 
 export type OwnershipInitial = {
   answers: Record<number, string>;
@@ -93,7 +93,7 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
   return (
     <WizardForm
       action={saveOwnership}
-      backHref="/mulai/visi"
+      backHref="/dashboard?langkah=visi"
       submitLabel="Simpan & lanjut"
       payload={payload}
       validate={validate}

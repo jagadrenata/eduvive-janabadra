@@ -5,9 +5,7 @@ import {
   cycleWeek,
   findLog,
   indexLogs,
-  isoWeekday,
   isRecurringOn,
-  mondayOf,
   weekScore,
   type LogEntry,
   type TacticRule,
@@ -51,12 +49,4 @@ export function allWeekScores(tactics: TacticRule[], logs: LogEntry[], startDate
 export function average(scores: WeekScore[]) {
   const valid = scores.filter((s) => s.score !== null).map((s) => s.score as number);
   return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : null;
-}
-
-/** Tanggal yang masih boleh diisi: minggu berjalan, plus minggu lalu bila hari ini Senin (PRD F7.5). */
-export function editableDates(startDate: string, today: string): string[] {
-  const from = isoWeekday(today) === 1 ? addDays(today, -7) : mondayOf(today);
-  const dates: string[] = [];
-  for (let d = from < startDate ? startDate : from; d <= today; d = addDays(d, 1)) dates.push(d);
-  return dates;
 }

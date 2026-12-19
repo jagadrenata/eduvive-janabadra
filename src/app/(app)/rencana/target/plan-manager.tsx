@@ -34,7 +34,7 @@ export function PlanManager({
   goals,
   tactics,
   today,
-  nextMonday,
+  nextWeekStart,
   weeklyStake,
   nextWeekLoad,
   locked,
@@ -43,7 +43,7 @@ export function PlanManager({
   goals: Goal[];
   tactics: Tactic[];
   today: string;
-  nextMonday: string;
+  nextWeekStart: string;
   weeklyStake: number;
   nextWeekLoad: number;
   locked: boolean;
@@ -58,7 +58,7 @@ export function PlanManager({
   const [goalState, goalAction] = useActionState(upsertGoal, {});
   const [tacticState, tacticAction] = useActionState(upsertTactic, {});
 
-  const visibleTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextMonday);
+  const visibleTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextWeekStart);
   const perTacticValue = weeklyStake > 0 && nextWeekLoad > 0 ? Math.floor(weeklyStake / nextWeekLoad) : 0;
 
   function handleDeleteGoal(goal: Goal) {
@@ -79,7 +79,7 @@ export function PlanManager({
     startTransition(async () => {
       const res = await deleteTactic(tactic.id);
       if (res.ok) {
-        toast.success(res.scheduledStop ? "Taktik akan berhenti mulai Senin minggu depan." : "Taktik dihapus.");
+        toast.success(res.scheduledStop ? "Taktik akan berhenti mulai awal minggu depan." : "Taktik dihapus.");
         router.refresh();
       } else {
         toast.error(res.error);
@@ -201,7 +201,7 @@ export function PlanManager({
                   <tbody>
                     {ownTactics.map((t) => {
                       const startsNextWeek = Boolean(t.active_from && t.active_from > today);
-                      const stoppingNextWeek = Boolean(t.active_until && t.active_until < nextMonday);
+                      const stoppingNextWeek = Boolean(t.active_until && t.active_until < nextWeekStart);
                       return (
                         <tr key={t.id} className="border-b last:border-0">
                           <td className="py-2 pr-4 align-top">

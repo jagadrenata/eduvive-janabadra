@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WeekChart } from "@/components/week-chart";
 import { decryptOpt } from "@/lib/crypto";
-import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
+import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
 import { allWeekScores, average } from "@/lib/progress";
 import { cycleWeek, formatDate, todayIn, weekRange, WEEKS } from "@/lib/schedule";
 import { ReviewForm } from "./review-form";
@@ -17,18 +17,20 @@ export const metadata: Metadata = { title: "Skor dan refleksi" };
 
 export default async function ScorePage({ searchParams }: { searchParams: Promise<{ minggu?: string }> }) {
   const { minggu } = await searchParams;
-  const cycle = await requireActiveCycle();
+  const cycle = await requirePageCycle();
   const { supabase } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  const current = cycleWeek(cycle.start_date, today);
+  const isPreview = cycle.status !== "active";
+  const start = cycle.start_date ?? today;
+  const current = cycleWeek(start, today);
 
   const rawWeek = minggu ? Number(minggu) : Math.min(Math.max(current, 1), WEEKS + 1);
   const selectedWeek = Number.isInteger(rawWeek) && rawWeek >= 1 && rawWeek <= WEEKS + 1 ? rawWeek : Math.min(Math.max(current, 1), WEEKS + 1);
 
   const plan = await loadPlan(supabase, cycle.id);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
-  const scores = allWeekScores(plan.tactics, logs, cycle.start_date, today);
+  const scores = allWeekScores(plan.tactics, logs, start, today);
   const { data: reviews } = await supabase
     .from("weekly_reviews")
     .select("week_no, planned, completed, score, intentions, successful_techniques, encouragement, submitted_at")
@@ -71,7 +73,7 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
             </TableHeader>
             <TableBody>
               {scores.map((s) => {
-                const range = weekRange(cycle.start_date, s.week);
+                const range = weekRange(start, s.week);
                 const reached = s.week <= current;
                 return (
                   <TableRow key={s.week} aria-current={s.week === current ? "true" : undefined} className={s.week === current ? "bg-primary/5" : undefined}>
@@ -108,7 +110,7 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
             </h2>
             <p className="text-sm text-muted-foreground">
               {selectedWeek <= WEEKS
-                ? `${formatDate(weekRange(cycle.start_date, selectedWeek).start)} – ${formatDate(weekRange(cycle.start_date, selectedWeek).end, true)} · format Pertemuan Pertanggungjawaban Mingguan`
+                ? `${formatDate(weekRange(start, selectedWeek).start)} – ${formatDate(weekRange(start, selectedWeek).end, true)} · format Pertemuan Pertanggungjawaban Mingguan`
                 : "Tinjau seluruh siklus sebelum memulai yang baru."}
             </p>
           </div>
@@ -126,9 +128,14 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
           </div>
         </div>
 
-        {selectedWeek > current ? (
+        {isPreview ? (
+          <p role="status" className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+            Mode pratinjau: skor sudah bisa dilihat, tetapi formulir refleksi mingguan baru aktif setelah komitmen ditandatangani dan taruhan berhasil
+            dibayar.
+          </p>
+        ) : selectedWeek > current ? (
           <p className="text-sm text-muted-foreground">
-            Minggu ini belum tiba. Refleksi bisa ditulis mulai {formatDate(weekRange(cycle.start_date, selectedWeek).start, true)}.
+            Minggu ini belum tiba. Refleksi bisa ditulis mulai {formatDate(weekRange(start, selectedWeek).start, true)}.
           </p>
         ) : (
           <ReviewForm

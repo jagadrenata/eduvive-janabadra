@@ -58,18 +58,91 @@ export function isoWeekday(date: string): number {
   return day === 0 ? 7 : day;
 }
 
-export function mondayOf(date: string): string {
-  return addDays(date, 1 - isoWeekday(date));
+/** Batas pemilihan hari mulai minggu pertama: hari ini sampai 7 hari ke depan. */
+export const START_DATE_WINDOW_DAYS = 7;
+
+export function startDateRange(today: string): { min: string; max: string } {
+  return { min: today, max: addDays(today, START_DATE_WINDOW_DAYS) };
 }
 
-/** Senin terdekat: hari ini bila hari ini Senin, selain itu Senin depan. */
-export function nearestMonday(date: string): string {
-  return isoWeekday(date) === 1 ? date : addDays(mondayOf(date), 7);
+export function isValidStartDate(startDate: string, today: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return false;
+  const { min, max } = startDateRange(today);
+  return startDate >= min && startDate <= max;
+}
+
+/** Saran hari mulai: Jumat, Sabtu, atau Minggu terdekat (hari libur/relaksasi). */
+export function recommendedStartDate(today: string): string {
+  const day = isoWeekday(today);
+  if (day >= 5) return today;
+  return addDays(today, 5 - day);
+}
+
+/** Hari refleksi mingguan mengikuti hari mulai minggu pertama siklus. */
+export function reflectionWeekday(startDate: string): number {
+  return isoWeekday(startDate);
+}
+
+export function daysUntilReflection(startDate: string, date: string): number {
+  return (reflectionWeekday(startDate) - isoWeekday(date) + 7) % 7;
+}
+
+/** Tanggal awal minggu ke-n; minggu 1 dimulai pada hari yang dipilih pengguna. */
+export function weekStartDate(startDate: string, date: string): string {
+  const week = Math.max(1, cycleWeek(startDate, date));
+  return addDays(startDate, (week - 1) * 7);
+}
+
+/** Sisa hari menuju akhir minggu berjalan (0 pada hari terakhir minggu). */
+export function daysLeftInWeek(startDate: string, date: string): number {
+  const week = cycleWeek(startDate, date);
+  const start = addDays(startDate, (Math.max(1, week) - 1) * 7);
+  return Math.max(0, 6 - diffDays(start, date));
+}
+
+/** Awal minggu berikutnya; dipakai untuk menjadwalkan perubahan taktik. */
+export function nextWeekStart(startDate: string, date: string): string {
+  const week = cycleWeek(startDate, date);
+  if (week < 1) return startDate;
+  return addDays(weekStartDate(startDate, date), 7);
+}
+
+/**
+ * Minggu yang sebaiknya direfleksikan sekarang. Refleksi jatuh pada hari yang
+ * sama dengan hari mulai minggu pertama setiap minggu.
+ */
+export function pendingReviewWeek(startDate: string, date: string): number | null {
+  const week = cycleWeek(startDate, date);
+  if (week < 1 || week > WEEKS + 1) return null;
+  const until = daysUntilReflection(startDate, date);
+  if (until === 0) return week <= 1 ? null : Math.min(week - 1, WEEKS);
+  if (week <= WEEKS && until <= 3) return week;
+  if (week >= 2) return Math.min(week - 1, WEEKS);
+  return null;
+}
+
+export function shouldShowReviewReminder(startDate: string, date: string): boolean {
+  return pendingReviewWeek(startDate, date) !== null && daysUntilReflection(startDate, date) <= 3;
 }
 
 /** Minggu ke-n siklus (bisa < 1 sebelum mulai, atau > 12 sesudahnya). */
 export function cycleWeek(startDate: string, date: string): number {
   return Math.floor(diffDays(startDate, date) / 7) + 1;
+}
+
+/**
+ * Tanggal yang masih boleh diisi: minggu berjalan, plus minggu lalu pada hari
+ * pertama siklus (hari refleksi mingguan) sebagai masa tenggang (PRD F7.5).
+ */
+export function editableDates(startDate: string, today: string): string[] {
+  if (today < startDate) return [];
+  const current = cycleWeek(startDate, today);
+  const currentWeekStart = addDays(startDate, (Math.max(1, current) - 1) * 7);
+  const grace = current >= 1 && isoWeekday(today) === isoWeekday(startDate) ? addDays(currentWeekStart, -7) : currentWeekStart;
+  const from = grace < startDate ? startDate : grace;
+  const dates: string[] = [];
+  for (let d = from; d <= today; d = addDays(d, 1)) dates.push(d);
+  return dates;
 }
 
 export function weekRange(startDate: string, week: number): { start: string; end: string; dates: string[] } {

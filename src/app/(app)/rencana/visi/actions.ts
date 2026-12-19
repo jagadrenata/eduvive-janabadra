@@ -21,9 +21,7 @@ import {
 export type VisionActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 function revalidateVision() {
-  revalidatePath("/mulai/visi");
-  revalidatePath("/mulai/kepemilikan");
-  revalidatePath("/mulai/target");
+  revalidatePath("/dashboard");
   revalidatePath("/rencana/visi");
   revalidatePath("/rencana/target");
   revalidatePath("/dashboard");

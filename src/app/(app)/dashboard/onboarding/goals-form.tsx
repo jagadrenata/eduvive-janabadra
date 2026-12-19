@@ -10,8 +10,8 @@ import { WEEKDAY_LABELS, WEEKDAY_SHORT } from "@/lib/constants";
 import type { Vision } from "@/lib/data";
 import { weeklyLoad, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
-import { saveGoalsAndTactics } from "../actions";
-import { WizardForm, fieldClass, newId } from "../wizard-form";
+import { saveGoalsAndTactics } from "./actions";
+import { WizardForm, fieldClass, newId } from "./wizard-form";
 
 export type GoalDraft = {
   id: string;
@@ -121,7 +121,7 @@ export function GoalsForm({
   };
 
   return (
-    <WizardForm action={saveGoalsAndTactics} payload={payload} backHref="/mulai/kepemilikan">
+    <WizardForm action={saveGoalsAndTactics} payload={payload} backHref="/dashboard?langkah=kepemilikan">
       <div className="sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 text-sm">
         <span>
           Rencana ini menghasilkan <strong className="tabular">{perWeek}</strong> item per minggu (rata-rata{" "}

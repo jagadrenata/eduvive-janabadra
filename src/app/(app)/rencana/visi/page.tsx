@@ -4,13 +4,13 @@ import { Info, Printer, Target } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { VisionWorkspace } from "@/components/vision-workspace";
 import { Button } from "@/components/ui/button";
-import { loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
+import { loadPlan, requirePageCycle, requireUser } from "@/lib/data";
 import { loadVisionMap } from "@/lib/vision-map-data";
 
 export const metadata: Metadata = { title: "Visi & peta jaringan" };
 
 export default async function PlanVisionPage() {
-  const cycle = await requireActiveCycle();
+  const cycle = await requirePageCycle();
   const { supabase } = await requireUser();
   const plan = await loadPlan(supabase, cycle.id);
   const map = await loadVisionMap(supabase, cycle, plan);

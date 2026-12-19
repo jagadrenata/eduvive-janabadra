@@ -6,7 +6,7 @@ import { z } from "zod";
 import { encrypt, encryptOpt } from "@/lib/crypto";
 import { getOrCreateDraft, requireUser, type Supabase } from "@/lib/data";
 import { COMMITMENT_PROMISES, REQUIRED_OWNERSHIP } from "@/lib/constants";
-import { isoWeekday, mondayOf, todayIn } from "@/lib/schedule";
+import { isValidStartDate, startDateRange, todayIn } from "@/lib/schedule";
 import type { ActionState } from "@/components/common";
 
 const text = (max = 4000) => z.string().trim().max(max);
@@ -34,7 +34,9 @@ async function advance(supabase: Supabase, cycleId: string, current: number, ste
 }
 
 function finish(formData: FormData, nextPath: string): ActionState {
-  revalidatePath("/mulai", "layout");
+  revalidatePath("/dashboard");
+  revalidatePath("/rencana/visi");
+  revalidatePath("/rencana/target");
   if (formData.get("intent") === "draft") return { ok: true, message: "Draf tersimpan." };
   redirect(nextPath);
 }
@@ -47,6 +49,7 @@ function finish(formData: FormData, nextPath: string): ActionState {
 export async function completeVisionStep(): Promise<ActionState> {
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif. Kelola visi di halaman Rencana." };
   const { count } = await supabase
     .from("vision_nodes")
     .select("id", { count: "exact", head: true })
@@ -63,7 +66,8 @@ export async function completeVisionStep(): Promise<ActionState> {
     })
     .eq("id", cycle.id);
   if (error) return { error: "Langkah visi gagal disimpan. Coba lagi." };
-  revalidatePath("/mulai", "layout");
+  revalidatePath("/dashboard");
+  revalidatePath("/rencana/visi");
   return { ok: true };
 }
 
@@ -93,6 +97,7 @@ export async function saveOwnership(_: ActionState, formData: FormData): Promise
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif. Rencana onboarding tidak bisa diubah." };
 
   const answerFor = (q: number) => {
     const raw = data.answers[q] ?? "";
@@ -123,7 +128,7 @@ export async function saveOwnership(_: ActionState, formData: FormData): Promise
   if (upsertError || cycleError) return { error: "Jawaban gagal disimpan. Coba lagi." };
   // Autosave latar belakang: tanpa revalidasi agar respons secepat mungkin.
   if (intent === "autosave") return { ok: true };
-  return finish(formData, "/mulai/target");
+  return finish(formData, "/dashboard?langkah=target");
 }
 
 // ---------------------------------------------------------------------------
@@ -179,6 +184,7 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif. Kelola target dan taktik di halaman Rencana." };
   const { data: visions } = await supabase.from("visions").select("id").eq("cycle_id", cycle.id);
   const visionIds = new Set((visions ?? []).map((v) => v.id));
   if (data.goals.some((g) => !visionIds.has(g.vision_id))) return { error: "Ada target yang terhubung ke visi yang sudah dihapus." };
@@ -223,7 +229,7 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
   await pruneRows(supabase, "tactics", cycle.id, tacticRows.map((r) => r.id));
   await pruneRows(supabase, "goals", cycle.id, goalRows.map((r) => r.id));
   await advance(supabase, cycle.id, cycle.wizard_step, 4);
-  return finish(formData, "/mulai/komitmen");
+  return finish(formData, "/dashboard?langkah=komitmen");
 }
 
 export async function saveGoals(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -232,6 +238,7 @@ export async function saveGoals(_: ActionState, formData: FormData): Promise<Act
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif. Kelola target di halaman Rencana." };
   const { data: visions } = await supabase.from("visions").select("id").eq("cycle_id", cycle.id);
   const visionIds = new Set((visions ?? []).map((v) => v.id));
   if (data.goals.some((g) => !visionIds.has(g.vision_id))) return { error: "Ada target yang terhubung ke visi yang sudah dihapus." };
@@ -253,7 +260,7 @@ export async function saveGoals(_: ActionState, formData: FormData): Promise<Act
   if (upsertError) return { error: "Target gagal disimpan. Coba lagi." };
   await pruneRows(supabase, "goals", cycle.id, rows.map((r) => r.id));
   await advance(supabase, cycle.id, cycle.wizard_step, 4);
-  return finish(formData, "/mulai/komitmen");
+  return finish(formData, "/dashboard?langkah=komitmen");
 }
 
 // ---------------------------------------------------------------------------
@@ -266,6 +273,7 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
 
   const { supabase } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif. Kelola taktik di halaman Rencana." };
   const { data: goals } = await supabase.from("goals").select("id").eq("cycle_id", cycle.id);
   const goalIds = (goals ?? []).map((g) => g.id);
   for (const goalId of goalIds) {
@@ -288,8 +296,8 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
   const { error: upsertError } = await supabase.from("tactics").upsert(rows);
   if (upsertError) return { error: "Taktik gagal disimpan. Coba lagi." };
   await pruneRows(supabase, "tactics", cycle.id, rows.map((r) => r.id));
-  await advance(supabase, cycle.id, cycle.wizard_step, 5);
-  return finish(formData, "/mulai/komitmen");
+  await advance(supabase, cycle.id, cycle.wizard_step, 4);
+  return finish(formData, "/dashboard?langkah=komitmen");
 }
 
 // ---------------------------------------------------------------------------
@@ -302,16 +310,20 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
   const name = String(formData.get("commitment_name") ?? "").trim();
 
   if (!actions) return { error: "Tulis minimal satu tindakan untuk memperbesar pertanggungjawabanmu." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || isoWeekday(startDate) !== 1) return { error: "Tanggal mulai harus hari Senin." };
   if (COMMITMENT_PROMISES.some((_, i) => formData.get(`promise_${i}`) !== "on")) return { error: "Centang ketiga janji komitmen." };
   if (name.length < 2) return { error: "Ketik nama lengkapmu sebagai tanda tangan." };
 
   const { supabase, userId } = await requireUser();
   const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif." };
   if (cycle.wizard_step < 4) return { error: "Selesaikan langkah sebelumnya dulu." };
 
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
-  if (startDate < mondayOf(todayIn(profile?.timezone ?? "Asia/Jakarta"))) return { error: "Tanggal mulai tidak boleh sebelum minggu ini." };
+  const today = todayIn(profile?.timezone ?? "Asia/Jakarta");
+  if (!isValidStartDate(startDate, today)) {
+    const range = startDateRange(today);
+    return { error: `Pilih hari mulai minggu pertama antara ${range.min} dan ${range.max} (batas pemilihan 1 minggu).` };
+  }
 
   const { count } = await supabase.from("tactics").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
   if (!count) return { error: "Rencana belum punya taktik." };
@@ -331,6 +343,6 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
   if (error) return { error: "Komitmen gagal disimpan. Coba lagi." };
 
   revalidatePath("/", "layout");
-  if (stakeRequired) redirect("/dompet");
+  if (stakeRequired) redirect("/dashboard");
   redirect("/dashboard?mulai=1");
 }

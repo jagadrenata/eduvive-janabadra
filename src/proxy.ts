@@ -9,6 +9,7 @@ const PROTECTED = [
   "/cetak",
   "/pengaturan",
   "/skor",
+  "/partner",
   "/profil",
   "/mulai",
   "/admin",

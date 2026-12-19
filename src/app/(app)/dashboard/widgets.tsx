@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { logVisionView, updateMetric } from "../actions";
 
-export function VisionDialog({ horizon, visions }: { horizon: string; visions: { area: string; long: string; short: string }[] }) {
+export function VisionDialog({ horizon, visions, preview = false }: { horizon: string; visions: { area: string; long: string; short: string }[]; preview?: boolean }) {
   return (
-    <Dialog onOpenChange={(open) => open && void logVisionView()}>
+    <Dialog onOpenChange={(open) => open && !preview && void logVisionView()}>
       <DialogTrigger asChild>
         <Button variant="outline">
           <Eye aria-hidden /> Baca visi lengkap
@@ -38,13 +38,17 @@ export function VisionDialog({ horizon, visions }: { horizon: string; visions: {
   );
 }
 
-export function MetricEditor({ goalId, current, unit }: { goalId: string; current: number | null; unit: string }) {
+export function MetricEditor({ goalId, current, unit, preview = false }: { goalId: string; current: number | null; unit: string; preview?: boolean }) {
   const [value, setValue] = useState(current === null ? "" : String(current));
   const [pending, startTransition] = useTransition();
   return (
     <form
       className="flex items-end gap-2"
       onSubmit={(e) => {
+        if (preview) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         const parsed = value.trim() === "" ? null : Number(value.replace(",", "."));
         if (parsed !== null && Number.isNaN(parsed)) return toast.error("Masukkan angka.");
@@ -59,9 +63,22 @@ export function MetricEditor({ goalId, current, unit }: { goalId: string; curren
         <Label htmlFor={`metric-${goalId}`} className="text-xs font-normal text-muted-foreground">
           Nilai sekarang {unit ? `(${unit})` : ""}
         </Label>
-        <Input id={`metric-${goalId}`} inputMode="decimal" className="h-9 w-24" value={value} onChange={(e) => setValue(e.target.value)} />
+        <Input
+          id={`metric-${goalId}`}
+          inputMode="decimal"
+          className="h-9 w-24"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          disabled={preview}
+          aria-describedby={preview ? `metric-preview-${goalId}` : undefined}
+        />
+        {preview ? (
+          <p id={`metric-preview-${goalId}`} className="text-[11px] text-muted-foreground">
+            Aktif setelah taruhan lunas.
+          </p>
+        ) : null}
       </div>
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button type="submit" variant="outline" disabled={pending || preview} aria-disabled={preview || undefined}>
         Perbarui
       </Button>
     </form>

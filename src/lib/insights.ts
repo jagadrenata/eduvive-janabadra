@@ -3,7 +3,7 @@
  * (jam penyelesaian, jam membaca visi, skor, hari yang sering terlewat) lalu memilih
  * kalimat saran yang paling relevan. Murni, tanpa I/O, sehingga mudah dites.
  */
-import { TARGET_SCORE, addDays, cycleWeek, isRecurringOn, isoWeekday, itemsForDate, mondayOf, type LogEntry, type TacticRule, type WeekScore } from "./schedule.ts";
+import { TARGET_SCORE, addDays, cycleWeek, daysLeftInWeek, isRecurringOn, isoWeekday, itemsForDate, weekStartDate, type LogEntry, type TacticRule, type WeekScore } from "./schedule.ts";
 import { formatClock, median } from "./time.ts";
 
 export type InsightTone = "info" | "warning" | "success";
@@ -144,7 +144,7 @@ export function buildInsights(input: InsightInput): Insight[] {
         cta: "Ke kartu visi",
       });
     }
-  } else if (visionFrequency === "weekly" && isoWeekday(today) >= 5 && !visionViews.some((v) => v.date >= mondayOf(today))) {
+  } else if (visionFrequency === "weekly" && daysLeftInWeek(startDate, today) <= 2 && !visionViews.some((v) => v.date >= weekStartDate(startDate, today))) {
     out.push({
       id: "vision",
       tone: "info",

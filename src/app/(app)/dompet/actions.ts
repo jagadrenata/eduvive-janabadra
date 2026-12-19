@@ -146,7 +146,7 @@ export async function createStake(_: StakeActionState, formData: FormData): Prom
   }
 
   const orderId = existing?.midtrans_order_id ?? `STAKE-${crypto.randomUUID()}`;
-  const finishUrl = `${await appUrl()}/dompet`;
+  const finishUrl = `${await appUrl()}/dashboard`;
 
   if (!existing) {
     const { error: insertError } = await supabase.from("stakes").insert({
@@ -181,6 +181,7 @@ export async function createStake(_: StakeActionState, formData: FormData): Prom
     .eq("user_id", userId);
   if (updateError) return { error: "Tautan pembayaran gagal disimpan. Coba lagi." };
   revalidatePath("/dompet");
+  revalidatePath("/dashboard");
   return { ok: true, redirectUrl: snap.data.redirect_url, message: "Transaksi Midtrans dibuat." };
 }
 
@@ -244,7 +245,7 @@ export async function retryStakePayment(): Promise<StakeActionState> {
     amount: stake.amount,
     email,
     name: cycle.commitment_name ?? profile.full_name,
-    finishUrl: `${await appUrl()}/dompet`,
+    finishUrl: `${await appUrl()}/dashboard`,
   });
   if (!snap.ok) return { error: snap.error };
   const { error } = await supabase
@@ -254,6 +255,7 @@ export async function retryStakePayment(): Promise<StakeActionState> {
     .eq("status", "pending");
   if (error) return { error: "Tautan pembayaran gagal disimpan." };
   revalidatePath("/dompet");
+  revalidatePath("/dashboard");
   return { ok: true, redirectUrl: snap.data.redirect_url };
 }
 
@@ -340,7 +342,7 @@ export async function createStakeTopup(_: StakeActionState, formData: FormData):
     amount,
     email,
     name: cycle.commitment_name ?? profile.full_name,
-    finishUrl: `${await appUrl()}/dompet`,
+    finishUrl: `${await appUrl()}/dashboard`,
   });
   if (!snap.ok) {
     await supabase.rpc("cancel_stake_topup", { p_id: topup.id });
@@ -358,6 +360,7 @@ export async function createStakeTopup(_: StakeActionState, formData: FormData):
   }
 
   revalidatePath("/dompet");
+  revalidatePath("/dashboard");
   return {
     ok: true,
     redirectUrl: snap.data.redirect_url,
@@ -444,7 +447,7 @@ export async function restartStakePayment(): Promise<StakeActionState> {
     amount: stake.amount,
     email,
     name: cycle.commitment_name ?? profile.full_name,
-    finishUrl: `${await appUrl()}/dompet`,
+    finishUrl: `${await appUrl()}/dashboard`,
   });
   if (!snap.ok) return { error: snap.error };
 

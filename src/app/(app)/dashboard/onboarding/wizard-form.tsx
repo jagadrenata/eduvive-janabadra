@@ -76,7 +76,7 @@ export function WizardForm({ action, payload, children, submitLabel = "Simpan & 
 export function StepIntro({ step, title, children }: { step: number; title: string; children?: React.ReactNode }) {
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-primary">Langkah {step} dari 5</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-primary">Langkah {step} dari 4</p>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
       {children ? <div className="max-w-prose space-y-2 text-muted-foreground">{children}</div> : null}
     </div>

@@ -35,7 +35,7 @@ export async function register(_: ActionState, formData: FormData): Promise<Acti
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.full_name },
-      emailRedirectTo: `${await appUrl()}/auth/callback?next=/mulai/visi`,
+      emailRedirectTo: `${await appUrl()}/auth/callback?next=/dashboard`,
     },
   });
   if (error) {
@@ -46,7 +46,7 @@ export async function register(_: ActionState, formData: FormData): Promise<Acti
   // Bila verifikasi email dimatikan di Supabase, sesi langsung ada.
   if (data.session) {
     revalidatePath("/", "layout");
-    redirect("/mulai/visi");
+    redirect("/dashboard");
   }
   return { ok: true, message: `Kami mengirim tautan verifikasi ke ${parsed.data.email}. Buka tautan itu untuk mulai menyusun rencana.` };
 }

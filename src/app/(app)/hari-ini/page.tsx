@@ -3,11 +3,10 @@ import Link from "next/link";
 import { Clock, Lock } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
+import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
 import { decryptOpt } from "@/lib/crypto";
 import { WEEKDAY_SHORT } from "@/lib/constants";
-import { editableDates } from "@/lib/progress";
-import { cycleWeek, formatDate, isoWeekday, itemsForDate, todayIn, WEEKS } from "@/lib/schedule";
+import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
 import { formatClock, localParts } from "@/lib/time";
@@ -21,11 +20,12 @@ export const instant = false;
 export const metadata: Metadata = { title: "Hari ini" };
 
 export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">) {
-  const cycle = await requireActiveCycle();
+  const cycle = await requirePageCycle();
   const { supabase } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  const start = cycle.start_date;
+  const isPreview = cycle.status !== "active";
+  const start = cycle.start_date ?? today;
   const currentWeek = cycleWeek(start, today);
 
   if (currentWeek < 1) {
@@ -33,7 +33,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
       <div className="grid gap-6">
         <PageHeader title="Hari ini" />
         <EmptyState
-          text={`Siklusmu dimulai Senin, ${formatDate(start, true)}. Checklist harian muncul di hari itu.`}
+          text={`Siklusmu dimulai ${formatDate(start, true)}. Checklist harian muncul mulai hari itu.`}
           action={
             <Button asChild variant="outline">
               <Link href="/rencana/target">Tinjau target</Link>
@@ -68,7 +68,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
   const [{ data: noteRow }, recs] = await Promise.all([
     supabase.from("daily_notes").select("note").eq("cycle_id", cycle.id).eq("note_date", date).maybeSingle(),
-    loadRecommendations({ supabase, cycle, plan, logs, timezone: profile.timezone, today }),
+    loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today }),
   ]);
   // Di halaman ini hanya saran yang menyangkut hari ini, paling penting saja.
   const todayHint = date === today ? recs.insights.find((i) => i.id === "overdue" || i.id === "upcoming" || i.id === "vision") : undefined;
@@ -110,8 +110,18 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
     <div className="grid gap-6">
       <PageHeader
         title={date === today ? "Hari ini" : formatDate(date)}
-        description={`Minggu ${currentWeek} dari ${WEEKS} · ${formatDate(date, true)}`}
+        description={`Minggu ${currentWeek} dari ${WEEKS} · ${formatDate(date, true)}${isPreview ? " · mode pratinjau" : ""}`}
       />
+
+      {isPreview ? (
+        <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+          <Lock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <span>
+            Mode pratinjau: checklist bisa dilihat, tetapi centang, catatan, dan jam selesai dinonaktifkan sampai komitmen ditandatangani dan taruhan
+            aktif. Tidak ada log yang ditulis selama pratinjau.
+          </span>
+        </p>
+      ) : null}
 
       <nav aria-label="Pilih tanggal" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {editable.map((d) => (
@@ -173,6 +183,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
           isToday={date === today}
           timezone={profile.timezone}
           nowMinutes={recs.now}
+          preview={isPreview}
         />
       ) : (
         <EmptyState text="Tidak ada taktik yang terjadwal di tanggal ini." />

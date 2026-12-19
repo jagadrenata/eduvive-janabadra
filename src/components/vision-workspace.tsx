@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { serializeVisionText, type VisionLink, type VisionNode } from "@/lib/vision-map";
 import { useVisionStore } from "@/lib/vision-store";
 import { saveVisionNetwork, saveVisionText, seedVisionMap } from "@/app/(app)/rencana/visi/actions";
-import { completeVisionStep } from "@/app/mulai/actions";
+import { completeVisionStep } from "@/app/(app)/dashboard/onboarding/actions";
 import { VisionNetwork } from "./vision-network";
 
 type Mode = "text" | "network";
@@ -179,7 +179,7 @@ export function VisionWorkspace({
         toast.error(result.error);
         return;
       }
-      router.push("/mulai/kepemilikan");
+      router.push("/dashboard?langkah=kepemilikan");
       router.refresh();
     } finally {
       setBusy(false);

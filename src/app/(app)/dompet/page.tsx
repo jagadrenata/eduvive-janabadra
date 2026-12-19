@@ -1,26 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, CircleCheck, Handshake, Info, Network, ShieldCheck, TrendingUp, Users, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CircleCheck, Handshake, Info, TrendingUp, Users, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/common";
-import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { stakeTopupEffectiveWeek, stakeWeeklyAmount, withdrawalWindow } from "@/lib/commitment";
-import { MIN_STAKE, STAKE_WEEKS, horizonLabel } from "@/lib/constants";
-import { getCurrentCycle, getProfile, loadPlan, requireUser } from "@/lib/data";
-import { cycleWeek, formatDate, isoWeekday, todayIn, weeklyLoad } from "@/lib/schedule";
+import { stakeTopupEffectiveWeek, withdrawalWindow } from "@/lib/commitment";
+import { MIN_STAKE, STAKE_WEEKS } from "@/lib/constants";
+import { getCurrentCycle, getProfile, requireUser } from "@/lib/data";
+import { cycleWeek, isoWeekday, todayIn } from "@/lib/schedule";
 import { currentLocalParts } from "@/lib/time";
 import { ENTRY_LABEL, loadParticipants, loadWallet, rupiah } from "@/lib/wallet";
-import { StakeForm } from "./stake-form";
 import { StakeTopupPanel, type StakeTopup } from "./stake-topup";
-import { WaitingPanel } from "./waiting-panel";
 import { WithdrawalForm } from "./withdrawal-form";
 
 export const instant = false;
 
 export const metadata: Metadata = { title: "Dompet dan taruhan" };
-
-type Stake = { amount: number; status: string; midtrans_order_id: string | null; redirect_url: string | null };
 
 type WithdrawalRow = {
   id: string;
@@ -51,13 +45,6 @@ const TERMS = [
   "Taruhan tidak bisa dibatalkan setelah minggu ke-1. Admin hanya dapat mengoreksi saldo dengan alasan wajib yang tercatat di audit log.",
 ];
 
-const RIGHTS = [
-  "Satu dompet per pengguna; saldo selalu bisa ditelusuri ke baris buku besar (ledger).",
-  "Data visi, target, taktik, dan catatan dienkripsi di database; admin hanya melihat metadata keuangan.",
-  "Kamu bisa mengekspor data atau menghapus akun beserta seluruh datanya dari halaman Profil.",
-  "Laporan mitra bersifat baca-saja dan tautannya bisa dicabut kapan saja.",
-];
-
 function formatWhen(iso: string | null) {
   if (!iso) return "–";
   return new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
@@ -81,126 +68,8 @@ function TaruhanDefinition() {
 export default async function WalletPage() {
   const { supabase, userId } = await requireUser();
   const [cycle, profile] = await Promise.all([getCurrentCycle(), getProfile()]);
-  if (!cycle) redirect("/mulai/visi");
-
-  // Mode pra-aktivasi: surat komitmen & pembayaran setoran taruhan (sebelumnya di /taruhan).
-  if (cycle.status !== "active") {
-    if (!(cycle.status === "draft" && cycle.commitment_signed_at && cycle.stake_required !== false)) {
-      redirect("/mulai/visi");
-    }
-
-    const [plan, stakeRes] = await Promise.all([
-      loadPlan(supabase, cycle.id),
-      supabase.from("stakes").select("amount, status, midtrans_order_id, redirect_url").eq("cycle_id", cycle.id).maybeSingle<Stake>(),
-    ]);
-    const stake = stakeRes.data;
-
-    if (stake?.status === "pending") {
-      return (
-        <div className="grid max-w-3xl gap-6">
-          <PageHeader title="Pembayaran taruhan" description="Satu langkah lagi sebelum siklus 12 minggumu aktif." />
-          <TaruhanDefinition />
-          <WaitingPanel amount={Number(stake.amount)} orderId={stake.midtrans_order_id ?? "–"} redirectUrl={stake.redirect_url} />
-          <p className="text-xs text-muted-foreground">
-            Jika kamu sudah membayar tetapi halaman belum berubah, tekan <strong>Cek status pembayaran</strong>. Kamu juga bisa membuka halaman ini lagi
-            nanti; pembayaran tetap diproses oleh webhook Midtrans.
-          </p>
-        </div>
-      );
-    }
-
-    const firstWeek = stakeWeeklyAmount(MIN_STAKE, 1);
-
-    return (
-      <div className="grid max-w-3xl gap-8">
-        <PageHeader
-          title="Dompet, surat komitmen, dan taruhan"
-          description={`${formatDate(cycle.start_date!, true)} selama ${STAKE_WEEKS} minggu · ${plan.goals.length} target · ${plan.tactics.length} taktik · ${weeklyLoad(plan.tactics)} item per minggu`}
-        >
-          <Button asChild variant="outline" size="sm">
-            <Link href="/mulai/visi">
-              <Network aria-hidden /> Lihat visi & peta
-            </Link>
-          </Button>
-        </PageHeader>
-
-        <TaruhanDefinition />
-
-        <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="surat-komitmen">
-          <div className="flex items-center gap-2">
-            <Handshake className="size-5 text-primary" aria-hidden />
-            <h2 id="surat-komitmen" className="font-semibold">
-              Surat komitmenmu
-            </h2>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Ditandatangani oleh <strong className="text-foreground">{cycle.commitment_name}</strong>
-            {cycle.commitment_signed_at
-              ? ` pada ${new Date(cycle.commitment_signed_at).toLocaleString("id-ID", { timeZone: profile.timezone, dateStyle: "long", timeStyle: "short" })}`
-              : ""}
-            .
-          </p>
-          {cycle.accountability_actions ? <p className="whitespace-pre-line rounded-lg bg-muted/60 p-3 text-sm">{cycle.accountability_actions}</p> : null}
-          <div className="grid gap-2">
-            <h3 className="text-sm font-medium">Visi 12 minggu ({horizonLabel(cycle.long_term_horizon, cycle.long_term_until)})</h3>
-            <ul className="grid gap-2 text-sm">
-              {plan.visions.map((v) => (
-                <li key={v.id} className="rounded-lg border p-3">
-                  <p className="font-medium">{v.area}</p>
-                  <p className="text-muted-foreground">12 minggu: {v.twelve_week_text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section className="grid gap-3" aria-labelledby="ketentuan">
-          <h2 id="ketentuan" className="flex items-center gap-2 font-semibold">
-            <Info className="size-5 text-primary" aria-hidden /> Ketentuan biaya dan taruhan
-          </h2>
-          <ul className="grid gap-2 rounded-xl border bg-card p-4 text-sm sm:p-5">
-            {TERMS.map((term) => (
-              <li key={term} className="flex items-start gap-2">
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-                <span>{term}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="grid gap-3" aria-labelledby="hak">
-          <h2 id="hak" className="flex items-center gap-2 font-semibold">
-            <ShieldCheck className="size-5 text-primary" aria-hidden /> Syarat dan hak pengguna
-          </h2>
-          <ul className="grid gap-2 rounded-xl border bg-card p-4 text-sm sm:p-5">
-            {RIGHTS.map((right) => (
-              <li key={right} className="flex items-start gap-2">
-                <BadgeCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-                <span>{right}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            Contoh pembagian: taruhan minimal Rp{MIN_STAKE.toLocaleString("id-ID")} dibagi ke {STAKE_WEEKS} minggu, sekitar Rp{firstWeek.toLocaleString("id-ID")}{" "}
-            per minggu sebelum dibagi ke taktik terjadwal.
-          </p>
-        </section>
-
-        <section className="grid gap-3" aria-labelledby="setoran">
-          <h2 id="setoran" className="font-semibold">
-            Pilih nominal dan bayar taruhan
-          </h2>
-          <StakeForm />
-          <p className="text-xs text-muted-foreground">
-            Setelah Midtrans mengonfirmasi pembayaran lewat webhook terverifikasi, status taruhan menjadi <strong>paid</strong>, rencana menjadi{" "}
-            <strong>active</strong>, dan kamu langsung diarahkan ke dashboard.
-          </p>
-        </section>
-      </div>
-    );
-  }
-
-  if (!cycle.start_date) redirect("/mulai/visi");
+  // Pembayaran taruhan, surat komitmen, dan langkah onboarding ada di /dashboard.
+  if (!cycle || cycle.status !== "active" || !cycle.start_date) redirect("/dashboard");
 
   // Mode siklus aktif: saldo pertaruhan, surat komitmen, mutasi, pembagian hasil, dan penarikan dana.
   const today = todayIn(profile.timezone);

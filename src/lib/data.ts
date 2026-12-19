@@ -97,26 +97,36 @@ export const getCurrentCycle = cache(async (): Promise<Cycle | null> => {
   return decryptCycle(active ?? data[0]);
 });
 
-/** Siklus aktif wajib ada; bila belum, arahkan ke wizard. */
-export async function requireActiveCycle(): Promise<Cycle & { start_date: string }> {
+/** Siklus aktif yang sudah dibayar; null bila belum ada atau masih draf/pratinjau. */
+export async function getActiveCycle(): Promise<(Cycle & { start_date: string }) | null> {
   const cycle = await getCurrentCycle();
-  if (!cycle) redirect("/mulai/visi");
-  if (cycle.status !== "active" || !cycle.start_date) {
-    // Surat komitmen sudah ditandatangani tetapi pembayaran belum selesai: halaman menunggu di /dompet.
-    if (cycle.status === "draft" && cycle.commitment_signed_at && cycle.stake_required !== false) redirect("/dompet");
-    redirect("/mulai/visi");
-  }
+  if (!cycle || cycle.status !== "active" || !cycle.start_date) return null;
   return cycle as Cycle & { start_date: string };
 }
 
+/** Siklus aktif wajib untuk semua penulisan/aksi eksekusi. Melempar error agar Server Action bisa menampilkan pesan. */
+export async function requireActiveCycle(): Promise<Cycle & { start_date: string }> {
+  const cycle = await getActiveCycle();
+  if (!cycle) {
+    throw new Error("Siklus 12 minggu belum aktif. Selesaikan komitmen dan pembayaran taruhan terlebih dahulu.");
+  }
+  return cycle;
+}
+
+/** Untuk halaman pratinjau: draf tetap boleh dibaca, tetapi bila belum ada siklus diarahkan ke dashboard. */
+export async function requirePageCycle(): Promise<Cycle> {
+  const cycle = await getCurrentCycle();
+  if (!cycle) redirect("/dashboard");
+  return cycle;
+}
+
 /**
- * Draf siklus untuk wizard; dibuat bila belum ada.
- * Di-cache per request karena layout dan halaman wizard memanggilnya bersamaan.
+ * Draf siklus untuk onboarding; dibuat bila belum ada.
+ * Di-cache per request karena layout dan halaman onboarding memanggilnya bersamaan.
  */
 export const getOrCreateDraft = cache(async (): Promise<Cycle> => {
   const { supabase } = await requireUser();
   const current = await getCurrentCycle();
-  if (current?.status === "active") redirect("/dashboard");
   if (current) return current;
   const { data, error } = await supabase.from("cycles").insert({}).select(CYCLE_COLUMNS).single<Cycle>();
   if (data) return decryptCycle(data);

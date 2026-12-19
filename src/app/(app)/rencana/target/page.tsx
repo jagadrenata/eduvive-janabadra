@@ -4,25 +4,28 @@ import { Eye, Info, Printer, ShieldAlert, Ticket } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { isPlanLocked, stakeWeeklyAmount } from "@/lib/commitment";
-import { getProfile, loadPlan, requireActiveCycle, requireUser } from "@/lib/data";
-import { addDays, cycleWeek, formatDate, mondayOf, todayIn, weekRange, weeklyLoad } from "@/lib/schedule";
+import { getProfile, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
+import { addDays, cycleWeek, formatDate, nextWeekStart, todayIn, weekRange, weeklyLoad } from "@/lib/schedule";
 import { PlanManager } from "./plan-manager";
 
 export const metadata: Metadata = { title: "Target dan taktik" };
 
 export default async function PlanTargetsPage() {
-  const cycle = await requireActiveCycle();
+  const cycle = await requirePageCycle();
   const { supabase } = await requireUser();
   const [plan, profile] = await Promise.all([loadPlan(supabase, cycle.id), getProfile()]);
   const today = todayIn(profile.timezone);
-  const week = cycleWeek(cycle.start_date, today);
-  const locked = isPlanLocked(cycle.start_date, today);
-  const nextMonday = addDays(mondayOf(today), 7);
-  const nextWeekRange = weekRange(cycle.start_date, Math.min(12, Math.max(1, week + 1)));
+  const start = cycle.start_date;
+  const week = start ? cycleWeek(start, today) : 0;
+  const locked = isPlanLocked(start, today);
+  const nextWeek = start ? nextWeekStart(start, today) : addDays(today, 7);
+  const nextWeekEnd = addDays(nextWeek, 6);
+  const nextWeekRange = start ? weekRange(start, Math.min(12, Math.max(1, week + 1))) : null;
+  const isPreview = cycle.status !== "active";
 
   const nextWeekTactics = plan.tactics.filter((t) => {
-    if (t.active_from && t.active_from > nextWeekRange.end) return false;
-    if (t.active_until && t.active_until < nextWeekRange.start) return false;
+    if (t.active_from && t.active_from > (nextWeekRange?.end ?? nextWeekEnd)) return false;
+    if (t.active_until && t.active_until < (nextWeekRange?.start ?? nextWeek)) return false;
     return true;
   });
   const nextWeekLoad = weeklyLoad(nextWeekTactics);
@@ -41,7 +44,7 @@ export default async function PlanTargetsPage() {
     <div className="grid gap-8">
       <PageHeader
         title="Target dan taktik"
-        description={`Mulai ${formatDate(cycle.start_date, true)} · ${plan.goals.length} target · ${nextWeekTactics.length} taktik · ${nextWeekLoad} item terjadwal per minggu`}
+        description={`${start ? `Mulai ${formatDate(start, true)}` : "Tanggal mulai belum dipilih"} · ${plan.goals.length} target · ${nextWeekTactics.length} taktik · ${nextWeekLoad} item terjadwal per minggu${isPreview ? " · mode pratinjau" : ""}`}
       >
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
@@ -82,12 +85,19 @@ export default async function PlanTargetsPage() {
         </p>
       )}
 
+      {isPreview ? (
+        <p className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <span>Mode pratinjau: rencana bisa dilihat sebelum taruhan aktif. Target dan taktik mengikuti langkah onboarding di Dashboard.</span>
+        </p>
+      ) : null}
+
       <PlanManager
         visions={plan.visions}
         goals={plan.goals}
         tactics={plan.tactics}
         today={today}
-        nextMonday={nextMonday}
+        nextWeekStart={nextWeek}
         weeklyStake={weeklyStake}
         nextWeekLoad={nextWeekLoad}
         locked={locked}

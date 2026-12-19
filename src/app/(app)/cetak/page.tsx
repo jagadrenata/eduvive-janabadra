@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CloudOff, Printer } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { getProfile, loadLogs, loadPlan, requireActiveCycle, requireUser, type Tactic } from "@/lib/data";
+import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser, type Tactic } from "@/lib/data";
 import { TARGET_SCORE } from "@/lib/schedule";
 import { WEEKDAY_LABELS, horizonLabel } from "@/lib/constants";
 import { allWeekScores } from "@/lib/progress";
@@ -23,11 +23,11 @@ function evidenceLabel(t: Tactic) {
 }
 
 export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
-  const cycle = await requireActiveCycle();
+  const cycle = await requirePageCycle();
   const { supabase, email } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  const start = cycle.start_date;
+  const start = cycle.start_date ?? today;
   const currentWeek = Math.max(1, Math.min(WEEKS, cycleWeek(start, today)));
 
   const sp = await searchParams;
@@ -194,7 +194,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
                 {dueTactics.length ? (
                   <section className="print-day">
                     <p className="print-day-head">
-                      <span>Tenggat minggu ini (selesai kapan pun sebelum Minggu)</span>
+                      <span>Tenggat minggu ini (selesai kapan pun sebelum akhir minggu)</span>
                       <span className="print-meta">{dueTactics.length} taktik</span>
                     </p>
                     <table className="print-table">
