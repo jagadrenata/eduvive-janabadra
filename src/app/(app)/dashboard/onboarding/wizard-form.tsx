@@ -12,22 +12,22 @@ import { cn } from "@/lib/utils";
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
 
 export const fieldClass =
-  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
+  "h-11 w-full rounded-lg border border-input bg-card px-3 text-base shadow-[0_1px_2px_color-mix(in_oklch,var(--foreground)_4%,transparent)] outline-none transition-[border-color,box-shadow] hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:h-10 md:text-sm dark:bg-input/30";
 
 function Buttons({ submitLabel, backHref }: { submitLabel: string; backHref?: string }) {
   const { pending } = useFormStatus();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
+    <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       {backHref ? (
-        <Button asChild variant="ghost">
+        <Button asChild variant="ghost" className="max-sm:w-full">
           <Link href={backHref}>
             <ArrowLeft aria-hidden /> Kembali
           </Link>
         </Button>
       ) : (
-        <span />
+        <span className="hidden sm:block" />
       )}
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex">
         <Button type="submit" name="intent" value="draft" variant="outline" size="lg" disabled={pending} formNoValidate>
           Simpan draf
         </Button>
@@ -75,10 +75,10 @@ export function WizardForm({ action, payload, children, submitLabel = "Simpan & 
 
 export function StepIntro({ step, title, children }: { step: number; title: string; children?: React.ReactNode }) {
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-primary">Langkah {step} dari 4</p>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-      {children ? <div className="max-w-prose space-y-2 text-muted-foreground">{children}</div> : null}
+    <div className="space-y-2.5">
+      <p className="text-[11px] font-semibold tracking-[0.12em] text-primary uppercase">Langkah {step} dari 4</p>
+      <h1 className="display-title text-2xl text-balance sm:text-3xl">{title}</h1>
+      {children ? <div className="max-w-prose space-y-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{children}</div> : null}
     </div>
   );
 }

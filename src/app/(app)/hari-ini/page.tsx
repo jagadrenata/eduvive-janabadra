@@ -107,14 +107,15 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
   );
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-5">
       <PageHeader
+        eyebrow={`Minggu ${currentWeek} dari ${WEEKS}`}
         title={date === today ? "Hari ini" : formatDate(date)}
-        description={`Minggu ${currentWeek} dari ${WEEKS} · ${formatDate(date, true)}${isPreview ? " · mode pratinjau" : ""}`}
+        description={`${formatDate(date, true)}${isPreview ? " · mode pratinjau" : ""}`}
       />
 
       {isPreview ? (
-        <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <Lock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <span>
             Mode pratinjau: checklist bisa dilihat, tetapi centang, catatan, dan jam selesai dinonaktifkan sampai komitmen ditandatangani dan taruhan
@@ -123,42 +124,60 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
         </p>
       ) : null}
 
-      <nav aria-label="Pilih tanggal" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-        {editable.map((d) => (
-          <Link
-            key={d}
-            href={d === today ? "/hari-ini" : `/hari-ini?tanggal=${d}`}
-            aria-current={d === date ? "date" : undefined}
-            className={cn(
-              "flex min-w-14 flex-col items-center rounded-lg border px-2 py-1.5 text-xs",
-              d === date ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
-            )}
-          >
-            <span>{WEEKDAY_SHORT[isoWeekday(d) - 1]}</span>
-            <span className="text-sm font-semibold tabular">{Number(d.slice(8))}</span>
-          </Link>
-        ))}
-      </nav>
-      <p className="-mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Lock className="size-3" aria-hidden /> Hari dari minggu yang sudah lewat terkunci agar skor tetap jujur.
-      </p>
+      <div className="grid gap-2">
+        <nav aria-label="Pilih tanggal" className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {editable.map((d) => {
+            const active = d === date;
+            const day = isoWeekday(d);
+            return (
+              <Link
+                key={d}
+                href={d === today ? "/hari-ini" : `/hari-ini?tanggal=${d}`}
+                aria-current={active ? "date" : undefined}
+                className={cn(
+                  "flex min-h-16 min-w-[3.35rem] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-2 text-[11px] font-medium uppercase tracking-wide transition-[background-color,border-color,color,transform] duration-150 ease-out-soft active:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                    : "border-border bg-card text-muted-foreground shadow-xs hover:border-foreground/20 hover:text-foreground",
+                  day === 6 || day === 7 ? "bg-muted/50" : "",
+                  active && (day === 6 || day === 7) ? "bg-primary" : "",
+                )}
+              >
+                <span className={active ? "opacity-85" : "opacity-75"}>{WEEKDAY_SHORT[day - 1]}</span>
+                <span className="text-lg font-bold leading-none tracking-tight tabular">{Number(d.slice(8))}</span>
+                {d === today ? (
+                  <span className={cn("mt-0.5 size-1 rounded-full", active ? "bg-primary-foreground" : "bg-primary")} aria-hidden />
+                ) : (
+                  <span className="mt-0.5 size-1" aria-hidden />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+        <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
+          <Lock className="size-3 shrink-0" aria-hidden /> Hari dari minggu yang sudah lewat terkunci agar skor tetap jujur.
+        </p>
+      </div>
 
       {todayHint ? (
         <RecommendationItem as="div" insight={{ ...todayHint, href: todayHint.href === "#visi" ? "/dashboard#visi" : todayHint.href === "/hari-ini" ? undefined : todayHint.href }} />
       ) : null}
 
       {currentWeek >= 2 ? (
-        <section className="grid gap-2 rounded-xl border bg-card p-4" aria-labelledby="pola-kebiasaan">
-          <h2 id="pola-kebiasaan" className="flex items-center gap-2 font-semibold">
-            <Clock className="size-4 text-primary" aria-hidden /> Pola kebiasaan &amp; jam yang disarankan (mulai minggu ke-2)
+        <section className="surface grid gap-3 rounded-2xl p-4 sm:p-5" aria-labelledby="pola-kebiasaan">
+          <h2 id="pola-kebiasaan" className="flex items-start gap-2 text-sm font-semibold sm:text-base">
+            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Clock className="size-4" aria-hidden />
+            </span>
+            <span>Pola kebiasaan &amp; jam yang disarankan (mulai minggu ke-2)</span>
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Dari rata-rata jam penyelesaian taktikmu 4 minggu terakhir. Statistik deterministik dari log sendiri, bukan AI generatif. Jam pada tiap taktik di bawah adalah hasil pemetaan ini.
           </p>
           {habitTop.length ? (
             <ul className="grid gap-2 sm:grid-cols-3">
               {habitTop.map((h) => (
-                <li key={h.id} className="rounded-lg border bg-background/40 p-3 text-sm">
+                <li key={h.id} className="rounded-xl border border-border bg-background/60 p-3 text-sm">
                   <p className="text-xs text-muted-foreground">{h.goal}</p>
                   <p className="font-medium">{h.title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">

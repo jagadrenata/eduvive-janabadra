@@ -151,13 +151,13 @@ export function VisionNetwork({
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-card p-1" role="group" aria-label="Filter horizon">
+          <div className="flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1 sm:w-auto" role="group" aria-label="Filter horizon">
             <button
               type="button"
               onClick={() => setFilter("all")}
               aria-pressed={filter === "all"}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors sm:min-h-8",
                 filter === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
@@ -172,7 +172,7 @@ export function VisionNetwork({
                   onClick={() => setFilter(horizon)}
                   aria-pressed={filter === horizon}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors sm:min-h-8",
                     filter === horizon ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
@@ -182,12 +182,12 @@ export function VisionNetwork({
               );
             })}
           </div>
-          <Button type="button" size="sm" onClick={handleAdd} disabled={saving}>
+          <Button type="button" size="sm" className="max-sm:h-10" onClick={handleAdd} disabled={saving}>
             {saving ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />} Tambah visi
           </Button>
         </div>
 
-        <div className="h-[65svh] min-h-[460px] overflow-hidden rounded-xl border bg-card">
+        <div className="h-[58svh] min-h-[400px] overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:h-[65svh] sm:min-h-[460px]">
           <ReactFlow<VisionFlowNode, Edge>
             nodes={rfNodes}
             edges={rfEdges}
@@ -222,7 +222,7 @@ export function VisionNetwork({
         </p>
       </div>
 
-      <aside className="grid content-start gap-4 rounded-xl border bg-card p-4" aria-label="Detail node visi">
+      <aside className="surface grid content-start gap-4 rounded-2xl p-4" aria-label="Detail node visi">
         {!selected ? (
           <>
             <h2 className="font-semibold">Detail visi</h2>
@@ -258,7 +258,7 @@ export function VisionNetwork({
                 id="vision-node-horizon"
                 value={selected.horizon}
                 onChange={(e) => handleChangeHorizon(selected.id, e.target.value as VisionHorizon)}
-                className="h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/25 md:h-10 md:text-sm dark:bg-input/30"
               >
                 {VISION_PERIOD_ORDER.map((horizon) => (
                   <option key={horizon} value={horizon}>
@@ -274,7 +274,7 @@ export function VisionNetwork({
             <div className="grid gap-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Relasi</span>
               {others.length ? (
-                <div className="max-h-56 overflow-y-auto rounded-lg border bg-muted/20 p-1">
+                <div className="max-h-60 overflow-y-auto overscroll-contain rounded-xl border border-border bg-muted/20 p-1.5">
                   {others.map((n) => {
                     const edge = edges.find(
                       (e) =>
@@ -289,7 +289,7 @@ export function VisionNetwork({
                             type="checkbox"
                             checked={Boolean(edge)}
                             onChange={() => handleRelation(selected.id, n.id)}
-                            className="size-3.5 shrink-0 accent-primary"
+                            className="size-4 shrink-0 accent-primary"
                           />
                           <span className="shrink-0 text-[10px] font-bold" style={{ color: meta.color }}>
                             {codes[n.id]}
@@ -302,7 +302,7 @@ export function VisionNetwork({
                             value={edge.type}
                             onChange={(e) => handleRelationType(selected.id, n.id, e.target.value as VisionRelationType)}
                             title={edge.type}
-                            className="h-7 w-24 shrink-0 rounded border border-input bg-card px-1 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            className="h-10 w-28 shrink-0 rounded-lg border border-input bg-card px-2 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/30 md:h-8"
                           >
                             {VISION_RELATION_TYPES.map((type) => (
                               <option key={type} value={type}>
@@ -321,13 +321,13 @@ export function VisionNetwork({
             </div>
 
             <div className="flex items-center gap-1.5 border-t pt-4">
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => handleMove(selected.id, -1)} aria-label="Naikkan urutan node">
+              <Button type="button" variant="outline" size="icon" onClick={() => handleMove(selected.id, -1)} aria-label="Naikkan urutan node">
                 <ArrowUp aria-hidden />
               </Button>
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => handleMove(selected.id, 1)} aria-label="Turunkan urutan node">
+              <Button type="button" variant="outline" size="icon" onClick={() => handleMove(selected.id, 1)} aria-label="Turunkan urutan node">
                 <ArrowDown aria-hidden />
               </Button>
-              <Button type="button" variant="destructive" size="sm" className="ml-auto" onClick={() => handleDelete(selected.id)}>
+              <Button type="button" variant="destructive" size="sm" className="ml-auto max-sm:h-10" onClick={() => handleDelete(selected.id)}>
                 <Trash2 aria-hidden /> Hapus
               </Button>
             </div>

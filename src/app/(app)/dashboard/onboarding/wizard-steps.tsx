@@ -8,7 +8,7 @@ import { WIZARD_STEPS } from "@/lib/constants";
 export function WizardSteps({ reached, current }: { reached: number; current: string }) {
   return (
     <nav aria-label="Langkah penyusunan rencana">
-      <ol className="flex items-center gap-1 text-xs sm:gap-2 sm:text-sm">
+      <ol className="scrollbar-none -mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-0.5 text-xs sm:flex-wrap sm:gap-2 sm:text-sm">
         {WIZARD_STEPS.map((step, i) => {
           const n = i + 1;
           const isCurrent = current === step.slug;
@@ -17,13 +17,13 @@ export function WizardSteps({ reached, current }: { reached: number; current: st
           const content = (
             <span
               className={cn(
-                "flex items-center gap-1.5 rounded-md px-2 py-1",
+                "flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-1.5 transition-colors sm:min-h-9",
                 isCurrent && "bg-primary text-primary-foreground",
                 !isCurrent && enabled && "text-foreground hover:bg-muted",
                 !enabled && "text-muted-foreground",
               )}
             >
-              <span className={cn("grid size-5 place-items-center rounded-full border text-[11px] tabular", isCurrent && "border-primary-foreground/40")}>
+              <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border text-[11px] font-semibold tabular", isCurrent && "border-primary-foreground/40")}>
                 {done ? <Check className="size-3" aria-hidden /> : n}
               </span>
               <span className="hidden sm:inline">{step.label}</span>

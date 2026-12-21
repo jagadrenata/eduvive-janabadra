@@ -42,18 +42,62 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/pen
 
   return (
     <div className="grid gap-4">
-      <form role="search" className="flex max-w-md gap-2">
+      <form role="search" className="flex w-full max-w-md flex-col gap-2 sm:flex-row">
         <Label htmlFor="q" className="sr-only">
           Cari email
         </Label>
         <Input id="q" name="q" type="search" placeholder="Cari email" defaultValue={search ?? ""} />
-        <Button type="submit" variant="outline" size="lg">
+        <Button type="submit" variant="outline" size="lg" className="max-sm:w-full">
           <Search aria-hidden /> Cari
         </Button>
       </form>
-      {error ? <p role="alert" className="text-sm text-destructive">Daftar pengguna gagal dimuat.</p> : null}
+      {error ? <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">Daftar pengguna gagal dimuat.</p> : null}
       <p className="text-sm text-muted-foreground">{rows.length} pengguna{rows.length === 200 ? " (maksimal 200 ditampilkan, persempit pencarian)" : ""}.</p>
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <ul className="grid gap-2.5 md:hidden">
+        {rows.map((u) => {
+          const week = u.cycle_status === "active" ? weekOf(u.cycle_start) : null;
+          return (
+            <li key={u.id} className="surface grid gap-3 rounded-2xl p-4">
+              <div className="grid gap-0.5">
+                <p className="font-semibold leading-snug break-words">{u.full_name || "–"}</p>
+                <p className="text-xs break-all text-muted-foreground">{u.email}</p>
+              </div>
+              <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Status</dt>
+                  <dd className="text-right font-medium">
+                    {u.cycle_status ? STATUS[u.cycle_status] : "Belum mulai"}
+                    {week ? ` · minggu ${Math.min(week, 13)}` : ""}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Akun</dt>
+                  <dd className="text-right">{u.banned ? "Dinonaktifkan" : u.email_confirmed ? "Terverifikasi" : "Belum verifikasi"}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Daftar</dt>
+                  <dd className="text-right">{date(u.created_at)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Terakhir masuk</dt>
+                  <dd className="text-right">{date(u.last_sign_in_at)}</dd>
+                </div>
+              </dl>
+              <div className="border-t border-border/70 pt-3">
+                {u.id === userId ? (
+                  <span className="text-xs text-muted-foreground">Akun kamu</span>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <AccountAction action={u.banned ? "unban" : "ban"} userId={u.id} email={u.email} />
+                    <AccountAction action="delete" userId={u.id} email={u.email} />
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="surface hidden overflow-x-auto rounded-2xl md:block">
         <Table>
           <TableHeader>
             <TableRow>

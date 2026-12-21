@@ -16,8 +16,9 @@ export default async function PlanVisionPage() {
   const map = await loadVisionMap(supabase, cycle, plan);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-7">
       <PageHeader
+        eyebrow="Rencana 12 minggu"
         title="Visi & peta jaringan"
         description="Kelola visi 10 tahun hingga 12 minggu dalam mode teks atau mode jaringan interaktif."
       >
@@ -35,7 +36,7 @@ export default async function PlanVisionPage() {
         </div>
       </PageHeader>
 
-      <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+      <p className="flex items-start gap-2 rounded-2xl border border-border bg-muted/40 p-3.5 text-sm leading-relaxed text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <span>Tidak ada penguncian visi. Kamu dapat menambahkan, mengubah, atau menghapus visi kapan saja; perubahan diterapkan mulai minggu berikutnya.</span>
       </p>

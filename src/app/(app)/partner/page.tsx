@@ -77,7 +77,7 @@ export default async function PartnerPage() {
     return (
       <div className="grid gap-6">
         <PageHeader title="Partner & PPM" description="Obrolan, skor eksekusi harian, dan Pertemuan Pertanggungjawaban Mingguan." />
-        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+        <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm leading-relaxed text-destructive">
           {missing
             ? "Fitur partner belum disiapkan di database. Jalankan migrasi partner_ppm di Supabase terlebih dahulu."
             : "Data partner gagal dimuat. Coba muat ulang halaman ini."}
@@ -174,6 +174,7 @@ export default async function PartnerPage() {
   return (
     <div className="grid gap-8">
       <PageHeader
+        eyebrow="Akuntabilitas bersama"
         title="Partner & PPM"
         description="Saling mengingatkan lewat obrolan, skor eksekusi harian timbal balik, dan jadwal Pertemuan Pertanggungjawaban Mingguan (PPM)."
       >

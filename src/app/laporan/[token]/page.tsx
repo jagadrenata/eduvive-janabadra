@@ -60,23 +60,24 @@ export default async function PartnerReport({ params }: PageProps<"/laporan/[tok
   const name = profile?.full_name || "Pengguna Eduvive";
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-8 sm:py-12">
+    <div className="mx-auto grid w-full max-w-3xl gap-7 px-4 py-8 sm:gap-8 sm:py-12">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Logo />
-        <p className="text-sm text-muted-foreground">Laporan baca-saja untuk partner akuntabilitas</p>
+        <p className="rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">Laporan baca-saja untuk partner</p>
       </header>
 
-      <section className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">Laporan 12 minggu {name}</h1>
-        <p className="text-muted-foreground">
+      <section className="grid gap-1.5">
+        <p className="text-[11px] font-semibold tracking-[0.12em] text-primary uppercase">Laporan akuntabilitas</p>
+        <h1 className="display-title text-2xl text-balance sm:text-3xl">Laporan 12 minggu {name}</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
           Mulai {formatDate(cycle.start_date, true)} ·{" "}
           {current > WEEKS ? "12 minggu selesai" : current < 1 ? "belum dimulai" : `sekarang minggu ${current} dari ${WEEKS}`}
         </p>
       </section>
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="skor">
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="skor">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="skor" className="font-semibold">
+          <h2 id="skor" className="section-title text-lg">
             Skor eksekusi
           </h2>
           <p className="text-sm">
@@ -87,14 +88,14 @@ export default async function PartnerReport({ params }: PageProps<"/laporan/[tok
       </section>
 
       <section className="grid gap-4" aria-labelledby="refleksi">
-        <h2 id="refleksi" className="font-semibold">
+        <h2 id="refleksi" className="section-title text-lg">
           Refleksi mingguan
         </h2>
         {reviews?.length ? (
           reviews.map((r) => (
-            <article key={r.week_no} className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
+            <article key={r.week_no} className="surface grid gap-3 rounded-2xl p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-medium">Minggu {r.week_no}</h3>
+                <h3 className="font-semibold">Minggu {r.week_no}</h3>
                 {r.week_no <= WEEKS ? <ScoreBadge score={scores[r.week_no - 1]?.score ?? null} /> : null}
               </div>
               <dl className="grid gap-3 text-sm">
@@ -106,8 +107,8 @@ export default async function PartnerReport({ params }: PageProps<"/laporan/[tok
                   const text = decryptOpt(value);
                   return text ? (
                     <div key={label} className="grid gap-0.5">
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="whitespace-pre-line">{text}</dd>
+                      <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</dt>
+                      <dd className="whitespace-pre-line leading-relaxed">{text}</dd>
                     </div>
                   ) : null;
                 })}
@@ -115,11 +116,11 @@ export default async function PartnerReport({ params }: PageProps<"/laporan/[tok
             </article>
           ))
         ) : (
-          <p className="text-sm text-muted-foreground">Belum ada refleksi mingguan yang dikirim.</p>
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada refleksi mingguan yang dikirim.</p>
         )}
       </section>
 
-      <footer className="border-t pt-4 text-xs text-muted-foreground">
+      <footer className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
         Visi dan catatan pribadi tidak ditampilkan. Pemilik laporan bisa mencabut tautan ini kapan saja.
       </footer>
     </div>

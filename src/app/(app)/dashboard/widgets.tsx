@@ -22,13 +22,14 @@ export function VisionDialog({ horizon, visions, preview = false }: { horizon: s
           <DialogTitle>Visimu</DialogTitle>
           <DialogDescription>Visi {horizon} dan visi 12 minggu. Membacanya rutin membantu menjaga alasan di balik taktik harian.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           {visions.map((v) => (
-            <section key={v.area} className="grid gap-1.5 rounded-lg border p-4">
-              <h3 className="font-semibold">{v.area}</h3>
-              <p className="whitespace-pre-line text-sm">{v.long}</p>
-              <p className="text-sm">
-                <span className="font-medium text-primary">12 minggu:</span> {v.short}
+            <section key={v.area} className="grid gap-2 rounded-xl border border-border bg-muted/25 p-4">
+              <h3 className="text-xs font-semibold tracking-[0.07em] text-primary uppercase">{v.area}</h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed">{v.long}</p>
+              <p className="rounded-lg border border-border bg-card p-3 text-sm leading-relaxed">
+                <span className="block text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">12 minggu</span>
+                {v.short}
               </p>
             </section>
           ))}
@@ -43,7 +44,7 @@ export function MetricEditor({ goalId, current, unit, preview = false }: { goalI
   const [pending, startTransition] = useTransition();
   return (
     <form
-      className="flex items-end gap-2"
+      className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => {
         if (preview) {
           e.preventDefault();
@@ -59,14 +60,14 @@ export function MetricEditor({ goalId, current, unit, preview = false }: { goalI
         });
       }}
     >
-      <div className="grid gap-1">
+      <div className="grid flex-1 gap-1 sm:flex-none">
         <Label htmlFor={`metric-${goalId}`} className="text-xs font-normal text-muted-foreground">
           Nilai sekarang {unit ? `(${unit})` : ""}
         </Label>
         <Input
           id={`metric-${goalId}`}
           inputMode="decimal"
-          className="h-9 w-24"
+          className="h-10 w-full sm:w-28"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           disabled={preview}
@@ -78,7 +79,7 @@ export function MetricEditor({ goalId, current, unit, preview = false }: { goalI
           </p>
         ) : null}
       </div>
-      <Button type="submit" variant="outline" disabled={pending || preview} aria-disabled={preview || undefined}>
+      <Button type="submit" variant="outline" disabled={pending || preview} aria-disabled={preview || undefined} className="max-sm:flex-1">
         Perbarui
       </Button>
     </form>

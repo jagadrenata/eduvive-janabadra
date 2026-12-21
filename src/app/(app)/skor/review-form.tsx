@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { FormMessage, ScoreBadge } from "@/components/common";
 import { SubmitButton } from "@/components/form-controls";
@@ -100,99 +99,89 @@ export function ReviewForm({
   return (
     <form key={week} action={action} className="grid gap-4">
       <input type="hidden" name="week" value={week} />
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <Table className="min-w-[40rem]">
-          <caption className="sr-only">Refleksi mingguan format Pertemuan Pertanggungjawaban Mingguan (PPM) minggu {week}</caption>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col" className="w-44">Bagian</TableHead>
-              <TableHead scope="col" className="w-56">Uraian</TableHead>
-              <TableHead scope="col">Isian</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell rowSpan={3} className="align-top font-medium">
-                1. Laporan Individual
-              </TableCell>
-              <TableCell className="align-top">Hasil 12 week year Anda sampai saat itu</TableCell>
-              <TableCell>
-                <ScoreBadge score={toDate} />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="align-top">Skor eksekusi mingguan</TableCell>
-              <TableCell>
-                <ScoreBadge score={weekScore} />
-                {weekCompleted !== null && weekPlanned !== null ? (
-                  <span className="ml-2 text-xs text-muted-foreground tabular">
-                    {weekCompleted} dari {weekPlanned} item
-                  </span>
-                ) : null}
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="align-top">
-                <Label htmlFor="intentions">Niat-niat untuk minggu yang akan datang</Label>
-                <p id="intentions-hint" className="mt-1 text-xs font-normal text-muted-foreground">
-                  Apa yang akan kamu ubah agar skor naik? Contoh: menghapus aplikasi video pendek supaya tidak lupa waktu.
-                </p>
-              </TableCell>
-              <TableCell>
-                <Textarea
-                  id="intentions"
-                  name="intentions"
-                  rows={4}
-                  value={values.intentions}
-                  onChange={(e) => update("intentions", e.target.value)}
-                  aria-describedby="intentions-hint"
-                  required
-                />
-                {previousIntentions ? (
-                  <p className="mt-2 rounded-md bg-muted p-2 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">Niatmu minggu lalu:</span> {previousIntentions}
-                  </p>
-                ) : null}
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="align-top font-medium">2. Teknik yang sukses</TableCell>
-              <TableCell colSpan={2}>
-                <Label htmlFor="successful_techniques" className="sr-only">
-                  Teknik yang sukses
-                </Label>
-                <Textarea
-                  id="successful_techniques"
-                  name="successful_techniques"
-                  rows={3}
-                  value={values.successful_techniques}
-                  onChange={(e) => update("successful_techniques", e.target.value)}
-                  placeholder="Apa yang berhasil minggu ini? Contoh: mengerjakan tugas yang ringan lebih dulu."
-                />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="align-top font-medium">3. Penyemangat</TableCell>
-              <TableCell colSpan={2}>
-                <Label htmlFor="encouragement" className="sr-only">
-                  Penyemangat untuk diri sendiri
-                </Label>
-                <Textarea
-                  id="encouragement"
-                  name="encouragement"
-                  rows={3}
-                  value={values.encouragement}
-                  onChange={(e) => update("encouragement", e.target.value)}
-                  placeholder="Penyemangat untuk diri sendiri minggu depan."
-                />
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+      <div className="surface overflow-hidden rounded-2xl">
+        <section className="grid gap-4 p-4 sm:p-5" aria-labelledby="ppm-laporan">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="grid gap-1">
+              <h3 id="ppm-laporan" className="text-sm font-semibold">
+                1. Laporan individual
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">Hasil 12 week year Anda sampai saat itu</p>
+            </div>
+            <ScoreBadge score={toDate} />
+          </div>
+          <dl className="grid gap-2 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div className="grid gap-0.5">
+              <dt className="text-xs font-medium text-muted-foreground">Skor eksekusi mingguan</dt>
+              {weekCompleted !== null && weekPlanned !== null ? (
+                <dd className="text-xs text-muted-foreground tabular">{weekCompleted} dari {weekPlanned} item selesai</dd>
+              ) : (
+                <dd className="text-xs text-muted-foreground">Belum ada data minggu ini</dd>
+              )}
+            </div>
+            <dd className="justify-self-start sm:justify-self-end">
+              <ScoreBadge score={weekScore} />
+            </dd>
+          </dl>
+          <div className="grid gap-2">
+            <Label htmlFor="intentions">Niat-niat untuk minggu yang akan datang</Label>
+            <p id="intentions-hint" className="text-xs font-normal leading-relaxed text-muted-foreground">
+              Apa yang akan kamu ubah agar skor naik? Contoh: menghapus aplikasi video pendek supaya tidak lupa waktu.
+            </p>
+            <Textarea
+              id="intentions"
+              name="intentions"
+              rows={4}
+              value={values.intentions}
+              onChange={(e) => update("intentions", e.target.value)}
+              aria-describedby="intentions-hint"
+              required
+            />
+            {previousIntentions ? (
+              <p className="rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
+                <span className="font-semibold text-foreground">Niatmu minggu lalu:</span> {previousIntentions}
+              </p>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="grid gap-2 border-t border-border p-4 sm:p-5" aria-labelledby="ppm-teknik">
+          <h3 id="ppm-teknik" className="text-sm font-semibold">
+            2. Teknik yang sukses
+          </h3>
+          <Label htmlFor="successful_techniques" className="sr-only">
+            Teknik yang sukses
+          </Label>
+          <Textarea
+            id="successful_techniques"
+            name="successful_techniques"
+            rows={3}
+            value={values.successful_techniques}
+            onChange={(e) => update("successful_techniques", e.target.value)}
+            placeholder="Apa yang berhasil minggu ini? Contoh: mengerjakan tugas yang ringan lebih dulu."
+          />
+        </section>
+
+        <section className="grid gap-2 border-t border-border p-4 sm:p-5" aria-labelledby="ppm-penyemangat">
+          <h3 id="ppm-penyemangat" className="text-sm font-semibold">
+            3. Penyemangat
+          </h3>
+          <Label htmlFor="encouragement" className="sr-only">
+            Penyemangat untuk diri sendiri
+          </Label>
+          <Textarea
+            id="encouragement"
+            name="encouragement"
+            rows={3}
+            value={values.encouragement}
+            onChange={(e) => update("encouragement", e.target.value)}
+            placeholder="Penyemangat untuk diri sendiri minggu depan."
+          />
+        </section>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+        <p role="status" aria-live="polite" className="text-xs leading-relaxed text-muted-foreground">
           {draftAt === "dipulihkan"
             ? "Draf lokal dipulihkan dari perangkat ini."
             : draftAt
@@ -203,7 +192,7 @@ export function ReviewForm({
         </p>
       </div>
       <FormMessage state={state} />
-      <SubmitButton className="justify-self-start">Simpan refleksi</SubmitButton>
+      <SubmitButton className="justify-self-start max-sm:w-full">Simpan refleksi</SubmitButton>
     </form>
   );
 }

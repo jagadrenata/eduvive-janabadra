@@ -191,14 +191,14 @@ export function VisionWorkspace({
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Mode penyusunan visi" className="flex flex-wrap gap-1 rounded-lg border bg-card p-1">
+        <div role="tablist" aria-label="Mode penyusunan visi" className="flex w-full gap-1 rounded-xl border border-border bg-card p-1 sm:w-auto">
           <button
             type="button"
             role="tab"
             aria-selected={mode === "text"}
             onClick={() => switchMode("text")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors",
+              "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-10 sm:flex-none",
               mode === "text" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
@@ -210,7 +210,7 @@ export function VisionWorkspace({
             aria-selected={mode === "network"}
             onClick={() => switchMode("network")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors",
+              "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-10 sm:flex-none",
               mode === "network" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
@@ -235,7 +235,7 @@ export function VisionWorkspace({
       </div>
 
       {mode === "text" ? (
-        <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="mode-teks">
+        <section className="surface grid gap-3 rounded-2xl p-4 sm:p-5" aria-labelledby="mode-teks">
           <div className="grid gap-1">
             <h2 id="mode-teks" className="font-semibold">
               Teks visi
@@ -259,7 +259,7 @@ export function VisionWorkspace({
             placeholder={EXAMPLE_TEXT}
           />
           {textError ? (
-            <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {textError}
             </p>
           ) : null}
@@ -269,7 +269,7 @@ export function VisionWorkspace({
             </Button>
             <details className="text-sm text-muted-foreground">
               <summary className="cursor-pointer underline-offset-4 hover:text-foreground hover:underline">Lihat contoh format</summary>
-              <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-3 text-xs text-foreground">{EXAMPLE_TEXT}</pre>
+              <pre className="scrollbar-subtle mt-2 overflow-x-auto rounded-xl bg-muted p-3 text-xs text-foreground">{EXAMPLE_TEXT}</pre>
               <p className="mt-2 text-xs">
                 Tipe relasi: DEVELOPMENT, ADOPTION, POSSIBLE_CONTRIBUTION, FINANCIAL_CONNECTION, NO_DIRECT_DEPENDENCY.
               </p>
@@ -281,7 +281,7 @@ export function VisionWorkspace({
       )}
 
       {onboarding ? (
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-6">
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
           <Button type="button" variant="outline" size="lg" onClick={() => void handleDraft()} disabled={disabled}>
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : null} Simpan draf
           </Button>

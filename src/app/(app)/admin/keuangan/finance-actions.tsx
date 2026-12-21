@@ -17,6 +17,7 @@ export function RunFinanceButton() {
     <Button
       type="button"
       variant="outline"
+      className="max-sm:w-full"
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
@@ -69,7 +70,7 @@ export function WithdrawalActions({ id, status, currentRef, amountLabel }: {
   if (mode) {
     return (
       <form
-        className="grid min-w-56 gap-2 rounded-lg border bg-muted/30 p-2 text-left"
+        className="grid w-full gap-2.5 rounded-xl border border-border bg-muted/30 p-3 text-left sm:min-w-56"
         onSubmit={(e) => {
           e.preventDefault();
           if (mode === "paid") run({ status: "paid", ref, reason });
@@ -99,11 +100,11 @@ export function WithdrawalActions({ id, status, currentRef, amountLabel }: {
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <Button type="submit" size="sm" variant={mode === "rejected" ? "destructive" : "default"} disabled={pending}>
+          <Button type="submit" size="sm" className="max-sm:h-10" variant={mode === "rejected" ? "destructive" : "default"} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : mode === "paid" ? <Check aria-hidden /> : <X aria-hidden />}
             {mode === "paid" ? "Tandai selesai" : "Tolak"}
           </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setMode(null)}>
+          <Button type="button" size="sm" variant="ghost" className="max-sm:h-10" disabled={pending} onClick={() => setMode(null)}>
             Batal
           </Button>
         </div>
@@ -121,14 +122,14 @@ export function WithdrawalActions({ id, status, currentRef, amountLabel }: {
   return (
     <div className="flex flex-wrap gap-1.5">
       {status === "requested" ? (
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run({ status: "processing" })}>
+        <Button type="button" size="sm" variant="outline" className="max-sm:h-10" disabled={pending} onClick={() => run({ status: "processing" })}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />} Proses
         </Button>
       ) : null}
-      <Button type="button" size="sm" disabled={pending} onClick={() => setMode("paid")}>
+      <Button type="button" size="sm" className="max-sm:h-10" disabled={pending} onClick={() => setMode("paid")}>
         <Check aria-hidden /> Selesai
       </Button>
-      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setMode("rejected")}>
+      <Button type="button" size="sm" variant="outline" className="max-sm:h-10" disabled={pending} onClick={() => setMode("rejected")}>
         <X aria-hidden /> Tolak
       </Button>
     </div>
@@ -144,7 +145,7 @@ export function AdjustWalletForm() {
 
   return (
     <form
-      className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5"
+      className="surface grid gap-4 rounded-2xl p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
@@ -160,8 +161,8 @@ export function AdjustWalletForm() {
       }}
     >
       <div className="grid gap-1">
-        <h2 className="font-semibold">Koreksi saldo beralasan</h2>
-        <p className="text-sm text-muted-foreground">
+        <h2 className="section-title text-lg">Koreksi saldo beralasan</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
           Koreksi menambah atau mengurangi saldo lewat satu baris ledger <code>adjustment</code>, tanpa mengubah baris lain, dan selalu masuk audit log.
         </p>
       </div>
@@ -179,7 +180,7 @@ export function AdjustWalletForm() {
           <Textarea id="adjust-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={500} placeholder="Contoh: koreksi setoran ganda" />
         </div>
       </div>
-      <Button type="submit" variant="outline" className="justify-self-start" disabled={pending}>
+      <Button type="submit" variant="outline" size="lg" className="max-sm:w-full sm:justify-self-start" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
         Simpan koreksi saldo
       </Button>

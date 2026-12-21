@@ -72,7 +72,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="grid gap-6">
       <div className="grid gap-3">
-        <Link href="/tiket" className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
+        <Link href="/tiket" className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg text-sm font-medium text-primary underline-offset-4 hover:underline">
           <ArrowLeft className="size-4" aria-hidden /> Kembali ke daftar tiket
         </Link>
         <PageHeader
@@ -82,26 +82,26 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <section className="grid gap-3" aria-labelledby="percakapan">
-        <h2 id="percakapan" className="font-semibold">
+        <h2 id="percakapan" className="section-title text-lg">
           Percakapan
         </h2>
         {messages.map((m) => (
           <article
             key={m.id}
-            className={`grid gap-2 rounded-xl border p-4 ${m.is_admin ? "border-primary/30 bg-primary/5" : "bg-card"}`}
+            className={`grid gap-2.5 rounded-2xl border p-4 ${m.is_admin ? "border-primary/25 bg-primary/[0.045]" : "surface"}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">{m.is_admin ? "Admin Eduvive" : "Kamu"}</span>
               <span>{formatWhen(m.created_at, profile.timezone)}</span>
             </div>
-            <p className="whitespace-pre-line text-sm">{m.body}</p>
+            <p className="whitespace-pre-line text-sm leading-relaxed">{m.body}</p>
             {m.attachment_path ? (
               attachmentUrls.has(m.attachment_path) ? (
                 <a
                   href={attachmentUrls.get(m.attachment_path)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
+                  className="inline-flex min-h-10 w-fit items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
                 >
                   <Paperclip className="size-4" aria-hidden /> {m.attachment_name || "Lampiran"}
                 </a>
@@ -116,7 +116,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
       </section>
 
       <section className="grid gap-3" aria-labelledby="balas-tiket">
-        <h2 id="balas-tiket" className="font-semibold">
+        <h2 id="balas-tiket" className="section-title text-lg">
           Tambah balasan
         </h2>
         <TicketReplyForm ticketId={id} userId={userId} />

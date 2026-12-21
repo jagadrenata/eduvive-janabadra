@@ -28,7 +28,7 @@ export function StakeForm() {
   const weekly = Number.isSafeInteger(numeric) && numeric >= MIN_STAKE ? Math.floor(numeric / 12) : null;
 
   return (
-    <form action={action} className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
+    <form action={action} className="grid gap-5 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div className="grid max-w-sm gap-1.5">
         <Label htmlFor="amount">Nominal taruhan (rupiah)</Label>
         <Input
@@ -50,8 +50,8 @@ export function StakeForm() {
       </div>
       <OfflineNotice action="Setoran taruhan" />
       <FormMessage state={state} />
-      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-        <Button type="submit" size="lg" disabled={pending || !online}>
+      <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+        <Button type="submit" size="lg" className="max-sm:w-full" disabled={pending || !online}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <CreditCard aria-hidden />}
           {pending ? "Membuat transaksi…" : `Bayar taruhan via Midtrans`}
         </Button>

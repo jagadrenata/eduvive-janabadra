@@ -15,7 +15,7 @@ export function Recommendations({ insights, title = "Rekomendasi untukmu", capti
   return (
     <section className="grid gap-3" aria-labelledby="rekomendasi">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="rekomendasi" className="font-semibold">
+        <h2 id="rekomendasi" className="section-title text-lg">
           {title}
         </h2>
         {caption ? <p className="text-xs text-muted-foreground">{caption}</p> : null}
@@ -33,13 +33,13 @@ export function RecommendationItem({ insight, as: Tag = "li" }: { insight: Insig
   const tone = TONE[insight.tone];
   const Icon = tone.icon;
   return (
-    <Tag className={cn("flex items-start gap-3 rounded-xl border p-3 text-sm sm:p-4", tone.box)} role={insight.tone === "warning" && Tag === "div" ? "status" : undefined}>
+    <Tag className={cn("flex items-start gap-3 rounded-2xl border p-3.5 text-sm shadow-[0_1px_2px_color-mix(in_oklch,var(--foreground)_4%,transparent)] sm:p-4", tone.box)} role={insight.tone === "warning" && Tag === "div" ? "status" : undefined}>
       <Icon className={cn("mt-0.5 size-4 shrink-0", tone.iconClass)} aria-hidden />
       <div className="grid flex-1 gap-1">
         <p className="font-medium text-pretty">{insight.title}</p>
         <p className="text-pretty text-muted-foreground">{insight.body}</p>
         {insight.href && insight.cta ? (
-          <Link href={insight.href} className="inline-flex items-center gap-1 justify-self-start font-medium text-primary underline-offset-4 hover:underline">
+          <Link href={insight.href} className="inline-flex min-h-10 items-center gap-1 justify-self-start font-medium text-primary underline-offset-4 hover:underline">
             {insight.cta} <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         ) : null}

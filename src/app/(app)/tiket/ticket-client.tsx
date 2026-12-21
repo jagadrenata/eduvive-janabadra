@@ -13,12 +13,12 @@ import { TICKET_FILE_TYPES, TICKET_PRIORITIES, TICKET_PRIORITY_LABEL, type Ticke
 import { createTicket, replyTicket } from "./actions";
 
 const fieldClass =
-  "h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-11 w-full rounded-lg border border-input bg-card px-3 text-base shadow-[0_1px_2px_color-mix(in_oklch,var(--foreground)_4%,transparent)] transition-[border-color,box-shadow] outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:h-10 md:text-sm";
 
 function ErrorNote({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+    <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
       <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {text}
     </p>
   );
@@ -71,9 +71,9 @@ export function TicketCreateForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+    <form onSubmit={onSubmit} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
       {contextLabel ? (
-        <p className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm leading-relaxed">
           <span className="font-medium">Terkait:</span> {contextLabel}. Jelaskan alasan yang kuat mengapa perubahan ini mendesak.
         </p>
       ) : null}
@@ -129,7 +129,7 @@ export function TicketCreateForm({
         </p>
       </div>
       <ErrorNote text={error} />
-      <Button type="submit" size="lg" className="justify-self-start" disabled={pending}>
+      <Button type="submit" size="lg" className="justify-self-start max-sm:w-full" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
         {pending ? "Mengirim…" : "Kirim tiket"}
       </Button>
@@ -175,7 +175,7 @@ export function TicketReplyForm({ ticketId, userId }: { ticketId: string; userId
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
+    <form onSubmit={onSubmit} className="surface grid gap-3 rounded-2xl p-4 sm:p-5">
       <div className="grid gap-1.5">
         <Label htmlFor={`ticket-reply-${ticketId}`}>Balas tiket</Label>
         <Textarea
@@ -199,7 +199,7 @@ export function TicketReplyForm({ ticketId, userId }: { ticketId: string; userId
         />
       </div>
       <ErrorNote text={error} />
-      <Button type="submit" size="lg" className="justify-self-start" disabled={pending}>
+      <Button type="submit" size="lg" className="justify-self-start max-sm:w-full" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
         {pending ? "Mengirim…" : "Kirim balasan"}
       </Button>

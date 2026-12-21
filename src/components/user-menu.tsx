@@ -32,12 +32,12 @@ export function UserMenu({ user, variant = "icon", className }: { user: MenuUser
       <DropdownMenuTrigger
         className={cn(
           "rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          sidebar && "flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted data-[state=open]:bg-muted",
+          sidebar && "flex min-h-14 w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-muted data-[state=open]:bg-muted",
           className,
         )}
         aria-label={sidebar ? undefined : `Menu akun ${user.name}`}
       >
-        <UserAvatar name={user.name} src={user.avatarUrl} preset={user.avatarPreset} size={sidebar ? "lg" : "default"} className={sidebar ? undefined : "size-9"} />
+        <UserAvatar name={user.name} src={user.avatarUrl} preset={user.avatarPreset} size={sidebar ? "lg" : "default"} className={sidebar ? undefined : "size-10"} />
         {sidebar ? (
           <>
             <span className="grid min-w-0 flex-1 leading-tight">

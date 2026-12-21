@@ -34,18 +34,35 @@ export default async function AdminTicketsPage() {
   return (
     <div className="grid gap-4">
       <PageHeader
+        eyebrow="Ruang pengelola"
         title="Tiket bantuan"
         description="Tiket dari pengguna beserta permintaan perubahan target/taktik. Balas lewat halaman detail; subjek dan pesan didekripsi hanya di server untuk keperluan balasan."
       />
       {error ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm leading-relaxed text-destructive">
           {migrationMissing
             ? "Fitur tiket belum tersedia. Jalankan migrasi terbaru di Supabase."
             : "Daftar tiket gagal dimuat. Coba muat ulang halaman."}
         </p>
       ) : null}
       {tickets.length ? (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <>
+        <ul className="grid gap-2 sm:hidden">
+          {tickets.map((t) => (
+            <li key={t.id}>
+              <Link href={`/admin/tiket/${t.id}`} className="surface surface-hover grid gap-2.5 rounded-2xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+                <p className="font-semibold leading-snug text-pretty text-primary">{t.subject || "(tanpa subjek)"}</p>
+                <p className="text-xs break-all text-muted-foreground">{t.email}</p>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="rounded-full border border-border bg-muted/50 px-2.5 py-1 font-medium">{ticketPriorityLabel(t.priority)}</span>
+                  <span className="rounded-full border border-border bg-card px-2.5 py-1 font-medium">{ticketStatusLabel(t.status)}</span>
+                  <span className="ml-auto text-muted-foreground">{dateTime(t.updated_at)}</span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="surface hidden overflow-x-auto rounded-2xl sm:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -75,8 +92,9 @@ export default async function AdminTicketsPage() {
             </TableBody>
           </Table>
         </div>
+        </>
       ) : !error ? (
-        <p className="flex items-center gap-2 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">
           <LifeBuoy className="size-4" aria-hidden /> Belum ada tiket dari pengguna.
         </p>
       ) : null}

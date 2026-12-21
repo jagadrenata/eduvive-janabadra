@@ -66,15 +66,19 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   const migrationMissing = error?.code === "42P01" || error?.code === "PGRST205" || error?.code === "PGRST202";
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-7">
       <PageHeader
+        eyebrow="Bantuan"
         title="Tiket bantuan"
         description="Kirim tiket jika ada kendala atau ingin mengajukan perubahan target/taktik setelah siklus dimulai. Admin akan membalas di halaman tiket."
       />
 
       <section className="grid gap-3" aria-labelledby="buat-tiket">
-        <h2 id="buat-tiket" className="flex items-center gap-2 text-lg font-semibold">
-          <LifeBuoy className="size-5 text-primary" aria-hidden /> Buat tiket baru
+        <h2 id="buat-tiket" className="section-title flex items-center gap-2.5 text-lg">
+          <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+            <LifeBuoy className="size-4" aria-hidden />
+          </span>
+          Buat tiket baru
         </h2>
         <TicketCreateForm
           key={`${initialSubject}-${initialPriority}-${contextLabel ?? ""}`}
@@ -86,15 +90,33 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section className="grid gap-3" aria-labelledby="daftar-tiket">
-        <h2 id="daftar-tiket" className="flex items-center gap-2 text-lg font-semibold">
-          <MessageSquare className="size-5 text-primary" aria-hidden /> Tiket kamu
+        <h2 id="daftar-tiket" className="section-title flex items-center gap-2.5 text-lg">
+          <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+            <MessageSquare className="size-4" aria-hidden />
+          </span>
+          Tiket kamu
         </h2>
         {migrationMissing ? (
-          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-3.5 text-sm text-destructive">
             Fitur tiket belum tersedia. Jalankan migrasi terbaru di Supabase.
           </p>
         ) : tickets.length ? (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <>
+          <ul className="grid gap-2 sm:hidden">
+            {tickets.map((t) => (
+              <li key={t.id}>
+                <Link href={`/tiket/${t.id}`} className="surface surface-hover grid gap-2.5 rounded-2xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+                  <p className="font-semibold leading-snug text-pretty text-primary">{t.subject || "(tanpa subjek)"}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="rounded-full border border-border bg-muted/50 px-2.5 py-1 font-medium">{ticketPriorityLabel(t.priority)}</span>
+                    <span className="rounded-full border border-border bg-card px-2.5 py-1 font-medium">{ticketStatusLabel(t.status)}</span>
+                    <span className="ml-auto text-muted-foreground">{dateTime(t.updated_at)}</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="surface hidden overflow-x-auto rounded-2xl sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -120,9 +142,10 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
               </TableBody>
             </Table>
           </div>
+          </>
         ) : (
-          <p className="flex items-center gap-2 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-            <Paperclip className="size-4" aria-hidden /> Belum ada tiket. Tiket yang kamu kirim akan muncul di sini.
+          <p className="flex items-center gap-2 rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+            <Paperclip className="size-4 shrink-0" aria-hidden /> Belum ada tiket. Tiket yang kamu kirim akan muncul di sini.
           </p>
         )}
       </section>

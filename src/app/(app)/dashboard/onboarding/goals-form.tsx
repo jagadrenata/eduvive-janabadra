@@ -122,7 +122,7 @@ export function GoalsForm({
 
   return (
     <WizardForm action={saveGoalsAndTactics} payload={payload} backHref="/dashboard?langkah=kepemilikan">
-      <div className="sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-card px-4 py-3 text-sm">
+      <div className="surface sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl px-4 py-3 text-sm">
         <span>
           Rencana ini menghasilkan <strong className="tabular">{perWeek}</strong> item per minggu (rata-rata{" "}
           <strong className="tabular">{perDay.toLocaleString("id-ID")}</strong> per hari)
@@ -136,7 +136,7 @@ export function GoalsForm({
       </div>
 
       {goals.length > 3 ? (
-        <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           Buku menyarankan 2–3 target agar fokus. Kamu punya {goals.length} target. Boleh lanjut, tapi pertimbangkan menggabungkan atau menunda sebagian.
         </p>
@@ -146,20 +146,21 @@ export function GoalsForm({
         {goals.map((g, i) => {
           const ownTactics = tactics.filter((t) => t.goal_id === g.id);
           return (
-            <li key={g.id} className="grid gap-5 rounded-xl border bg-card p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-semibold">Target {i + 1}</h2>
-                <div className="flex gap-1">
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => moveGoal(i, -1)} disabled={i === 0} aria-label={`Naikkan prioritas target ${i + 1}`}>
+            <li key={g.id} className="surface grid gap-5 rounded-2xl p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+                <h2 className="section-title text-lg">Target {i + 1}</h2>
+                <div className="flex gap-0.5">
+                  <Button type="button" variant="ghost" size="icon" onClick={() => moveGoal(i, -1)} disabled={i === 0} aria-label={`Naikkan prioritas target ${i + 1}`}>
                     <ArrowUp aria-hidden />
                   </Button>
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => moveGoal(i, 1)} disabled={i === goals.length - 1} aria-label={`Turunkan prioritas target ${i + 1}`}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => moveGoal(i, 1)} disabled={i === goals.length - 1} aria-label={`Turunkan prioritas target ${i + 1}`}>
                     <ArrowDown aria-hidden />
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => removeGoal(g.id)}
                     disabled={goals.length === 1}
                     aria-label={`Hapus target ${i + 1}`}
@@ -192,8 +193,8 @@ export function GoalsForm({
               </div>
 
               <fieldset className="grid gap-1.5">
-                <legend className="text-sm font-medium">Indikator terukur (opsional)</legend>
-                <div className="grid grid-cols-3 gap-2">
+                <legend className="text-sm font-semibold">Indikator terukur (opsional)</legend>
+                <div className="grid gap-2 sm:grid-cols-3">
                   <div className="grid gap-1">
                     <Label htmlFor={`start-${g.id}`} className="text-xs font-normal text-muted-foreground">
                       Nilai awal
@@ -226,11 +227,11 @@ export function GoalsForm({
                 </div>
               </div>
 
-              <div className="grid gap-3 border-t pt-4">
-                <h3 className="text-sm font-semibold">Taktik dan jadwal pelaksanaan</h3>
+              <div className="grid gap-3 border-t border-border pt-4">
+                <h3 className="text-base font-semibold">Taktik dan jadwal pelaksanaan</h3>
                 <ol className="grid gap-3">
                   {ownTactics.map((t, ti) => (
-                    <li key={t.id} className="grid gap-4 rounded-lg border bg-muted/20 p-3.5">
+                    <li key={t.id} className="grid gap-4 rounded-xl border border-border bg-muted/25 p-3.5">
                       <div className="flex items-start gap-2">
                         <div className="grid flex-1 gap-1.5">
                           <Label htmlFor={`tactic-title-${t.id}`}>Taktik {ti + 1}</Label>
@@ -245,7 +246,7 @@ export function GoalsForm({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="mt-6"
+                          className="mt-6 text-destructive hover:bg-destructive/10 hover:text-destructive"
                           onClick={() => setTactics((ts) => ts.filter((x) => x.id !== t.id))}
                           disabled={ownTactics.length === 1}
                           aria-label={`Hapus taktik ${ti + 1}`}
@@ -261,7 +262,7 @@ export function GoalsForm({
                             <label
                               key={s.value}
                               className={cn(
-                                "flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                                "flex min-h-11 cursor-pointer items-center rounded-xl border px-3.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40 md:min-h-10",
                                 t.schedule_type === s.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
                               )}
                             >
@@ -286,7 +287,7 @@ export function GoalsForm({
                                 <label
                                   key={day}
                                   className={cn(
-                                    "grid size-10 cursor-pointer place-items-center rounded-md border text-xs font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                                    "grid size-11 cursor-pointer place-items-center rounded-xl border border-border bg-card text-xs font-semibold transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40",
                                     on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
                                   )}
                                 >
@@ -305,11 +306,11 @@ export function GoalsForm({
                         ) : null}
 
                         {t.schedule_type === "due_week" ? (
-                          <div className="flex items-center gap-2 text-sm">
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
                             <Label htmlFor={`due-${t.id}`}>Selesai paling lambat minggu ke</Label>
                             <select
                               id={`due-${t.id}`}
-                              className={cn(fieldClass, "w-20")}
+                              className={cn(fieldClass, "w-24")}
                               value={t.due_week ?? 4}
                               onChange={(e) => updateTactic(t.id, { due_week: Number(e.target.value) })}
                             >
@@ -331,7 +332,7 @@ export function GoalsForm({
                               key={ev.value}
                               title={ev.hint}
                               className={cn(
-                                "flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                                "flex min-h-11 cursor-pointer items-center rounded-xl border px-3.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40 md:min-h-10",
                                 t.evidence_type === ev.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
                               )}
                             >
@@ -366,7 +367,7 @@ export function GoalsForm({
                     </li>
                   ))}
                 </ol>
-                <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setTactics((ts) => [...ts, blankTactic(g.id)])}>
+                <Button type="button" variant="outline" size="sm" className="justify-self-start max-sm:h-10" onClick={() => setTactics((ts) => [...ts, blankTactic(g.id)])}>
                   <Plus aria-hidden /> Tambah taktik untuk target ini
                 </Button>
               </div>
@@ -375,7 +376,7 @@ export function GoalsForm({
         })}
       </ol>
 
-      <Button type="button" variant="outline" size="lg" className="justify-self-start" onClick={addGoal}>
+      <Button type="button" variant="outline" size="lg" className="justify-self-start max-sm:w-full" onClick={addGoal}>
         <Plus aria-hidden /> Tambah target
       </Button>
     </WizardForm>

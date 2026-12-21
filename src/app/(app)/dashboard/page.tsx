@@ -31,10 +31,10 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 function Stat({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
-    <div className="grid content-start gap-1.5 rounded-xl border bg-card p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <div className="text-2xl font-semibold tabular">{children}</div>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    <div className="surface grid content-start gap-1.5 rounded-2xl p-4">
+      <p className="text-[11px] font-semibold tracking-[0.07em] text-muted-foreground uppercase">{label}</p>
+      <div className="text-2xl font-bold tracking-[-0.03em] tabular">{children}</div>
+      {hint ? <p className="text-xs leading-snug text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -158,18 +158,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       : `Dua belas minggu selesai. Ini minggu ke-13: tinjau hasil dan rencanakan siklus berikutnya.${isPreview ? " · mode pratinjau" : ""}`;
 
   return (
-    <div className="grid gap-8">
-      <PageHeader title={inCycle ? `Minggu ${week} dari ${WEEKS}` : week < 1 ? "Siklus belum dimulai" : "Minggu ke-13"} description={description}>
-        <div className="flex flex-wrap gap-2">
+    <div className="grid gap-7">
+      <PageHeader
+        eyebrow={isPreview ? "Mode pratinjau" : "Dashboard"}
+        title={inCycle ? `Minggu ${week} dari ${WEEKS}` : week < 1 ? "Siklus belum dimulai" : "Minggu ke-13"}
+        description={description}
+      >
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {needsReview && !isPreview ? (
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="max-sm:flex-1">
               <Link href={`/skor?minggu=${pendingReview}#refleksi`}>
                 <NotebookPen aria-hidden /> Tulis refleksi minggu {pendingReview}
               </Link>
             </Button>
           ) : null}
           {inCycle ? (
-            <Button asChild variant={isPreview ? "outline" : "default"}>
+            <Button asChild variant={isPreview ? "outline" : "default"} className="max-sm:flex-1">
               <Link href="/hari-ini">
                 <CalendarCheck aria-hidden /> {isPreview ? "Lihat pratinjau checklist" : "Isi checklist hari ini"}
               </Link>
@@ -179,12 +183,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       </PageHeader>
 
       {isPreview ? (
-        <section className="grid gap-4 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-5" aria-labelledby="pembayaran-taruhan">
-          <div className="grid gap-1">
-            <h2 id="pembayaran-taruhan" className="flex items-center gap-2 font-semibold">
-              <Wallet className="size-5 text-primary" aria-hidden /> Pembayaran taruhan
+        <section className="surface grid gap-4 rounded-2xl border-primary/30 p-4 sm:p-5" aria-labelledby="pembayaran-taruhan">
+          <div className="grid gap-1.5">
+            <h2 id="pembayaran-taruhan" className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em]">
+              <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Wallet className="size-4" aria-hidden />
+              </span>
+              Pembayaran taruhan
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Surat komitmen sudah ditandatangani. Selesaikan setoran taruhan minimal Rp90.000 agar siklus 12 minggu aktif mulai{" "}
               {formatDate(start, true)}. Taruhan bukan perjudian: nilainya hangus sesuai taktik yang tidak dieksekusi lalu dibagikan ke pengguna lain.
             </p>
@@ -192,7 +199,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           {payment?.status === "pending" ? (
             <WaitingPanel amount={Number(payment.amount)} orderId={payment.midtrans_order_id ?? "–"} redirectUrl={payment.redirect_url} />
           ) : payment?.status === "paid" ? (
-            <p role="status" className="rounded-lg border bg-card p-3 text-sm">
+            <p role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm leading-relaxed">
               Pembayaran sudah diterima Midtrans. Siklus akan aktif otomatis setelah verifikasi selesai; muat ulang halaman ini.
             </p>
           ) : (
@@ -202,7 +209,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       ) : null}
 
       {isPreview ? (
-        <p role="status" className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p role="status" className="flex items-start gap-2.5 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <Lock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <span>
             Mode pratinjau: kamu bisa melihat dashboard dan checklist, tetapi pencatatan taktik, refleksi, mutasi metrik, dan tindakan lain dinonaktifkan
@@ -212,149 +219,96 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       ) : null}
 
       {mulai ? (
-        <p role="status" className="flex items-start gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
+        <p role="status" className="flex items-start gap-2.5 rounded-2xl border border-success/40 bg-success/10 p-3.5 text-sm leading-relaxed">
           <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-          {isPreview
-            ? `Komitmen tersimpan untuk siklus mulai ${formatDate(start, true)}. Selesaikan pembayaran taruhan untuk mengaktifkan siklus.`
-            : `Komitmen tersimpan. Siklus 12 minggumu aktif mulai ${formatDate(start, true)}.`}
+          <span>
+            {isPreview
+              ? `Komitmen tersimpan untuk siklus mulai ${formatDate(start, true)}. Selesaikan pembayaran taruhan untuk mengaktifkan siklus.`
+              : `Komitmen tersimpan. Siklus 12 minggumu aktif mulai ${formatDate(start, true)}.`}
+          </span>
         </p>
       ) : null}
 
       {showReviewReminder ? (
-        <section role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/50 bg-warning/10 p-4" aria-label="Pengingat evaluasi mingguan">
-          <div className="flex items-start gap-2">
+        <section role="status" className="flex flex-col items-start gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between" aria-label="Pengingat evaluasi mingguan">
+          <div className="flex items-start gap-2.5">
             <NotebookPen className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
             <div className="grid gap-0.5 text-sm">
-              <p className="font-medium">Pengingat evaluasi mingguan (format PPM)</p>
-              <p className="text-muted-foreground">
+              <p className="font-semibold">Pengingat evaluasi mingguan (format PPM)</p>
+              <p className="leading-relaxed text-muted-foreground">
                 Tenggat hari {reflectionDayLabel}. Refleksi minggu {pendingReview} belum terisi; luangkan beberapa menit untuk menulis laporan individual, niat, dan teknik yang sukses.
               </p>
             </div>
           </div>
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="max-sm:w-full">
             <Link href={`/skor?minggu=${pendingReview}#refleksi`}>Tulis refleksi</Link>
           </Button>
         </section>
       ) : null}
 
-      {/* (a) Saldo pertaruhan tersisa dan jumlah peserta (PRD F15.9, F16.2). */}
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="saldo">
+      {/* Taktik hari ini: aksi utama, ditempatkan paling atas agar mudah dijangkau satu tangan. */}
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="taktik-hari-ini">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="grid gap-1">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Wallet className="size-3.5" aria-hidden /> Saldo pertaruhan tersisa
-            </p>
-            <p className="text-3xl font-semibold tabular">{rupiah(wallet.balance)}</p>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Users className="size-3.5" aria-hidden /> {participants} peserta taruhan aktif
-            </p>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/dompet">Buka dompet dan mutasi</Link>
-          </Button>
-        </div>
-        {wallet.entries.length ? (
-          <details className="rounded-lg border bg-background/50 p-3 text-sm">
-            <summary className="cursor-pointer font-medium">Lihat mutasi terbaru</summary>
-            <ul className="mt-2 grid gap-1.5">
-              {wallet.entries.slice(0, 3).map((entry) => (
-                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {ENTRY_LABEL[entry.entry_type] ?? entry.entry_type}{" "}
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(entry.created_at).toLocaleDateString("id-ID", { dateStyle: "medium" })}
-                    </span>
-                  </span>
-                  <span className={cn("tabular font-medium", entry.amount > 0 ? "text-success" : "text-destructive")}>
-                    {entry.amount > 0 ? "+" : "−"}
-                    {rupiah(Math.abs(entry.amount))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <Link href="/dompet#mutasi" className="mt-2 inline-block text-xs text-primary underline-offset-4 hover:underline">
-              Lihat semua mutasi dan detailnya
-            </Link>
-          </details>
-        ) : (
-          <p className="text-sm text-muted-foreground">Belum ada mutasi. Setoran taruhan yang lunas akan tercatat di buku besar dompet.</p>
-        )}
-      </section>
-
-      {!isPreview ? (
-        <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="tambah-taruhan-dashboard">
-          <div className="grid gap-1">
-            <h2 id="tambah-taruhan-dashboard" className="flex items-center gap-2 font-semibold">
-              <Wallet className="size-4 text-primary" aria-hidden /> Tambah taruhan
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Tambahan taruhan yang dibayar hari ini berlaku mulai minggu ke-{topupEffectiveWeek ?? "-"} dan dibagi rata sampai minggu ke-12. Rincian
-              mutasi dan penarikan tetap tersedia di halaman Dompet.
-            </p>
-          </div>
-          <StakeTopupPanel effectiveWeek={topupEffectiveWeek} pending={pendingTopup} history={topups} />
-          <div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/dompet">Buka dompet dan mutasi</Link>
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
-      {/* (b) 3 taktik teratas hari ini + "dan lihat N lainnya". */}
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="taktik-hari-ini">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="grid gap-0.5">
-            <h2 id="taktik-hari-ini" className="font-semibold">
+            <h2 id="taktik-hari-ini" className="section-title text-lg">
               Taktik yang harus diselesaikan hari ini
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
               Diurutkan dari jam penyelesaian yang dipelajari, lalu jam mulai taktik, lalu prioritas target. {todayDone}/{todayItems.length} selesai.
             </p>
           </div>
-          {inCycle ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/hari-ini">
-                <CalendarCheck aria-hidden /> Buka checklist
-              </Link>
-            </Button>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {inCycle ? (
+              <span className="rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-semibold tabular">
+                {todayDone}/{todayItems.length}
+              </span>
+            ) : null}
+            {inCycle ? (
+              <Button asChild variant="outline" size="sm" className="max-sm:h-10">
+                <Link href="/hari-ini">
+                  <CalendarCheck aria-hidden /> Buka checklist
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
         {inCycle ? (
           sortedToday.length ? (
             <TodayTopTactics items={sortedToday} />
           ) : (
-            <p className="text-sm text-muted-foreground">Tidak ada taktik terjadwal hari ini.</p>
+            <p className="rounded-xl border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">Tidak ada taktik terjadwal hari ini.</p>
           )
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-muted/25 p-4 text-sm text-muted-foreground">
             {week < 1 ? `Siklus dimulai ${formatDate(start, true)}.` : "Dua belas minggu selesai. Tidak ada taktik terjadwal."}
           </p>
         )}
       </section>
 
-      {/* (c) Kata motivasi harian dari daftar kurasi internal. */}
-      {quote ? (
-        <section className="flex items-start gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-label="Kata motivasi harian">
-          <Quote className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-          <div className="grid gap-1">
-            <p className="text-xs font-medium text-muted-foreground">Kata motivasi hari ini</p>
-            <p className="text-base font-medium">{quote}</p>
-            <Link href="/pengaturan/tampilan" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
-              Bisa dimatikan di Pengaturan tampilan
-            </Link>
-          </div>
-        </section>
-      ) : null}
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4" aria-label="Ringkasan">
+        <Stat label="Hari ini" hint={todayItems.length ? `${Math.round((todayDone / todayItems.length) * 100)}% selesai` : "Tidak ada taktik hari ini"}>
+          {todayDone}/{todayItems.length}
+        </Stat>
+        <Stat label="Skor minggu ini" hint={thisWeek?.planned ? `${thisWeek.completed} dari ${thisWeek.planned} item sampai hari ini` : undefined}>
+          {thisWeek?.score !== null && thisWeek?.score !== undefined ? <ScoreBadge score={thisWeek.score} className="text-sm" /> : "–"}
+        </Stat>
+        <Stat label="Rata-rata" hint={`${finishedWeeks.length} minggu selesai dihitung`}>
+          {average(finishedWeeks) ?? "–"}
+          {average(finishedWeeks) !== null ? "%" : ""}
+        </Stat>
+        <Stat label="Streak ≥ 85%" hint="Hari berturut-turut">
+          {inCycle || week > WEEKS ? streak(plan.tactics, logs, start, today < start ? start : today) : 0} hari
+        </Stat>
+      </section>
 
-      {/* (d) Visi 12 minggu dalam bentuk list. */}
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="visi-ringkas">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="visi-ringkas" className="font-semibold">
+      {/* Visi 12 minggu dalam bentuk list. */}
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="visi-ringkas">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="visi-ringkas" className="section-title text-lg">
             Visi 12 minggu
           </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm">
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+            <Button asChild variant="outline" size="sm" className="max-sm:h-10 max-sm:flex-1">
               <Link href="/rencana/visi">
                 <Network aria-hidden /> Peta visi
               </Link>
@@ -366,30 +320,47 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             />
           </div>
         </div>
-        <ul className="grid gap-2 text-sm">
+        <ul className="grid gap-2">
           {plan.visions.map((v) => (
-            <li key={v.id}>
-              <span className="font-medium">{v.area}:</span> {v.twelve_week_text}
+            <li key={v.id} className="rounded-xl border border-border bg-background/60 p-3.5 text-sm leading-relaxed">
+              <span className="mb-0.5 block text-[11px] font-semibold tracking-[0.07em] text-primary uppercase">{v.area}</span>
+              <span className="text-pretty">{v.twelve_week_text}</span>
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted-foreground">
-          Dibuka {viewsThisWeek ?? 0} kali minggu ini · rencanamu {cycle.vision_review_frequency === "weekly" ? "setiap minggu" : "setiap hari"}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>Dibuka {viewsThisWeek ?? 0} kali minggu ini</span>
+          <span aria-hidden>·</span>
+          <span>rencanamu {cycle.vision_review_frequency === "weekly" ? "setiap minggu" : "setiap hari"}</span>
         </p>
       </section>
 
+      {/* (c) Kata motivasi harian dari daftar kurasi internal. */}
+      {quote ? (
+        <section className="surface flex items-start gap-3 rounded-2xl p-4 sm:items-center sm:p-5" aria-label="Kata motivasi harian">
+          <Quote className="mt-0.5 size-5 shrink-0 text-primary sm:mt-0" aria-hidden />
+          <div className="grid gap-1">
+            <p className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Kata motivasi hari ini</p>
+            <p className="text-[0.9375rem] font-medium leading-relaxed text-pretty">{quote}</p>
+            <Link href="/pengaturan/tampilan" className="w-fit text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+              Bisa dimatikan di Pengaturan tampilan
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
       {/* (e) Kotak hijau gaya GitHub commit, 12 minggu × 7 hari. */}
-      <section className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="kotak-hijau">
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="kotak-hijau">
         <div className="grid gap-1">
-          <h2 id="kotak-hijau" className="font-semibold">
+          <h2 id="kotak-hijau" className="section-title text-lg">
             Kotak hijau 12 minggu
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Kotak suatu hari terisi saat kamu menekan tombol OK pada modal harian. Warna mengikuti waktu menekan: 02.00–09.00 hijau banget, 09.00–12.00 hijau, 12.00–02.00 hari berikutnya hijau muda. Tanpa menekan OK, kotak hari tersebut tetap abu-abu pudar.
           </p>
         </div>
-        <div className="overflow-x-auto pb-1">
-          <ol className="flex min-w-max gap-1" aria-label="Kalender kotak hijau 12 minggu">
+        <div className="scrollbar-subtle overflow-x-auto pb-1">
+          <ol className="flex min-w-max gap-1.5" aria-label="Kalender kotak hijau 12 minggu">
             {greenWeeks.map((w) => (
               <li key={w.week} className="grid gap-1">
                 <span className="sr-only">Minggu {w.week}</span>
@@ -403,11 +374,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                         title={label}
                         aria-label={label}
                         className={cn(
-                          "size-3.5 rounded-sm border sm:size-4",
+                          "size-4 rounded-[5px] border sm:size-[1.15rem]",
                           cell.future
-                            ? "border-dashed bg-transparent"
+                            ? "border-dashed border-border/80 bg-transparent"
                             : cell.level === 0
-                              ? "border-border bg-muted/50"
+                              ? "border-border bg-muted/60"
                               : cell.level === 1
                                 ? "border-success/40 bg-success/30"
                                 : cell.level === 2
@@ -424,98 +395,54 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-3 rounded-sm border border-border bg-muted/50" /> Abu-abu (belum diisi)
+            <span aria-hidden className="size-3 rounded-[4px] border border-border bg-muted/60" /> Abu-abu (belum diisi)
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-3 rounded-sm border border-success/40 bg-success/30" /> Hijau muda (12.00–02.00 hari berikutnya)
+            <span aria-hidden className="size-3 rounded-[4px] border border-success/40 bg-success/30" /> Hijau muda (12.00–02.00)
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-3 rounded-sm border border-success/60 bg-success/60" /> Hijau (09.00–12.00)
+            <span aria-hidden className="size-3 rounded-[4px] border border-success/60 bg-success/60" /> Hijau (09.00–12.00)
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-3 rounded-sm border border-success bg-success" /> Hijau banget (02.00–09.00)
+            <span aria-hidden className="size-3 rounded-[4px] border border-success bg-success" /> Hijau banget (02.00–09.00)
           </span>
         </div>
 
         {habitTop.length ? (
-          <div className="grid gap-2 border-t pt-4">
-            <h3 className="flex items-center gap-2 text-sm font-medium">
+          <div className="grid gap-2.5 border-t border-border pt-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
               <Flame className="size-4 text-primary" aria-hidden /> Pola kebiasaanmu (mulai minggu ke-2)
             </h3>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Rata-rata jam penyelesaian per taktik dari log 4 minggu terakhir. Analisis statistik deterministik dari datamu sendiri, bukan AI generatif.
             </p>
             <ul className="grid gap-2 sm:grid-cols-3">
               {habitTop.map((h, i) => (
-                <li key={h.id} className="rounded-lg border bg-background/50 p-3 text-sm">
+                <li key={h.id} className="rounded-xl border border-border bg-background/60 p-3 text-sm">
                   <p className="text-xs text-muted-foreground">
                     #{i + 1} · {h.goal}
                   </p>
-                  <p className="font-medium">{h.title}</p>
+                  <p className="font-medium leading-snug">{h.title}</p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Clock className="size-3" aria-hidden /> Biasanya selesai sekitar <strong className="text-foreground tabular">{formatClock(h.minutes)}</strong>
+                    <Clock className="size-3 shrink-0" aria-hidden /> Biasanya selesai sekitar <strong className="text-foreground tabular">{formatClock(h.minutes)}</strong>
                   </p>
                 </li>
               ))}
             </ul>
           </div>
         ) : inCycle && week < 2 ? (
-          <p className="border-t pt-4 text-xs text-muted-foreground">
+          <p className="border-t border-border pt-4 text-xs text-muted-foreground">
             Pemetaan kebiasaan mulai muncul di minggu ke-2 setelah ada data jam penyelesaian taktik.
           </p>
         ) : null}
       </section>
 
-      {/* Pertemuan pertanggungjawaban mingguan opsional (PRD F16.8). */}
-      {cycle.partner_name ? (
-        <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="pertemuan">
-          <div className="flex items-start gap-2">
-            <Handshake className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-            <div className="grid gap-1">
-              <h2 id="pertemuan" className="font-semibold">
-                Pertemuan pertanggungjawaban mingguan
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Partner: {cycle.partner_name}. Opsional: atur pertemuan santai untuk sharing, saling menguatkan, dan mengingatkan target 12 minggu.
-              </p>
-            </div>
-          </div>
-          {cycle.meeting_schedule ? <p className="whitespace-pre-line rounded-lg bg-muted/50 p-3 text-sm">{cycle.meeting_schedule}</p> : null}
-          {cycle.meeting_link ? (
-            <Button asChild variant="outline" size="sm" className="justify-self-start">
-              <a href={cycle.meeting_link} target="_blank" rel="noreferrer">
-                <ExternalLink aria-hidden /> Buka tautan pertemuan
-              </a>
-            </Button>
-          ) : null}
-          {!isPreview ? <MeetingNoteForm initialSchedule={cycle.meeting_schedule ?? ""} initialLink={cycle.meeting_link ?? ""} /> : null}
-        </section>
-      ) : null}
-
-      <Recommendations insights={recs.insights.slice(0, 3)} caption="Disusun dari pola kebiasaanmu 4 minggu terakhir" />
-
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan">
-        <Stat label="Hari ini" hint={todayItems.length ? `${Math.round((todayDone / todayItems.length) * 100)}% selesai` : "Tidak ada taktik hari ini"}>
-          {todayDone}/{todayItems.length}
-        </Stat>
-        <Stat label="Skor minggu ini" hint={thisWeek?.planned ? `${thisWeek.completed} dari ${thisWeek.planned} item sampai hari ini` : undefined}>
-          {thisWeek?.score !== null && thisWeek?.score !== undefined ? <ScoreBadge score={thisWeek.score} className="text-sm" /> : "–"}
-        </Stat>
-        <Stat label="Rata-rata minggu selesai" hint={`${finishedWeeks.length} minggu dihitung`}>
-          {average(finishedWeeks) ?? "–"}
-          {average(finishedWeeks) !== null ? "%" : ""}
-        </Stat>
-        <Stat label="Streak ≥ 85%" hint="Hari berturut-turut">
-          {inCycle || week > WEEKS ? streak(plan.tactics, logs, start, today < start ? start : today) : 0} hari
-        </Stat>
-      </section>
-
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="grafik">
+      <section className="surface grid gap-3 rounded-2xl p-4 sm:p-5" aria-labelledby="grafik">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="grafik" className="font-semibold">
+          <h2 id="grafik" className="section-title text-lg">
             Skor eksekusi mingguan
           </h2>
-          <Link href="/skor" className="text-sm text-primary underline-offset-4 hover:underline">
+          <Link href="/skor" className="inline-flex min-h-9 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">
             Detail skor
           </Link>
         </div>
@@ -524,18 +451,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       <section className="grid content-start gap-3" aria-labelledby="target">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="target" className="font-semibold">
+          <h2 id="target" className="section-title text-lg">
             Target 12 minggu
           </h2>
-          <div className="flex gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href="/cetak">
-                <CalendarCheck aria-hidden /> Cetak lembar eksekusi
-              </Link>
-            </Button>
-          </div>
+          <Button asChild variant="outline" size="sm" className="max-sm:h-10">
+            <Link href="/cetak">
+              <CalendarCheck aria-hidden /> Cetak lembar eksekusi
+            </Link>
+          </Button>
         </div>
-        <ul className="grid gap-3">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {plan.goals.map((g) => {
             const own = plan.tactics.filter((t) => t.goal_id === g.id);
             const ws = inCycle ? weekScore(own, logs, start, week, today) : null;
@@ -543,22 +468,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             const span = hasMetric ? (g.metric_target ?? 0) - (g.metric_start ?? 0) : 0;
             const progress = hasMetric && span !== 0 ? Math.max(0, Math.min(100, (((g.metric_current ?? g.metric_start ?? 0) - (g.metric_start ?? 0)) / span) * 100)) : null;
             return (
-              <li key={g.id} className="grid gap-3 rounded-xl border bg-card p-4">
+              <li key={g.id} className="surface grid content-start gap-3 rounded-2xl p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-medium">{g.title}</h3>
+                  <div className="grid gap-0.5">
+                    <h3 className="font-semibold leading-snug text-pretty">{g.title}</h3>
                     <p className="text-xs text-muted-foreground">{own.length} taktik</p>
                   </div>
                   {ws ? <ScoreBadge score={ws.score} /> : null}
                 </div>
                 {hasMetric ? (
-                  <div className="grid gap-3">
-                    <div className="grid gap-1">
-                      <div className="flex justify-between text-xs text-muted-foreground">
+                  <div className="grid gap-3 border-t border-border/70 pt-3">
+                    <div className="grid gap-1.5">
+                      <div className="flex justify-between gap-2 text-xs text-muted-foreground">
                         <span className="tabular">
                           {(g.metric_current ?? g.metric_start ?? 0).toLocaleString("id-ID")} / {g.metric_target?.toLocaleString("id-ID")} {g.metric_unit}
                         </span>
-                        <span className="tabular">{progress !== null ? `${Math.round(progress)}%` : ""}</span>
+                        <span className="font-semibold text-foreground tabular">{progress !== null ? `${Math.round(progress)}%` : ""}</span>
                       </div>
                       {progress !== null ? <Progress value={progress} aria-label={`Kemajuan ${g.title}`} /> : null}
                     </div>
@@ -570,6 +495,106 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           })}
         </ul>
       </section>
+
+      {/* Pertemuan pertanggungjawaban mingguan opsional (PRD F16.8). */}
+      {cycle.partner_name ? (
+        <section className="surface grid gap-3 rounded-2xl p-4 sm:p-5" aria-labelledby="pertemuan">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              <Handshake className="size-4" aria-hidden />
+            </span>
+            <div className="grid gap-1">
+              <h2 id="pertemuan" className="section-title text-lg">
+                Pertemuan pertanggungjawaban mingguan
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Partner: {cycle.partner_name}. Opsional: atur pertemuan santai untuk sharing, saling menguatkan, dan mengingatkan target 12 minggu.
+              </p>
+            </div>
+          </div>
+          {cycle.meeting_schedule ? <p className="whitespace-pre-line rounded-xl border border-border bg-muted/30 p-3 text-sm leading-relaxed">{cycle.meeting_schedule}</p> : null}
+          {cycle.meeting_link ? (
+            <Button asChild variant="outline" size="sm" className="justify-self-start max-sm:h-10">
+              <a href={cycle.meeting_link} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden /> Buka tautan pertemuan
+              </a>
+            </Button>
+          ) : null}
+          {!isPreview ? <MeetingNoteForm initialSchedule={cycle.meeting_schedule ?? ""} initialLink={cycle.meeting_link ?? ""} /> : null}
+        </section>
+      ) : null}
+
+      <Recommendations insights={recs.insights.slice(0, 3)} caption="Disusun dari pola kebiasaanmu 4 minggu terakhir" />
+
+      {/* (a) Saldo pertaruhan tersisa dan jumlah peserta (PRD F15.9, F16.2). */}
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="saldo">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-1">
+            <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+              <Wallet className="size-3.5" aria-hidden /> Saldo pertaruhan tersisa
+            </p>
+            <p className="text-3xl font-bold tracking-[-0.035em] tabular">{rupiah(wallet.balance)}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Users className="size-3.5" aria-hidden /> {participants} peserta taruhan aktif
+            </p>
+          </div>
+          <Button asChild variant="outline" size="sm" className="max-sm:h-10">
+            <Link href="/dompet">Buka dompet dan mutasi</Link>
+          </Button>
+        </div>
+        {wallet.entries.length ? (
+          <details className="group rounded-xl border border-border bg-background/60 p-3.5 text-sm">
+            <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 font-medium">
+              Lihat mutasi terbaru
+              <span className="text-xs font-normal text-muted-foreground group-open:hidden">Buka</span>
+              <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">Tutup</span>
+            </summary>
+            <ul className="mt-3 grid gap-2.5 border-t border-border/70 pt-3">
+              {wallet.entries.slice(0, 3).map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {ENTRY_LABEL[entry.entry_type] ?? entry.entry_type}{" "}
+                    <span className="block text-xs text-muted-foreground sm:inline">
+                      {new Date(entry.created_at).toLocaleDateString("id-ID", { dateStyle: "medium" })}
+                    </span>
+                  </span>
+                  <span className={cn("font-semibold tabular", entry.amount > 0 ? "text-success" : "text-destructive")}>
+                    {entry.amount > 0 ? "+" : "−"}
+                    {rupiah(Math.abs(entry.amount))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link href="/dompet#mutasi" className="mt-3 inline-flex min-h-9 items-center text-xs font-semibold text-primary underline-offset-4 hover:underline">
+              Lihat semua mutasi dan detailnya
+            </Link>
+          </details>
+        ) : (
+          <p className="rounded-xl border border-dashed border-border bg-muted/25 p-3.5 text-sm leading-relaxed text-muted-foreground">
+            Belum ada mutasi. Setoran taruhan yang lunas akan tercatat di buku besar dompet.
+          </p>
+        )}
+      </section>
+
+      {!isPreview ? (
+        <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="tambah-taruhan-dashboard">
+          <div className="grid gap-1">
+            <h2 id="tambah-taruhan-dashboard" className="section-title flex items-center gap-2 text-lg">
+              <Wallet className="size-4 text-primary" aria-hidden /> Tambah taruhan
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Tambahan taruhan yang dibayar hari ini berlaku mulai minggu ke-{topupEffectiveWeek ?? "-"} dan dibagi rata sampai minggu ke-12. Rincian
+              mutasi dan penarikan tetap tersedia di halaman Dompet.
+            </p>
+          </div>
+          <StakeTopupPanel effectiveWeek={topupEffectiveWeek} pending={pendingTopup} history={topups} />
+          <div>
+            <Button asChild variant="outline" size="sm" className="max-sm:h-10">
+              <Link href="/dompet">Buka dompet dan mutasi</Link>
+            </Button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

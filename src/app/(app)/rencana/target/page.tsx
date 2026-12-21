@@ -41,8 +41,9 @@ export default async function PlanTargetsPage() {
   const weeklyStake = stake ? stakeWeeklyAmount(Number(stake.amount), targetWeek) : 0;
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-7">
       <PageHeader
+        eyebrow="Rencana 12 minggu"
         title="Target dan taktik"
         description={`${start ? `Mulai ${formatDate(start, true)}` : "Tanggal mulai belum dipilih"} · ${plan.goals.length} target · ${nextWeekTactics.length} taktik · ${nextWeekLoad} item terjadwal per minggu${isPreview ? " · mode pratinjau" : ""}`}
       >
@@ -68,7 +69,7 @@ export default async function PlanTargetsPage() {
       </PageHeader>
 
       {locked ? (
-        <p className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <span>
             Siklus sudah dimulai, jadi target dan taktik dikunci agar rencana tetap fokus dan tidak berubah di tengah jalan. Jika ada perubahan
@@ -76,7 +77,7 @@ export default async function PlanTargetsPage() {
           </span>
         </p>
       ) : (
-        <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+        <p className="flex items-start gap-2 rounded-2xl border border-border bg-muted/40 p-3.5 text-sm leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <span>
             Kamu dapat membuat, mengedit, dan menghapus target maupun taktik di halaman ini sebelum siklus dimulai. Perubahan taktik diterapkan
@@ -86,7 +87,7 @@ export default async function PlanTargetsPage() {
       )}
 
       {isPreview ? (
-        <p className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <span>Mode pratinjau: rencana bisa dilihat sebelum taruhan aktif. Target dan taktik mengikuti langkah onboarding di Dashboard.</span>
         </p>

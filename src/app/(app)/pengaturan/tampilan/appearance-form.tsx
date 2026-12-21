@@ -47,18 +47,21 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
         save();
       }}
     >
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="warna">
-        <div className="grid gap-1">
-          <h2 id="warna" className="flex items-center gap-2 font-semibold">
-            <Palette className="size-4 text-primary" aria-hidden /> Warna utama
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="warna">
+        <div className="grid gap-1.5">
+          <h2 id="warna" className="section-title flex items-center gap-2.5 text-lg">
+            <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+              <Palette className="size-4" aria-hidden />
+            </span>
+            Warna utama
           </h2>
-          <p className="text-sm text-muted-foreground">Mengganti warna tombol dan aksen. Warna status skor tetap hijau, kuning, dan merah dengan label teks.</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">Mengganti warna tombol dan aksen. Warna status skor tetap hijau, kuning, dan merah dengan label teks.</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {THEMES.map((t) => (
             <label
               key={t.value}
-              className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+              className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
             >
               <input
                 type="radio"
@@ -79,15 +82,15 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="mode">
-        <h2 id="mode" className="font-semibold">
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="mode">
+        <h2 id="mode" className="section-title text-lg">
           Mode terang / gelap
         </h2>
         <div className="grid gap-2 sm:grid-cols-3">
           {MODES.map((m) => (
             <label
               key={m.value}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
             >
               <input
                 type="radio"
@@ -106,16 +109,21 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="ornamen">
-        <h2 id="ornamen" className="flex items-center gap-2 font-semibold">
-          <Sprout className="size-4 text-primary" aria-hidden /> Ornamen hiasan
-        </h2>
-        <p className="text-sm text-muted-foreground">Pola datar berulang dengan kontras rendah, bukan gradasi. Bisa dimatikan kapan saja.</p>
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="ornamen">
+        <div className="grid gap-1.5">
+          <h2 id="ornamen" className="section-title flex items-center gap-2.5 text-lg">
+            <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+              <Sprout className="size-4" aria-hidden />
+            </span>
+            Ornamen hiasan
+          </h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">Pola datar berulang dengan kontras rendah, bukan gradasi. Bisa dimatikan kapan saja.</p>
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {ORNAMENTS.map((o) => (
             <label
               key={o.value}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
             >
               <input
                 type="radio"
@@ -134,16 +142,18 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="karakter">
-        <h2 id="karakter" className="font-semibold">
-          Karakter profil
-        </h2>
-        <p className="text-sm text-muted-foreground">Tampil di navbar bila kamu tidak memakai foto profil. Foto bisa diubah di halaman Profil.</p>
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="karakter">
+        <div className="grid gap-1.5">
+          <h2 id="karakter" className="section-title text-lg">
+            Karakter profil
+          </h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">Tampil di navbar bila kamu tidak memakai foto profil. Foto bisa diubah di halaman Profil.</p>
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {AVATAR_PRESETS.map((a) => (
             <label
               key={a.value}
-              className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
             >
               <input type="radio" name="avatar" checked={avatar === a.value} onChange={() => setAvatar(a.value)} className="sr-only" />
               <span className="font-medium">{a.label}</span>
@@ -156,7 +166,7 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <Checkbox id="daily_quote" checked={dailyQuote} onCheckedChange={(v) => setDailyQuote(v === true)} className="mt-0.5" />
           <div className="grid gap-0.5">
@@ -164,19 +174,22 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
             <p className="text-sm text-muted-foreground">Kata motivasi berasal dari daftar kurasi internal, tanpa API pihak ketiga.</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-background p-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-4">
           <span className="text-sm font-medium">Pratinjau:</span>
           <Button type="button" size="sm">
             Tombol utama
           </Button>
-          <ScoreBadge score={92} />
-          <ScoreBadge score={76} />
-          <ScoreBadge score={55} />
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Contoh skor:</span>
+            <ScoreBadge score={92} />
+            <ScoreBadge score={76} />
+            <ScoreBadge score={55} />
+          </div>
         </div>
       </section>
 
-      <div className="sticky bottom-4 z-10 flex items-center justify-end rounded-xl border bg-card/95 p-3 backdrop-blur">
-        <Button type="submit" size="lg" disabled={pending}>
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-end rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-4">
+        <Button type="submit" size="lg" className="max-sm:w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}
           {pending ? "Menyimpan…" : "Simpan tampilan"}
         </Button>

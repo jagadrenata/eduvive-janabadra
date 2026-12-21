@@ -18,10 +18,10 @@ type Stats = {
 
 function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
-    <div className="grid gap-1 rounded-xl border bg-card p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tabular">{value}</p>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    <div className="surface grid content-start gap-1.5 rounded-2xl p-4">
+      <p className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</p>
+      <p className="text-2xl font-bold tracking-[-0.03em] tabular">{value}</p>
+      {hint ? <p className="text-xs leading-snug text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -31,7 +31,7 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "â€
 export default async function AdminOverview() {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("admin_stats");
-  if (error || !data) return <p role="alert" className="text-sm text-destructive">Statistik gagal dimuat.</p>;
+  if (error || !data) return <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">Statistik gagal dimuat.</p>;
   const s = data as Stats;
   const reviewsTotal = s.score_good + s.score_mid + s.score_low;
   const rows = [
@@ -51,8 +51,8 @@ export default async function AdminOverview() {
         <Stat label="Refleksi terkirim" value={s.reviews_submitted} />
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="distribusi">
-        <h2 id="distribusi" className="font-semibold">
+      <section className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby="distribusi">
+        <h2 id="distribusi" className="section-title text-lg">
           Distribusi skor mingguan
         </h2>
         {reviewsTotal ? (
@@ -65,8 +65,8 @@ export default async function AdminOverview() {
                     {r.value} minggu Â· {pct(r.value, reviewsTotal)}
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-muted">
-                  <div className={`h-2 rounded-full ${r.className}`} style={{ width: pct(r.value, reviewsTotal) }} />
+                <div className="h-2.5 rounded-full bg-muted">
+                  <div className={`h-2.5 rounded-full transition-[width] duration-500 ease-out-soft ${r.className}`} style={{ width: pct(r.value, reviewsTotal) }} />
                 </div>
               </li>
             ))}

@@ -39,15 +39,15 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
   const blocked = !online || !windowAllowed || available <= 0;
 
   return (
-    <form action={action} className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+    <form action={action} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
       <div className="grid gap-1">
-        <h2 className="font-semibold">Tarik saldo</h2>
-        <p className="text-sm text-muted-foreground">
+        <h2 className="section-title text-lg">Tarik saldo</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
           Penarikan hanya bisa diminta hari Minggu setelah pukul 08.00 waktu pengguna ({timezone}), lalu diproses admin satu per satu lewat Midtrans.
         </p>
       </div>
       {!windowAllowed && windowReason ? (
-        <p role="status" className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p role="status" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm leading-relaxed">
           {windowReason}
         </p>
       ) : null}
@@ -84,8 +84,8 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
       </div>
       <OfflineNotice action="Penarikan dana" />
       <FormMessage state={state.ok ? { message: state.message } : state.error ? { error: state.error } : undefined} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending || blocked}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Button type="submit" size="lg" className="max-sm:w-full" disabled={pending || blocked}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <WalletCards aria-hidden />}
           {pending ? "Mengirim permintaan…" : "Minta penarikan"}
         </Button>

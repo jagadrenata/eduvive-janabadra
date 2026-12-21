@@ -98,8 +98,8 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
       payload={payload}
       validate={validate}
     >
-      <details className="rounded-lg border bg-muted/40 p-3 text-sm">
-        <summary className="cursor-pointer font-medium">Visi 12 minggumu</summary>
+      <details className="surface rounded-2xl p-4 text-sm">
+        <summary className="flex min-h-8 cursor-pointer list-none items-center font-semibold">Visi 12 minggumu</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           {visionSummary.map((line) => (
             <li key={line}>{line}</li>
@@ -107,7 +107,7 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
         </ul>
       </details>
 
-      <section className="grid gap-5 rounded-xl border bg-card p-4 sm:p-6" aria-live="off">
+      <section className="surface grid gap-5 rounded-2xl p-4 sm:p-6" aria-live="off">
         <div className="grid gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="tabular">
@@ -121,7 +121,7 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
           <Progress value={(q / OWNERSHIP_QUESTIONS.length) * 100} aria-label="Kemajuan pertanyaan" />
         </div>
 
-        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold leading-snug outline-none sm:text-xl">
+        <h2 ref={headingRef} tabIndex={-1} className="section-title text-lg leading-snug outline-none sm:text-xl">
           {OWNERSHIP_QUESTIONS[index]}
         </h2>
         {HELP[q] ? <p className="-mt-2 text-sm text-muted-foreground">{HELP[q]}</p> : null}
@@ -134,7 +134,7 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
                 <label
                   key={value}
                   className={cn(
-                    "flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                    "flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40",
                     choice === value ? "border-primary bg-primary/5" : "hover:bg-muted",
                   )}
                 >
@@ -174,7 +174,7 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
               <label
                 key={value}
                 className={cn(
-                  "flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border px-4 text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                  "flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40",
                   frequency === value ? "border-primary bg-primary/5" : "hover:bg-muted",
                 )}
               >
@@ -203,12 +203,12 @@ export function OwnershipForm({ initial, visionSummary }: { initial: OwnershipIn
           ) : null}
         </div>
 
-        <div className="flex justify-between gap-2">
-          <Button type="button" variant="outline" onClick={() => go(-1)} disabled={index === 0}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+          <Button type="button" variant="outline" className="max-sm:h-10" onClick={() => go(-1)} disabled={index === 0}>
             <ArrowLeft aria-hidden /> Sebelumnya
           </Button>
           {!isLast ? (
-            <Button type="button" variant="secondary" onClick={() => go(1)}>
+            <Button type="button" variant="secondary" className="max-sm:h-10" onClick={() => go(1)}>
               Pertanyaan berikutnya <ArrowRight aria-hidden />
             </Button>
           ) : (

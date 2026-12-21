@@ -32,22 +32,23 @@ export function ProfileForm({ fullName, timezone }: { fullName: string; timezone
         </select>
       </div>
       <FormMessage state={state} />
-      <SubmitButton className="justify-self-start">Simpan profil</SubmitButton>
+      <SubmitButton className="justify-self-start max-sm:w-full">Simpan profil</SubmitButton>
     </form>
   );
 }
 
 export function CopyLink({ url }: { url: string }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-col gap-2 sm:flex-row">
       <Label htmlFor="share-url" className="sr-only">
         Tautan laporan
       </Label>
-      <Input id="share-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+      <Input id="share-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 font-mono text-xs sm:text-sm" />
       <Button
         type="button"
         variant="outline"
         size="lg"
+        className="max-sm:w-full"
         onClick={async () => {
           await navigator.clipboard.writeText(url);
           toast.success("Tautan disalin.");
@@ -64,12 +65,12 @@ export function DeleteAccountForm() {
   const [confirm, setConfirm] = useState("");
   return (
     <form action={action} className="grid gap-3">
-      <div className="grid max-w-xs gap-1.5">
+      <div className="grid w-full gap-1.5 sm:max-w-xs">
         <Label htmlFor="confirm">Ketik HAPUS untuk mengonfirmasi</Label>
         <Input id="confirm" name="confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
       </div>
       <FormMessage state={state} />
-      <SubmitButton variant="destructive" className="justify-self-start" pendingText="Menghapus…">
+      <SubmitButton variant="destructive" className="justify-self-start max-sm:w-full" pendingText="Menghapus…">
         Hapus akun dan semua data
       </SubmitButton>
     </form>
@@ -160,11 +161,11 @@ export function AvatarForm({ name, avatarUrl }: { name: string; avatarUrl: strin
               e.target.value = ""; // file yang sama bisa dipilih ulang
             }}
           />
-          <Button type="button" variant="outline" disabled={pending} onClick={() => input.current?.click()}>
+          <Button type="button" variant="outline" disabled={pending} className="max-sm:h-10" onClick={() => input.current?.click()}>
             <Camera aria-hidden /> {url ? "Ganti foto" : "Unggah foto"}
           </Button>
           {url ? (
-            <Button type="button" variant="ghost" disabled={pending} onClick={onRemove}>
+            <Button type="button" variant="ghost" disabled={pending} className="max-sm:h-10" onClick={onRemove}>
               <Trash2 aria-hidden /> Hapus foto
             </Button>
           ) : null}

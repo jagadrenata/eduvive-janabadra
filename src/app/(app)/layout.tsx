@@ -44,22 +44,30 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <div className="min-h-svh lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="min-h-svh lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+      <a
+        href="#konten"
+        className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Lewati ke konten
+      </a>
       {daily ? <DailyModal data={daily} /> : null}
       {/* Sidebar menempel di viewport; isinya bisa digulir sendiri bila tinggi layar kurang. */}
-      <aside className="hidden border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:px-3 lg:py-5">
-        <Logo href="/dashboard" className="px-2" />
+      <aside className="hidden border-r border-sidebar-border bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:px-3.5 lg:py-5">
+        <Logo href="/dashboard" className="px-2.5 pt-1" />
         <AppNav isAdmin={isAdmin} />
-        <div className="mt-auto border-t pt-3">
+        <div className="mt-auto border-t border-sidebar-border pt-3">
           <UserMenu user={user} variant="sidebar" />
         </div>
       </aside>
       <div className="flex min-h-svh flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b bg-card/95 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/70 bg-background/85 px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70 lg:hidden">
           <Logo href="/dashboard" />
           <UserMenu user={user} />
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-6 sm:px-6 lg:pt-8">{children}</main>
+        <main id="konten" className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-12 sm:px-6 sm:pt-7 lg:px-10 lg:pt-9 lg:pb-16">
+          <div className="animate-rise">{children}</div>
+        </main>
         <AppFooter />
       </div>
       <MobileNav isAdmin={isAdmin} />

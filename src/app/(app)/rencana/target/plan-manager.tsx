@@ -21,7 +21,7 @@ import { deleteGoal, deleteTactic, upsertGoal, upsertTactic } from "./actions";
 const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
 const fieldClass =
-  "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-11 w-full rounded-lg border border-input bg-card px-3 text-base shadow-[0_1px_2px_color-mix(in_oklch,var(--foreground)_4%,transparent)] transition-[border-color,box-shadow] outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:h-10 md:text-sm";
 
 function scheduleLabel(t: Tactic) {
   const when = tacticScheduleLabel(t);
@@ -90,24 +90,25 @@ export function PlanManager({
   return (
     <div className="grid gap-6">
       {weeklyStake > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
-          <span>
+        <div className="surface flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <span className="leading-relaxed">
             Alokasi taruhan minggu depan: <strong className="tabular">{rupiah(weeklyStake)}</strong> untuk{" "}
             <strong className="tabular">{nextWeekLoad}</strong> item terjadwal.
           </span>
-          <span className="font-medium text-primary tabular">
+          <span className="font-semibold text-primary tabular">
             Nilai per taktik: {perTacticValue > 0 ? rupiah(perTacticValue) : "–"}
           </span>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Daftar target & taktik</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="section-title text-lg">Daftar target &amp; taktik</h2>
         {!locked ? (
           <Button
             type="button"
-            variant="outline"
+            variant={goalFormOpen ? "ghost" : "outline"}
             size="sm"
+            className="max-sm:h-10"
             onClick={() => {
               setEditingGoal(null);
               setGoalFormOpen((v) => !v);
@@ -141,150 +142,137 @@ export function PlanManager({
 
       <FormMessage state={tacticState} />
 
-      <div className="grid gap-5">
+      <div className="grid gap-4">
         {goals.map((g) => {
           const ownTactics = visibleTactics.filter((t) => t.goal_id === g.id);
           const showTacticForm = tacticFormForGoal === g.id || editingTactic?.goal_id === g.id;
           return (
-            <article key={g.id} className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[28rem] text-sm">
-                  <caption className="sr-only">Target: {g.title}</caption>
-                  <thead>
-                    <tr className="border-b">
-                      <th scope="colgroup" colSpan={locked ? 2 : 3} className="py-2 pr-4 text-left font-semibold">
-                        <span className="flex flex-wrap items-center justify-between gap-2">
-                          <span>Target: {g.title}</span>
-                          {!locked ? (
-                            <span className="flex gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => {
-                                  setGoalFormOpen(false);
-                                  setEditingGoal(g);
-                                }}
-                                aria-label={`Edit target ${g.title}`}
-                              >
-                                <Pencil aria-hidden />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                disabled={pending || goals.length <= 1}
-                                onClick={() => handleDeleteGoal(g)}
-                                aria-label={`Hapus target ${g.title}`}
-                              >
-                                <Trash2 aria-hidden />
-                              </Button>
-                            </span>
-                          ) : null}
-                        </span>
-                      </th>
-                    </tr>
-                    <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th scope="col" className="py-2 pr-4 font-medium">
-                        <ListChecks className="mr-1 inline size-3.5" aria-hidden /> Taktik
-                      </th>
-                      <th scope="col" className="py-2 pr-4 font-medium">
-                        Batas Waktu
-                      </th>
-                      {!locked ? (
-                        <th scope="col" className="py-2 text-right font-medium">
-                          Aksi
-                        </th>
-                      ) : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ownTactics.map((t) => {
-                      const startsNextWeek = Boolean(t.active_from && t.active_from > today);
-                      const stoppingNextWeek = Boolean(t.active_until && t.active_until < nextWeekStart);
-                      return (
-                        <tr key={t.id} className="border-b last:border-0">
-                          <td className="py-2 pr-4 align-top">
-                            <span>{t.title}</span>
-                            {startsNextWeek ? (
-                              <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">Mulai minggu depan</span>
-                            ) : null}
-                            {stoppingNextWeek ? (
-                              <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Berhenti minggu depan</span>
-                            ) : null}
-                            {locked ? (
-                              <Link
-                                href={`/tiket?baru=1&terkait=taktik:${t.id}`}
-                                className="mt-1 flex items-center gap-1 text-xs text-primary underline-offset-4 hover:underline"
-                              >
-                                <Ticket className="size-3.5" aria-hidden /> Ajukan perubahan taktik lewat tiket
-                              </Link>
-                            ) : null}
-                          </td>
-                          <td className="py-2 pr-4 align-top text-muted-foreground">{scheduleLabel(t)}</td>
-                          {!locked ? (
-                            <td className="py-2 text-right align-top">
-                              <div className="inline-flex gap-1">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  onClick={() => {
-                                    setTacticFormForGoal(null);
-                                    setEditingTactic(t);
-                                  }}
-                                  aria-label={`Edit taktik ${t.title}`}
-                                >
-                                  <Pencil aria-hidden />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  disabled={pending}
-                                  onClick={() => handleDeleteTactic(t)}
-                                  aria-label={`Hapus taktik ${t.title}`}
-                                >
-                                  <Trash2 aria-hidden />
-                                </Button>
-                              </div>
-                            </td>
-                          ) : null}
-                        </tr>
-                      );
-                    })}
-                    {!ownTactics.length ? (
-                      <tr>
-                        <td colSpan={locked ? 2 : 3} className="py-3 text-sm text-muted-foreground">
-                          Belum ada taktik untuk target ini.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
+            <article key={g.id} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+                <div className="grid min-w-0 gap-1">
+                  <p className="text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">Target</p>
+                  <h3 className="section-title text-lg text-pretty">{g.title}</h3>
+                  <p className="text-xs text-muted-foreground">{ownTactics.length} taktik terjadwal minggu depan</p>
+                </div>
+                {!locked ? (
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setGoalFormOpen(false);
+                        setEditingGoal(g);
+                      }}
+                      aria-label={`Edit target ${g.title}`}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={pending || goals.length <= 1}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => handleDeleteGoal(g)}
+                      aria-label={`Hapus target ${g.title}`}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </div>
+                ) : null}
               </div>
 
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <ul className="grid gap-2" aria-label={`Taktik untuk target ${g.title}`}>
+                {ownTactics.map((t) => {
+                  const startsNextWeek = Boolean(t.active_from && t.active_from > today);
+                  const stoppingNextWeek = Boolean(t.active_until && t.active_until < nextWeekStart);
+                  return (
+                    <li key={t.id} className="grid gap-2 rounded-xl border border-border bg-background/60 p-3 sm:p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="grid min-w-0 flex-1 gap-1">
+                          <p className="text-sm font-semibold leading-snug text-pretty">{t.title}</p>
+                          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                            <ListChecks className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                            {scheduleLabel(t)}
+                          </p>
+                        </div>
+                        {!locked ? (
+                          <div className="flex shrink-0 gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-10 sm:size-9"
+                              onClick={() => {
+                                setTacticFormForGoal(null);
+                                setEditingTactic(t);
+                              }}
+                              aria-label={`Edit taktik ${t.title}`}
+                            >
+                              <Pencil aria-hidden />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-10 text-destructive hover:bg-destructive/10 hover:text-destructive sm:size-9"
+                              disabled={pending}
+                              onClick={() => handleDeleteTactic(t)}
+                              aria-label={`Hapus taktik ${t.title}`}
+                            >
+                              <Trash2 aria-hidden />
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                      {startsNextWeek || stoppingNextWeek || locked ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {startsNextWeek ? (
+                            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">Mulai minggu depan</span>
+                          ) : null}
+                          {stoppingNextWeek ? (
+                            <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">Berhenti minggu depan</span>
+                          ) : null}
+                          {locked ? (
+                            <Link
+                              href={`/tiket?baru=1&terkait=taktik:${t.id}`}
+                              className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                              <Ticket className="size-3.5" aria-hidden /> Ajukan perubahan lewat tiket
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+                {!ownTactics.length ? (
+                  <li className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada taktik untuk target ini.</li>
+                ) : null}
+              </ul>
+
+              <dl className="grid gap-3 rounded-xl border border-border bg-muted/25 p-3.5 text-sm sm:grid-cols-2">
                 {g.metric_target !== null ? (
                   <div className="sm:col-span-2">
-                    <dt className="font-medium">Indikator</dt>
-                    <dd className="text-muted-foreground tabular">
+                    <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Indikator</dt>
+                    <dd className="mt-0.5 font-medium tabular">
                       {g.metric_start ?? 0} → {g.metric_target} {g.metric_unit}
                     </dd>
                   </div>
                 ) : null}
                 <div>
-                  <dt className="font-medium">Kenapa penting</dt>
-                  <dd className="text-muted-foreground">{g.why_important}</dd>
+                  <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Kenapa penting</dt>
+                  <dd className="mt-0.5 leading-relaxed text-muted-foreground">{g.why_important}</dd>
                 </div>
                 <div>
-                  <dt className="font-medium">Jika tercapai</dt>
-                  <dd className="text-muted-foreground">{g.what_changes}</dd>
+                  <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Jika tercapai</dt>
+                  <dd className="mt-0.5 leading-relaxed text-muted-foreground">{g.what_changes}</dd>
                 </div>
               </dl>
 
               {locked ? (
-                <Button asChild variant="outline" size="sm" className="justify-self-start">
+                <Button asChild variant="outline" size="sm" className="justify-self-start max-sm:h-10">
                   <Link href={`/tiket?baru=1&terkait=target:${g.id}`}>
                     <Ticket aria-hidden /> Ajukan perubahan target ini lewat tiket
                   </Link>
@@ -307,9 +295,9 @@ export function PlanManager({
               ) : (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  className="justify-self-start"
+                  className="justify-self-start max-sm:h-10"
                   onClick={() => {
                     setEditingTactic(null);
                     setTacticFormForGoal(g.id);
@@ -340,11 +328,11 @@ function GoalEditorForm({
   onCancel: () => void;
 }) {
   return (
-    <form action={action} className="grid gap-4 rounded-xl border bg-card p-4 sm:p-5">
+    <form action={action} className="surface grid gap-4 rounded-2xl border-primary/25 p-4 sm:p-5">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{initial ? `Edit target: ${initial.title}` : "Tambah target baru"}</h3>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="section-title text-lg text-pretty">{initial ? `Edit target: ${initial.title}` : "Tambah target baru"}</h3>
+        <Button type="button" variant="ghost" size="sm" className="max-sm:h-10" onClick={onCancel}>
           Batal
         </Button>
       </div>
@@ -363,8 +351,8 @@ function GoalEditorForm({
         <Input id="goal-title" name="title" defaultValue={initial?.title ?? ""} required />
       </div>
       <fieldset className="grid gap-1.5">
-        <legend className="text-sm font-medium">Indikator terukur (opsional)</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <legend className="text-sm font-semibold">Indikator terukur (opsional)</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
           <div className="grid gap-1">
             <Label htmlFor="goal-start" className="text-xs font-normal text-muted-foreground">
               Nilai awal
@@ -397,7 +385,7 @@ function GoalEditorForm({
       </div>
       <FormMessage state={state} />
       <div className="flex gap-2">
-        <SubmitButton pendingText="Menyimpan…">{initial ? "Simpan perubahan" : "Tambah target"}</SubmitButton>
+        <SubmitButton pendingText="Menyimpan…" className="max-sm:w-full">{initial ? "Simpan perubahan" : "Tambah target"}</SubmitButton>
       </div>
     </form>
   );
@@ -418,12 +406,12 @@ function TacticEditorForm({
   const [evidence, setEvidence] = useState<EvidenceType>(initial?.evidence_type ?? "check");
 
   return (
-    <form action={action} className="grid gap-4 rounded-lg border bg-muted/20 p-4">
+    <form action={action} className="grid gap-4 rounded-xl border border-border bg-muted/30 p-4">
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="goal_id" value={goalId} />
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-semibold">{initial ? "Edit taktik" : "Tambah taktik baru"}</h4>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button type="button" variant="ghost" size="sm" className="max-sm:h-10" onClick={onCancel}>
           Batal
         </Button>
       </div>
@@ -450,7 +438,7 @@ function TacticEditorForm({
             <label
               key={s.value}
               className={cn(
-                "flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                "flex min-h-11 cursor-pointer items-center rounded-xl border px-3.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40 md:min-h-10",
                 schedule === s.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
               )}
             >
@@ -473,7 +461,7 @@ function TacticEditorForm({
               return (
                 <label
                   key={day}
-                  className="grid size-10 cursor-pointer place-items-center rounded-md border text-xs font-medium has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground hover:bg-muted"
+                  className="grid size-11 cursor-pointer place-items-center rounded-xl border border-border bg-card text-xs font-semibold transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground hover:bg-muted"
                 >
                   <input
                     type="checkbox"
@@ -489,9 +477,9 @@ function TacticEditorForm({
           </div>
         ) : null}
         {schedule === "due_week" ? (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             <Label htmlFor={`tactic-due-${goalId}`}>Selesai paling lambat minggu ke</Label>
-            <select id={`tactic-due-${goalId}`} name="due_week" className={cn(fieldClass, "w-20")} defaultValue={initial?.due_week ?? WEEKS}>
+            <select id={`tactic-due-${goalId}`} name="due_week" className={cn(fieldClass, "w-24")} defaultValue={initial?.due_week ?? WEEKS}>
               {Array.from({ length: WEEKS }, (_, w) => (
                 <option key={w + 1} value={w + 1}>
                   {w + 1}
@@ -514,7 +502,7 @@ function TacticEditorForm({
             <label
               key={ev.value}
               className={cn(
-                "flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                "flex min-h-11 cursor-pointer items-center rounded-xl border px-3.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40 md:min-h-10",
                 evidence === ev.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
               )}
             >
@@ -548,7 +536,7 @@ function TacticEditorForm({
         </div>
       </fieldset>
       <div className="flex gap-2">
-        <SubmitButton pendingText="Menyimpan…">{initial ? "Simpan perubahan" : "Tambah taktik"}</SubmitButton>
+        <SubmitButton pendingText="Menyimpan…" className="max-sm:w-full">{initial ? "Simpan perubahan" : "Tambah taktik"}</SubmitButton>
       </div>
     </form>
   );

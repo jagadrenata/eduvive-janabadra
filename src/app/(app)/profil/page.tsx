@@ -12,10 +12,10 @@ export const metadata: Metadata = { title: "Profil" };
 
 function Card({ title, description, children, tone }: { title: string; description?: string; children: React.ReactNode; tone?: "danger" }) {
   return (
-    <section className={`grid gap-4 rounded-xl border bg-card p-4 sm:p-5 ${tone === "danger" ? "border-destructive/40" : ""}`}>
-      <div className="grid gap-1">
-        <h2 className="font-semibold">{title}</h2>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+    <section className={`surface grid gap-4 rounded-2xl p-4 sm:p-5 ${tone === "danger" ? "border-destructive/40" : ""}`}>
+      <div className="grid gap-1.5">
+        <h2 className="section-title text-lg">{title}</h2>
+        {description ? <p className="text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
       </div>
       {children}
     </section>
@@ -30,10 +30,10 @@ export default async function ProfilePage() {
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? `https://${h.get("host")}`;
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <PageHeader title="Profil" description={email}>
+    <div className="grid max-w-3xl gap-5 sm:gap-6">
+      <PageHeader eyebrow="Akun" title="Profil" description={email}>
         <form action={logout}>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="max-sm:w-full">
             <LogOut aria-hidden /> Keluar
           </Button>
         </form>
@@ -56,14 +56,14 @@ export default async function ProfilePage() {
             <div className="grid gap-3">
               <CopyLink url={`${origin}/laporan/${link.token}`} />
               <form action={revokeShareLink}>
-                <Button type="submit" variant="ghost">
+                <Button type="submit" variant="ghost" className="max-sm:w-full">
                   Cabut tautan
                 </Button>
               </form>
             </div>
           ) : (
             <form action={createShareLink}>
-              <Button type="submit" variant="outline">
+              <Button type="submit" variant="outline" className="max-sm:w-full">
                 <Link2 aria-hidden /> Buat tautan laporan
               </Button>
             </form>
@@ -76,7 +76,7 @@ export default async function ProfilePage() {
       </Card>
 
       <Card title="Privasi data" description="Visi, target, taktik, catatan, dan refleksimu dienkripsi AES-256 sebelum disimpan. Admin hanya melihat nama, email, dan status akun.">
-        <Button asChild variant="outline" className="justify-self-start">
+        <Button asChild variant="outline" className="justify-self-start max-sm:w-full">
           <a href="/profil/ekspor" download>
             <Download aria-hidden /> Unduh semua data (JSON)
           </a>

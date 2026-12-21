@@ -14,10 +14,36 @@ export default async function AdminAudit() {
   ]);
   const emails = new Map(((users ?? []) as { id: string; email: string }[]).map((u) => [u.id, u.email]));
 
-  if (!logs?.length) return <p className="text-sm text-muted-foreground">Belum ada aksi admin yang tercatat.</p>;
+  if (!logs?.length) return <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada aksi admin yang tercatat.</p>;
 
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <>
+    <ul className="grid gap-2.5 md:hidden">
+      {logs.map((l) => (
+        <li key={l.id} className="surface grid gap-2 rounded-2xl p-4 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <span className="rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
+              {ACTION[l.action] ?? l.action}
+            </span>
+            <span className="text-xs text-muted-foreground tabular">
+              {new Date(l.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })}
+            </span>
+          </div>
+          <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Akun</dt>
+              <dd className="text-right break-all">{l.target_email}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Admin</dt>
+              <dd className="text-right break-all">{(l.admin_id && emails.get(l.admin_id)) || "–"}</dd>
+            </div>
+          </dl>
+          <p className="rounded-xl bg-muted/40 p-2.5 text-xs leading-relaxed break-words text-muted-foreground">{l.reason}</p>
+        </li>
+      ))}
+    </ul>
+    <div className="surface hidden overflow-x-auto rounded-2xl md:block">
       <Table>
         <caption className="sr-only">Audit log aksi admin, terbaru di atas</caption>
         <TableHeader>
@@ -44,5 +70,6 @@ export default async function AdminAudit() {
         </TableBody>
       </Table>
     </div>
+    </>
   );
 }

@@ -60,30 +60,30 @@ export function WaitingPanel({ amount, orderId, redirectUrl }: { amount: number;
   }, [online]);
 
   return (
-    <section className="grid gap-4 rounded-xl border bg-card p-5" aria-labelledby="menunggu-pembayaran">
+    <section className="surface grid gap-4 rounded-2xl border-warning/40 p-4 sm:p-5" aria-labelledby="menunggu-pembayaran">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-warning/15 text-warning">
           <Clock className="size-5" aria-hidden />
         </span>
         <div className="grid gap-1">
-          <h2 id="menunggu-pembayaran" className="text-lg font-semibold">
+          <h2 id="menunggu-pembayaran" className="section-title text-lg">
             Menunggu pembayaran taruhan
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Selesaikan pembayaran <strong>{rupiah(amount)}</strong> di Midtrans. Setelah pembayaran terverifikasi, siklus 12 minggumu aktif otomatis dan
             kamu langsung masuk ke aplikasi.
           </p>
         </div>
       </div>
 
-      <dl className="grid gap-1 rounded-lg border bg-background/50 p-3 text-sm sm:grid-cols-2">
+      <dl className="grid gap-3 rounded-xl border border-border bg-background/60 p-3.5 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-xs text-muted-foreground">Nominal</dt>
-          <dd className="font-medium tabular">{rupiah(amount)}</dd>
+          <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Nominal</dt>
+          <dd className="mt-0.5 font-semibold tabular">{rupiah(amount)}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Nomor pesanan</dt>
-          <dd className="break-all font-mono text-xs">{orderId}</dd>
+        <div className="min-w-0">
+          <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Nomor pesanan</dt>
+          <dd className="mt-0.5 font-mono text-xs break-all">{orderId}</dd>
         </div>
       </dl>
 
@@ -92,9 +92,9 @@ export function WaitingPanel({ amount, orderId, redirectUrl }: { amount: number;
       </p>
       <OfflineNotice action="Memeriksa pembayaran" />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
         {redirectUrl ? (
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="max-sm:w-full">
             <a href={redirectUrl}>
               <ExternalLink aria-hidden /> Lanjutkan pembayaran di Midtrans
             </a>
@@ -103,19 +103,21 @@ export function WaitingPanel({ amount, orderId, redirectUrl }: { amount: number;
           <Button
             type="button"
             size="lg"
+            className="max-sm:w-full"
             disabled={pending || !online}
             onClick={() => startTransition(async () => handleResult(await retryStakePayment()))}
           >
             <ExternalLink aria-hidden /> Buat transaksi pembayaran
           </Button>
         )}
-        <Button type="button" variant="outline" size="lg" disabled={pending || !online} onClick={check}>
+        <Button type="button" variant="outline" size="lg" className="max-sm:w-full" disabled={pending || !online} onClick={check}>
           <RefreshCw className={pending ? "animate-spin" : undefined} aria-hidden /> Cek status pembayaran
         </Button>
         <Button
           type="button"
           variant="outline"
           size="lg"
+          className="max-sm:w-full"
           disabled={pending || !online}
           onClick={() => startTransition(async () => handleResult(await restartStakePayment()))}
         >

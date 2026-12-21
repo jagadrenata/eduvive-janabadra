@@ -31,7 +31,7 @@ export function AdminTicketReplyForm({ ticketId }: { ticketId: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-3 rounded-xl border bg-card p-4 sm:p-5">
+    <form onSubmit={onSubmit} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
       <div className="grid gap-1.5">
         <Label htmlFor={`admin-reply-${ticketId}`}>Balasan admin</Label>
         <Textarea
@@ -45,11 +45,11 @@ export function AdminTicketReplyForm({ ticketId }: { ticketId: string }) {
         />
       </div>
       {error ? (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {error}
         </p>
       ) : null}
-      <Button type="submit" size="lg" className="justify-self-start" disabled={pending}>
+      <Button type="submit" size="lg" className="justify-self-start max-sm:w-full" disabled={pending}>
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
         {pending ? "Mengirim…" : "Kirim balasan admin"}
       </Button>

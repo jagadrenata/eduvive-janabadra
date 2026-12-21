@@ -89,12 +89,12 @@ function day(date: string) {
 
 function Stat({ label, value, hint, icon: Icon }: { label: string; value: React.ReactNode; hint?: string; icon: typeof Wallet }) {
   return (
-    <div className="grid content-start gap-1 rounded-xl border bg-card p-4">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <div className="surface grid content-start gap-1.5 rounded-2xl p-4">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
         <Icon className="size-3.5" aria-hidden /> {label}
       </p>
-      <p className="text-xl font-semibold tabular">{value}</p>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      <p className="text-xl font-bold tracking-[-0.02em] tabular">{value}</p>
+      {hint ? <p className="text-xs leading-snug text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -115,8 +115,9 @@ export default async function AdminFinancePage() {
   const pendingQueue = queue.filter((w) => w.status === "requested" || w.status === "processing").length;
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-7">
       <PageHeader
+        eyebrow="Ruang pengelola"
         title="Keuangan"
         description="Setoran, status taruhan, pool mingguan, antrean penarikan, dan koreksi saldo yang selalu masuk audit log. Isi rencana pengguna tidak pernah dimuat di sini."
       >
@@ -124,7 +125,7 @@ export default async function AdminFinancePage() {
       </PageHeader>
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm leading-relaxed text-destructive">
           Data keuangan gagal dimuat. Pastikan migrasi commitment sudah dijalankan di Supabase. {error.message}
         </p>
       ) : null}
@@ -154,13 +155,57 @@ export default async function AdminFinancePage() {
 
       <section className="grid gap-3" aria-labelledby="antrean-penarikan">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="antrean-penarikan" className="font-semibold">
+          <h2 id="antrean-penarikan" className="section-title text-lg">
             Antrean penarikan ({pendingQueue} menunggu)
           </h2>
           <p className="text-xs text-muted-foreground">Rekonsiliasi nominal, order_id, dan status Midtrans sebelum menandai selesai. Setiap aksi tercatat di audit log.</p>
         </div>
         {queue.length ? (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <>
+          <ul className="grid gap-2.5 lg:hidden">
+            {queue.map((w) => (
+              <li key={w.id} className="surface grid gap-3 rounded-2xl p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-0.5">
+                    <p className="text-sm font-semibold tabular">{rupiah(w.amount)}</p>
+                    <p className="text-xs break-all text-muted-foreground">{w.email}</p>
+                    <p className="text-xs text-muted-foreground">{when(w.created_at)}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
+                    {WITHDRAWAL_STATUS[w.status] ?? w.status}
+                  </span>
+                </div>
+                <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Tujuan</dt>
+                    <dd className="text-right font-medium">{w.destination_masked}</dd>
+                  </div>
+                  {w.processed_at ? (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Diproses</dt>
+                      <dd className="text-right">{when(w.processed_at)}</dd>
+                    </div>
+                  ) : null}
+                  {w.midtrans_ref ? (
+                    <div className="grid gap-0.5">
+                      <dt className="text-muted-foreground">Ref Midtrans</dt>
+                      <dd className="font-mono break-all">{w.midtrans_ref}</dd>
+                    </div>
+                  ) : null}
+                  {w.reason ? (
+                    <div className="grid gap-0.5">
+                      <dt className="text-muted-foreground">Catatan</dt>
+                      <dd className="leading-relaxed break-words">{w.reason}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <div className="border-t border-border/70 pt-3">
+                  <WithdrawalActions id={w.id} status={w.status} currentRef={w.midtrans_ref} amountLabel={rupiah(w.amount)} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="surface hidden overflow-x-auto rounded-2xl lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -199,19 +244,46 @@ export default async function AdminFinancePage() {
               </TableBody>
             </Table>
           </div>
+          </>
         ) : (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Belum ada permintaan penarikan.</p>
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada permintaan penarikan.</p>
         )}
       </section>
 
       <AdjustWalletForm />
 
       <section className="grid gap-3" aria-labelledby="riwayat-run">
-        <h2 id="riwayat-run" className="font-semibold">
+        <h2 id="riwayat-run" className="section-title text-lg">
           Riwayat finance_run
         </h2>
         {runs.length ? (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <>
+          <ul className="grid gap-2 sm:hidden">
+            {runs.map((r) => (
+              <li key={r.run_date} className="surface grid gap-2 rounded-2xl p-4 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid gap-0.5">
+                    <p className="font-semibold">{day(r.run_date)}</p>
+                    <p className="text-xs text-muted-foreground">Selesai {when(r.finished_at)}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
+                    {RUN_STATUS[r.status] ?? r.status}
+                  </span>
+                </div>
+                <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Pool</dt>
+                    <dd className="font-medium tabular">{rupiah(Number(r.pool_amount))}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Dibagikan</dt>
+                    <dd className="font-medium tabular">{rupiah(Number(r.distributed_amount))}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="surface hidden overflow-x-auto rounded-2xl sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -235,17 +307,50 @@ export default async function AdminFinancePage() {
               </TableBody>
             </Table>
           </div>
+          </>
         ) : (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Belum ada finance_run. Tekan Jalankan finance_run sekarang untuk memproses minggu yang sudah selesai.</p>
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm leading-relaxed text-muted-foreground">Belum ada finance_run. Tekan Jalankan finance_run sekarang untuk memproses minggu yang sudah selesai.</p>
         )}
       </section>
 
       <section className="grid gap-3" aria-labelledby="daftar-taruhan">
-        <h2 id="daftar-taruhan" className="font-semibold">
+        <h2 id="daftar-taruhan" className="section-title text-lg">
           Setoran dan status taruhan terbaru
         </h2>
         {stakes.length ? (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <>
+          <ul className="grid gap-2 lg:hidden">
+            {stakes.map((s) => (
+              <li key={`${s.email}-${s.midtrans_order_id ?? s.created_at}`} className="surface grid gap-2 rounded-2xl p-4 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-0.5">
+                    <p className="font-semibold tabular">{rupiah(Number(s.amount))}</p>
+                    <p className="text-xs break-all text-muted-foreground">{s.email}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
+                    {STAKE_STATUS[s.status] ?? s.status}
+                  </span>
+                </div>
+                <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Dibuat</dt>
+                    <dd className="text-right">{when(s.created_at)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Dibayar</dt>
+                    <dd className="text-right">{when(s.paid_at)}</dd>
+                  </div>
+                  {s.midtrans_order_id ? (
+                    <div className="grid gap-0.5">
+                      <dt className="text-muted-foreground">Order Midtrans</dt>
+                      <dd className="font-mono break-all">{s.midtrans_order_id}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="surface hidden overflow-x-auto rounded-2xl lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -271,8 +376,9 @@ export default async function AdminFinancePage() {
               </TableBody>
             </Table>
           </div>
+          </>
         ) : (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Belum ada taruhan tercatat.</p>
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada taruhan tercatat.</p>
         )}
       </section>
     </div>

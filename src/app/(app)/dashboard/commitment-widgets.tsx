@@ -31,37 +31,39 @@ export function TodayTopTactics({ items }: { items: TodayTactic[] }) {
     <div className="grid gap-3">
       <ol className="grid gap-2">
         {shown.map((item, index) => (
-          <li key={item.id} className="flex items-start gap-3 rounded-lg border bg-background/40 p-3">
+          <li key={item.id} className={cn("flex items-start gap-3 rounded-xl border p-3 transition-colors sm:p-3.5", item.done ? "border-success/25 bg-success/[0.04]" : "border-border bg-background/60")}>
             <span
               className={cn(
                 "grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular",
-                item.done ? "border-success bg-success text-white" : "border-input text-muted-foreground",
+                item.done ? "border-success bg-success text-white" : "border-border bg-card text-muted-foreground",
               )}
               aria-hidden
             >
-              {item.done ? <Check className="size-4" /> : index + 1}
+              {item.done ? <Check className="size-4" strokeWidth={2.5} /> : index + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <p className={cn("text-sm font-medium", item.done && "text-muted-foreground line-through decoration-1")}>{item.title}</p>
-              <p className="text-xs text-muted-foreground">{item.goal}</p>
+              <p className={cn("text-sm font-medium leading-snug text-pretty", item.done && "text-muted-foreground line-through decoration-1")}>{item.title}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{item.goal}</p>
               {item.timeLabel ? (
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="size-3" aria-hidden /> {item.timeLabel}
+                <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="size-3 shrink-0" aria-hidden /> {item.timeLabel}
                 </p>
               ) : null}
             </div>
-            <span className="text-xs text-muted-foreground">{item.done ? "Selesai" : "Belum"}</span>
+            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", item.done ? "bg-success/10 text-success" : "bg-muted text-muted-foreground")}>
+              {item.done ? "Selesai" : "Belum"}
+            </span>
           </li>
         ))}
       </ol>
       {rest.length ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+          <Button type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
             {expanded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
             {expanded ? "Sembunyikan daftar lainnya" : `dan lihat ${rest.length} lainnya`}
           </Button>
           {expanded ? (
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="max-sm:h-10">
               <Link href="/hari-ini">Buka checklist lengkap</Link>
             </Button>
           ) : null}
@@ -77,15 +79,15 @@ export function MeetingNoteForm({ initialSchedule, initialLink }: { initialSched
   const [schedule, setSchedule] = useState(initialSchedule);
   const hasSaved = Boolean(initialSchedule || initialLink);
   return (
-    <details open={!hasSaved} className="rounded-lg border bg-background/40 p-3">
-      <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+    <details open={!hasSaved} className="group rounded-xl border border-border bg-background/60 p-3.5">
+      <summary className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-semibold">
         <Handshake className="size-4 text-primary" aria-hidden /> {hasSaved ? "Ubah jadwal pertemuan" : "Atur jadwal pertemuan (opsional)"}
       </summary>
       <form action={action} className="mt-3 grid gap-3">
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor="meeting_schedule">Jadwal dan catatan pertemuan</Label>
-            <Button type="button" variant="outline" size="sm" onClick={() => setSchedule(SUGGESTED_MEETING_TEXT)}>
+            <Button type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={() => setSchedule(SUGGESTED_MEETING_TEXT)}>
               Isi saran
             </Button>
           </div>
@@ -104,7 +106,7 @@ export function MeetingNoteForm({ initialSchedule, initialLink }: { initialSched
           <Input id="meeting_link" name="meeting_link" type="url" maxLength={500} defaultValue={initialLink} placeholder="https://meet.example.com/..." />
         </div>
         <FormMessage state={state.ok ? { message: state.message } : state.error ? { error: state.error } : undefined} />
-        <SubmitButton className="justify-self-start" variant="outline" size="sm" pendingText="Menyimpan…">
+        <SubmitButton className="justify-self-start max-sm:w-full" variant="outline" size="sm" pendingText="Menyimpan…">
           <Save aria-hidden /> Simpan pertemuan
         </SubmitButton>
       </form>

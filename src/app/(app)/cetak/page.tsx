@@ -61,32 +61,33 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
     <div className="grid gap-6">
       <div className="no-print grid gap-4">
         <PageHeader
+          eyebrow="Lembar kerja fisik"
           title="Cetak lembar eksekusi"
           description={`Lembar A4 untuk ditempel di meja belajar. ${profile.full_name || email} · siklus mulai ${formatDate(start, true)}. Halaman ini tersimpan di cache offline setelah pernah dimuat.`}
         >
           <PrintButton />
         </PageHeader>
 
-        <section className="grid gap-2 rounded-xl border bg-card p-4" aria-labelledby="pilih-cetak">
-          <h2 id="pilih-cetak" className="text-sm font-semibold">
+        <section className="surface grid gap-3 rounded-2xl p-4 sm:p-5" aria-labelledby="pilih-cetak">
+          <h2 id="pilih-cetak" className="section-title text-base">
             Pilih cakupan
           </h2>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Minggu yang dicetak">
             {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => (
-              <Button asChild key={w} size="sm" variant={!allWeeks && week === w ? "default" : "outline"}>
+              <Button asChild key={w} size="sm" variant={!allWeeks && week === w ? "default" : "outline"} className="max-sm:h-10">
                 <Link href={href({ minggu: w })} aria-current={!allWeeks && week === w ? "page" : undefined}>
                   Minggu {w}
                 </Link>
               </Button>
             ))}
-            <Button asChild size="sm" variant={allWeeks ? "default" : "outline"}>
+            <Button asChild size="sm" variant={allWeeks ? "default" : "outline"} className="max-sm:h-10">
               <Link href={href({ minggu: "semua" })} aria-current={allWeeks ? "page" : undefined}>
                 12 minggu sekaligus
               </Link>
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button asChild size="sm" variant={bw ? "default" : "outline"}>
+            <Button asChild size="sm" variant={bw ? "default" : "outline"} className="max-sm:h-10">
               <Link href={href({ bw: !bw })} aria-pressed={bw}>
                 <Printer aria-hidden /> {bw ? "Hitam-putih aktif (hemat tinta)" : "Opsi hemat tinta (hitam-putih)"}
               </Link>

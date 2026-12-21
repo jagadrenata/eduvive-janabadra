@@ -52,11 +52,14 @@ function formatWhen(iso: string | null) {
 
 function TaruhanDefinition() {
   return (
-    <section className="grid gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-5" aria-labelledby="pengertian-taruhan">
-      <h2 id="pengertian-taruhan" className="flex items-center gap-2 font-semibold">
-        <Info className="size-5 text-primary" aria-hidden /> Pengertian taruhan
+    <section className="grid gap-2.5 rounded-2xl border border-primary/25 bg-primary/[0.045] p-4 sm:p-5" aria-labelledby="pengertian-taruhan">
+      <h2 id="pengertian-taruhan" className="flex items-center gap-2.5 font-semibold">
+        <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Info className="size-4" aria-hidden />
+        </span>
+        Pengertian taruhan
       </h2>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         Taruhan di Eduvive Janabadra <strong className="text-foreground">bukan perjudian</strong>, melainkan cara{" "}
         <strong className="text-foreground">bertaruh untuk melawan diri sendiri</strong>. Kamu menaruh uang sebagai komitmen untuk menjalankan rencana 12
         minggu; nilainya hangus sesuai taktik yang kamu jadwalkan tetapi tidak dikerjakan, bukan karena keberuntungan atau mengalahkan pengguna lain.
@@ -102,49 +105,54 @@ export default async function WalletPage() {
   const available = Math.max(0, wallet.balance - pendingTotal);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-7">
       <PageHeader
+        eyebrow="Komitmen finansial"
         title="Dompet taruhan"
         description="Surat komitmen, setoran, saldo pertaruhan, rincian mutasi, pembagian hasil, dan permintaan penarikan hari Minggu."
       />
 
       <TaruhanDefinition />
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Ringkasan dompet">
-        <div className="grid content-start gap-1 rounded-xl border bg-card p-4">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <section className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3" aria-label="Ringkasan dompet">
+        <div className="surface grid content-start gap-1.5 rounded-2xl p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             <Wallet className="size-3.5" aria-hidden /> Saldo pertaruhan tersisa
           </p>
-          <p className="text-2xl font-semibold tabular">{rupiah(wallet.balance)}</p>
-          <p className="text-xs text-muted-foreground">Jumlah seluruh baris buku besar (ledger).</p>
+          <p className="text-2xl font-bold tracking-[-0.03em] tabular sm:text-[1.65rem]">{rupiah(wallet.balance)}</p>
+          <p className="text-xs leading-snug text-muted-foreground">Jumlah seluruh baris buku besar (ledger).</p>
         </div>
-        <div className="grid content-start gap-1 rounded-xl border bg-card p-4">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <div className="surface grid content-start gap-1.5 rounded-2xl p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
             <Users className="size-3.5" aria-hidden /> Peserta taruhan aktif
           </p>
-          <p className="text-2xl font-semibold tabular">{participants}</p>
-          <p className="text-xs text-muted-foreground">Pengguna yang taruhannya sudah dibayar.</p>
+          <p className="text-2xl font-bold tracking-[-0.03em] tabular sm:text-[1.65rem]">{participants}</p>
+          <p className="text-xs leading-snug text-muted-foreground">Pengguna yang taruhannya sudah dibayar.</p>
         </div>
-        <div className="grid content-start gap-1 rounded-xl border bg-card p-4">
-          <p className="text-xs font-medium text-muted-foreground">Bisa ditarik sekarang</p>
-          <p className="text-2xl font-semibold tabular">{rupiah(available)}</p>
-          <p className="text-xs text-muted-foreground">
+        <div className="surface grid content-start gap-1.5 rounded-2xl border-primary/25 p-4">
+          <p className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Bisa ditarik sekarang</p>
+          <p className="text-2xl font-bold tracking-[-0.03em] tabular sm:text-[1.65rem]">{rupiah(available)}</p>
+          <p className="text-xs leading-snug text-muted-foreground">
             {pendingTotal ? `${rupiah(pendingTotal)} sedang menunggu penarikan.` : "Tidak ada penarikan yang menunggu."}
           </p>
         </div>
       </section>
 
       {cycle.commitment_signed_at ? (
-        <details className="rounded-xl border bg-card p-4 sm:p-5">
-          <summary className="flex cursor-pointer items-center gap-2 font-medium">
-            <Handshake className="size-4 text-primary" aria-hidden /> Surat komitmen dan ketentuan taruhan
+        <details className="surface group rounded-2xl p-4 sm:p-5">
+          <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+            <span className="flex items-center gap-2">
+              <Handshake className="size-4 text-primary" aria-hidden /> Surat komitmen dan ketentuan taruhan
+            </span>
+            <span className="text-xs font-normal text-muted-foreground group-open:hidden">Buka</span>
+            <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">Tutup</span>
           </summary>
-          <div className="mt-4 grid gap-3 text-sm">
+          <div className="mt-4 grid gap-3 border-t border-border/70 pt-4 text-sm leading-relaxed">
             <p className="text-muted-foreground">
               Ditandatangani oleh <strong className="text-foreground">{cycle.commitment_name}</strong> pada{" "}
               {new Date(cycle.commitment_signed_at).toLocaleString("id-ID", { timeZone: profile.timezone, dateStyle: "long", timeStyle: "short" })}.
             </p>
-            {cycle.accountability_actions ? <p className="whitespace-pre-line rounded-lg bg-muted/60 p-3">{cycle.accountability_actions}</p> : null}
+            {cycle.accountability_actions ? <p className="whitespace-pre-line rounded-xl bg-muted/50 p-3">{cycle.accountability_actions}</p> : null}
             <ul className="grid gap-1.5 text-muted-foreground">
               {TERMS.map((term) => (
                 <li key={term} className="flex items-start gap-2">
@@ -165,11 +173,14 @@ export default async function WalletPage() {
       />
 
       <section className="grid gap-3" aria-labelledby="tambah-taruhan">
-        <div className="grid gap-1">
-          <h2 id="tambah-taruhan" className="flex items-center gap-2 font-semibold">
-            <TrendingUp className="size-5 text-primary" aria-hidden /> Tambah taruhan
+        <div className="grid gap-1.5">
+          <h2 id="tambah-taruhan" className="section-title flex items-center gap-2.5 text-lg">
+            <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+              <TrendingUp className="size-4" aria-hidden />
+            </span>
+            Tambah taruhan
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             Setelah siklus dimulai kamu tetap bisa menambah taruhan. Tambahan yang dibayar hari ini baru berlaku mulai minggu berikutnya, lalu dibagi rata
             sampai minggu ke-12.
           </p>
@@ -177,12 +188,12 @@ export default async function WalletPage() {
         <StakeTopupPanel effectiveWeek={topupEffectiveWeek} pending={pendingTopup} history={topups} />
       </section>
 
-      <section className="grid gap-3" aria-labelledby="mutasi">
+      <section id="mutasi" className="grid scroll-mt-24 gap-3" aria-labelledby="mutasi-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="mutasi" className="font-semibold">
+          <h2 id="mutasi-heading" className="section-title text-lg">
             Rincian mutasi dan pembagian hasil
           </h2>
-          <p className="text-xs text-muted-foreground">Klik satu baris untuk melihat detail ledger.</p>
+          <p className="text-xs text-muted-foreground">Ketuk satu baris untuk melihat detail ledger.</p>
         </div>
         {wallet.entries.length ? (
           <ul className="grid gap-2">
@@ -191,19 +202,23 @@ export default async function WalletPage() {
               const Icon = positive ? ArrowUpRight : ArrowDownRight;
               return (
                 <li key={entry.id}>
-                  <details className="group rounded-xl border bg-card open:bg-muted/30">
-                    <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3 sm:px-4">
-                      <span className="flex items-center gap-2 text-sm">
-                        <Icon className={positive ? "size-4 text-success" : "size-4 text-destructive"} aria-hidden />
-                        <span className="font-medium">{ENTRY_LABEL[entry.entry_type] ?? entry.entry_type}</span>
-                        <span className="text-muted-foreground">{formatWhen(entry.created_at)}</span>
+                  <details className="surface group rounded-2xl open:bg-muted/25">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 p-3.5 sm:px-4">
+                      <span className="flex min-w-0 items-start gap-2.5 text-sm">
+                        <span className={positive ? "mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-success/10 text-success" : "mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive"}>
+                          <Icon className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="grid min-w-0 gap-0.5">
+                          <span className="font-semibold leading-snug text-pretty">{ENTRY_LABEL[entry.entry_type] ?? entry.entry_type}</span>
+                          <span className="text-xs text-muted-foreground">{formatWhen(entry.created_at)}</span>
+                        </span>
                       </span>
-                      <span className={`text-sm font-semibold tabular ${positive ? "text-success" : "text-destructive"}`}>
+                      <span className={`shrink-0 text-sm font-bold tabular ${positive ? "text-success" : "text-destructive"}`}>
                         {positive ? "+" : "−"}
                         {rupiah(Math.abs(entry.amount))}
                       </span>
                     </summary>
-                    <dl className="grid gap-2 border-t p-3 text-sm sm:grid-cols-2 sm:px-4">
+                    <dl className="grid gap-3 border-t border-border p-3.5 text-sm sm:grid-cols-2 sm:px-4">
                       <div>
                         <dt className="text-xs text-muted-foreground">Jenis mutasi</dt>
                         <dd>
@@ -232,18 +247,52 @@ export default async function WalletPage() {
             })}
           </ul>
         ) : (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm leading-relaxed text-muted-foreground">
             Belum ada mutasi. Setoran taruhan yang sudah dibayar akan muncul di sini sebagai baris ledger.
           </p>
         )}
       </section>
 
       <section className="grid gap-3" aria-labelledby="riwayat-penarikan">
-        <h2 id="riwayat-penarikan" className="font-semibold">
+        <h2 id="riwayat-penarikan" className="section-title text-lg">
           Riwayat permintaan penarikan
         </h2>
         {withdrawals.length ? (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <>
+          <ul className="grid gap-2 sm:hidden">
+            {withdrawals.map((w) => (
+              <li key={w.id} className="surface grid gap-2.5 rounded-2xl p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid gap-0.5">
+                    <p className="text-sm font-semibold tabular">{rupiah(w.amount)}</p>
+                    <p className="text-xs text-muted-foreground">{formatWhen(w.created_at)}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
+                    {WITHDRAWAL_STATUS[w.status] ?? w.status}
+                  </span>
+                </div>
+                <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Tujuan</dt>
+                    <dd className="text-right font-medium">{w.destination_masked}</dd>
+                  </div>
+                  {w.processed_at ? (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Diproses</dt>
+                      <dd className="text-right">{formatWhen(w.processed_at)}</dd>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Catatan</dt>
+                    <dd className="break-words text-right leading-relaxed">
+                      {w.status === "rejected" ? w.reason || "Ditolak admin." : w.midtrans_ref ? `Ref Midtrans: ${w.midtrans_ref}` : w.reason || "–"}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="surface hidden overflow-hidden rounded-2xl sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -272,8 +321,9 @@ export default async function WalletPage() {
               </TableBody>
             </Table>
           </div>
+          </>
         ) : (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Belum ada permintaan penarikan.</p>
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada permintaan penarikan.</p>
         )}
       </section>
     </div>

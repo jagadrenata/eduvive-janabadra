@@ -117,30 +117,43 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
   }
 
   return (
-    <div className="grid gap-6">
-      <div className="grid gap-2 rounded-xl border bg-card p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm">
-            <strong className="text-2xl font-semibold tabular">{doneCount}</strong> dari <span className="tabular">{items.length}</span> taktik selesai
-          </p>
-          <p className="text-sm font-medium tabular" aria-hidden>
-            {percent}%
-          </p>
+    <div className="grid gap-5">
+      <div className="surface grid gap-3 rounded-2xl p-4 sm:p-5">
+        <div className="flex items-end justify-between gap-3">
+          <div className="grid gap-1">
+            <p className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">Kemajuan hari ini</p>
+            <p className="text-sm text-muted-foreground">
+              <strong className="text-2xl font-bold tracking-[-0.03em] text-foreground tabular">{doneCount}</strong> dari{" "}
+              <span className="font-medium text-foreground tabular">{items.length}</span> taktik selesai
+            </p>
+          </div>
+          <div className="grid justify-items-end gap-0.5">
+            <span className="text-2xl font-bold tracking-[-0.03em] tabular" aria-hidden>
+              {percent}%
+            </span>
+            <span className="text-[11px] text-muted-foreground">{percent === 100 ? "Tuntas" : percent >= 50 ? "Seimbang" : "Mulai pelan"}</span>
+          </div>
         </div>
-        <Progress value={percent} aria-label={`Kemajuan hari ini ${percent} persen`} />
+        <Progress value={percent} aria-label={`Kemajuan hari ini ${percent} persen`} className="h-2" />
       </div>
 
-      {groups.map((goal) => (
-        <section key={goal} className="grid gap-2" aria-label={goal}>
-          <h2 className="text-sm font-medium text-muted-foreground">{goal}</h2>
-          <ul className="divide-y rounded-xl border bg-card">
-            {items
-              .filter((i) => i.goal === goal)
-              .map((item) => {
+      {groups.map((goal) => {
+        const groupItems = items.filter((i) => i.goal === goal);
+        const groupDone = groupItems.filter((i) => logs[i.id]?.done).length;
+        return (
+          <section key={goal} className="grid gap-2.5" aria-label={goal}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-0.5">
+              <h2 className="text-sm font-semibold leading-snug text-foreground">{goal}</h2>
+              <span className="text-xs text-muted-foreground tabular">
+                {groupDone}/{groupItems.length} selesai
+              </span>
+            </div>
+            <ul className="surface divide-y divide-border overflow-hidden rounded-2xl">
+              {groupItems.map((item) => {
                 const log = logs[item.id] ?? EMPTY;
                 return (
-                  <li key={item.id} className="grid gap-2 p-3 sm:px-4">
-                    <div className="flex items-center gap-3">
+                  <li key={item.id} className="grid gap-3 p-4">
+                    <div className="flex items-start gap-3">
                       {item.evidence_type === "check" ? (
                         <button
                           type="button"
@@ -151,25 +164,25 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           disabled={preview}
                           onClick={() => save(item, { done: !log.done }, { done: !log.done })}
                           className={cn(
-                            "grid size-11 shrink-0 place-items-center rounded-lg border-2 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
-                            log.done ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-primary/60",
+                            "grid size-11 shrink-0 place-items-center rounded-xl border-2 transition-[background-color,border-color,transform] duration-150 ease-out-soft active:scale-95 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+                            log.done ? "border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/25" : "border-input bg-card hover:border-primary/60",
                           )}
                         >
-                          {log.done ? <Check className="size-5" aria-hidden /> : null}
+                          {log.done ? <Check className="size-5" strokeWidth={2.5} aria-hidden /> : null}
                         </button>
                       ) : (
                         <span
                           aria-hidden
                           className={cn(
-                            "grid size-11 shrink-0 place-items-center rounded-lg border-2",
-                            log.done ? "border-primary bg-primary text-primary-foreground" : "border-dashed border-input text-muted-foreground",
+                            "grid size-11 shrink-0 place-items-center rounded-xl border-2",
+                            log.done ? "border-primary bg-primary text-primary-foreground" : "border-dashed border-input bg-muted/30 text-muted-foreground",
                           )}
                         >
-                          {log.done ? <Check className="size-5" /> : null}
+                          {log.done ? <Check className="size-5" strokeWidth={2.5} /> : null}
                         </span>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p className={cn("text-sm font-medium", log.done && "text-muted-foreground line-through decoration-1")}>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <p className={cn("text-[0.9375rem] font-medium leading-snug text-pretty", log.done && "text-muted-foreground line-through decoration-1")}>
                           {item.title}
                           {queued.has(item.id) ? (
                             <span className="ml-2 inline-flex items-center rounded-md border border-warning/50 bg-warning/10 px-1.5 py-0.5 align-middle text-[11px] font-normal text-foreground">
@@ -177,7 +190,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                             </span>
                           ) : null}
                         </p>
-                        {item.due_label ? <p className="text-xs text-muted-foreground">{item.due_label}</p> : null}
+                        {item.due_label ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.due_label}</p> : null}
                         <TimeLine
                           done={log.done}
                           completedMinutes={log.completedMinutes}
@@ -218,9 +231,12 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           </p>
                         ) : null}
                       </div>
+                    </div>
 
-                      {item.evidence_type === "count" ? (
-                        <div className="flex items-center gap-1" role="group" aria-label={`Hitungan ${item.title}`}>
+                    {item.evidence_type === "count" ? (
+                      <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3 sm:pl-14">
+                        <span className="text-xs font-medium text-muted-foreground">Hitungan selesai</span>
+                        <div className="flex items-center gap-1.5" role="group" aria-label={`Hitungan ${item.title}`}>
                           <Button
                             type="button"
                             variant="outline"
@@ -231,15 +247,15 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           >
                             <Minus aria-hidden />
                           </Button>
-                          <span className="w-12 text-center text-sm tabular" aria-live="polite">
+                          <span className="min-w-12 text-center text-sm font-semibold tabular" aria-live="polite">
                             {log.count}/{item.count_target}
                           </span>
                           <Button type="button" variant="outline" size="icon-lg" onClick={() => save(item, { count: log.count + 1 }, { count: log.count + 1 })} aria-label="Tambah satu" disabled={preview}>
                             <Plus aria-hidden />
                           </Button>
                         </div>
-                      ) : null}
-                    </div>
+                      </div>
+                    ) : null}
 
                     {item.evidence_type === "note" ? (
                       <NoteField
@@ -253,17 +269,20 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                   </li>
                 );
               })}
-          </ul>
-        </section>
-      ))}
+            </ul>
+          </section>
+        );
+      })}
 
       {queued.size ? (
-        <p role="status" className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+        <p role="status" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm leading-relaxed">
           {queued.size} perubahan di halaman ini menunggu sinkron. Tekan tombol sinkron di banner saat sudah online.
         </p>
       ) : null}
 
-      <DailyNote date={date} initial={initialNote} preview={preview} />
+      <div className="surface grid gap-3 rounded-2xl p-4 sm:p-5">
+        <DailyNote date={date} initial={initialNote} preview={preview} />
+      </div>
     </div>
   );
 }
@@ -317,11 +336,11 @@ function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, pr
         <label className="sr-only" htmlFor={`time-${title}`}>
           Jam selesai {title}
         </label>
-        <Input id={`time-${title}`} type="time" className="h-8 w-28" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
-        <Button type="submit" size="sm" disabled={pending}>
+        <Input id={`time-${title}`} type="time" className="h-10 w-32 md:h-9" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
+        <Button type="submit" size="sm" className="h-10 md:h-8" disabled={pending}>
           Simpan
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+        <Button type="button" size="sm" variant="ghost" className="h-10 md:h-8" onClick={() => setEditing(false)}>
           Batal
         </Button>
       </form>
@@ -364,7 +383,7 @@ function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, pr
 function NoteField({ id, label, initial, preview, onSave }: { id: string; label: string; initial: string; preview: boolean; onSave: (note: string) => void }) {
   const [value, setValue] = useState(initial);
   return (
-    <div className="grid gap-1.5 pl-14">
+    <div className="grid gap-1.5 sm:pl-14">
       <Label htmlFor={id} className="sr-only">
         {label}
       </Label>
@@ -387,13 +406,16 @@ function DailyNote({ date, initial, preview }: { date: string; initial: string; 
   const [pending, startTransition] = useTransition();
   const online = useOnline();
   return (
-    <div className="grid gap-2">
-      <Label htmlFor="daily-note">Catatan hari ini (opsional)</Label>
-      <Textarea id="daily-note" rows={3} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Apa yang menghambat atau membantu hari ini?" disabled={preview} />
+    <>
+      <div className="grid gap-1.5">
+        <Label htmlFor="daily-note">Catatan hari ini (opsional)</Label>
+        <p className="text-xs leading-relaxed text-muted-foreground">Apa yang menghambat atau membantu hari ini? Catatan ini tidak memengaruhi skor.</p>
+      </div>
+      <Textarea id="daily-note" rows={3} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Tulis apa yang menghambat atau membantu hari ini…" disabled={preview} />
       <Button
         type="button"
         variant="outline"
-        className="justify-self-start"
+        className="justify-self-start max-sm:w-full"
         disabled={preview || pending || value === saved}
         aria-disabled={preview || undefined}
         onClick={() =>
@@ -415,6 +437,6 @@ function DailyNote({ date, initial, preview }: { date: string; initial: string; 
       >
         Simpan catatan
       </Button>
-    </div>
+    </>
   );
 }
