@@ -1,13 +1,19 @@
 import Link from "next/link";
 import { Info } from "lucide-react";
 import { VisionWorkspace } from "@/components/vision-workspace";
+import { PackagePurchase } from "@/components/package-purchase";
 import { TAGLINE, WIZARD_STEPS } from "@/lib/constants";
 import { getProfile, loadPlan, requireUser, type Cycle } from "@/lib/data";
+import { loadUserPackage } from "@/lib/package-data";
+import type { PendingPackagePayment } from "@/lib/packages";
 import { isValidStartDate, recommendedStartDate, startDateRange, todayIn, weeklyLoad } from "@/lib/schedule";
 import { loadVisionMap } from "@/lib/vision-map-data";
 import { GoalsForm, type GoalDraft, type TacticDraft } from "./goals-form";
 import { OwnershipForm, type OwnershipInitial } from "./ownership-form";
 import { CommitForm } from "./commit-form";
+import { RulesForm } from "./rules-form";
+import { StartForm } from "./start-form";
+import { FreePackageCard, PackageContinueButton } from "./package-step";
 import { StepIntro } from "./wizard-form";
 import { WizardSteps } from "./wizard-steps";
 
@@ -40,19 +46,34 @@ const STEP_COPY: Record<string, { title: string; description: string }> = {
   komitmen: {
     title: "Pertanggungjawaban dan komitmen",
     description:
-      "Komitmen adalah janji untuk menjalankan tindakan, termasuk janji pada diri sendiri. Pilih hari mulai minggu ke-1 dalam batas 1 minggu, lalu tanda tangani surat komitmen. Setelah itu kamu memilih nominal taruhan untuk mengaktifkan siklus 12 minggu.",
+      "Tulis tindakan yang memperbesar pertanggungjawabanmu lalu tanda tangani surat komitmen. Tanggal mulai siklus belum ditentukan di sini; kamu akan membaca cara main dan memilih paket terlebih dahulu.",
+  },
+  "cara-main": {
+    title: "Baca cara main dan pahami aturannya",
+    description:
+      "Sebelum memilih paket dan tanggal mulai, pahami siklus 12 minggu, paket layanan, EV Coin, penukaran hari Minggu, serta etika partnership di Eduvive.",
+  },
+  paket: {
+    title: "Pilih paket layananmu",
+    description:
+      "Mulai gratis dengan paket Free, atau pilih Junior/Senior untuk membuka accumulated coin EV Coin, partnership, tampilan lebih banyak, mentoring, dan fitur cerdas.",
+  },
+  mulai: {
+    title: "Tentukan hari pertama minggu ke-1",
+    description:
+      "Semua langkah sudah selesai. Pilih tanggal mulai dalam rentang satu minggu ke depan; tanggal ini mengunci siklus 12 minggu dan tidak bisa diubah setelah aktif.",
   },
 };
 
 /**
- * Alur onboarding 4 langkah yang dirender di /dashboard.
+ * Alur onboarding 7 langkah yang dirender di /dashboard.
  * Semua langkah tetap berada di /dashboard?langkah=...; rute /mulai/* hanya mengalihkan ke sini.
  */
 export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah?: string }) {
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  const reached = Math.min(4, Math.max(1, cycle.wizard_step));
+  const reached = Math.min(7, Math.max(1, cycle.wizard_step));
   const requested = WIZARD_STEPS.findIndex((s) => s.slug === langkah);
   const stepIndex = requested >= 0 && requested + 1 <= reached ? requested : reached - 1;
   const step = WIZARD_STEPS[stepIndex];
@@ -128,24 +149,74 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
         )}
       </>
     );
-  } else {
-    const range = startDateRange(today);
-    const recommended = recommendedStartDate(today);
-    const existingStart = cycle.start_date && isValidStartDate(cycle.start_date, today) ? cycle.start_date : null;
+  } else if (step.slug === "komitmen") {
     content = (
       <>
         <StepIntro step={4} title={STEP_COPY.komitmen.title}>
           <p>{STEP_COPY.komitmen.description}</p>
         </StepIntro>
         <CommitForm
-          stakeRequired={cycle.stake_required !== false}
           initialActions={cycle.accountability_actions ?? ""}
+          partnerName={cycle.partner_name ?? ""}
+          summary={{ goals: plan.goals.length, tactics: plan.tactics.length, perWeek: weeklyLoad(plan.tactics) }}
+        />
+      </>
+    );
+  } else if (step.slug === "cara-main") {
+    content = (
+      <>
+        <StepIntro step={5} title={STEP_COPY["cara-main"].title}>
+          <p>{STEP_COPY["cara-main"].description}</p>
+        </StepIntro>
+        <RulesForm />
+      </>
+    );
+  } else if (step.slug === "paket") {
+    const [userPackage, pendingRes] = await Promise.all([
+      loadUserPackage(supabase, userId),
+      supabase
+        .from("package_payments")
+        .select("id, package_code, amount, midtrans_order_id, redirect_url, created_at")
+        .eq("user_id", userId)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<PendingPackagePayment>(),
+    ]);
+    const pendingPayment = pendingRes.error ? null : pendingRes.data;
+    content = (
+      <>
+        <StepIntro step={6} title={STEP_COPY.paket.title}>
+          <p>{STEP_COPY.paket.description}</p>
+        </StepIntro>
+        <PackagePurchase
+          currentCode={userPackage.code}
+          pendingPayment={pendingPayment}
+          source="onboarding"
+          freeCard={<FreePackageCard currentCode={userPackage.code} />}
+        />
+        {userPackage.code !== "free" && cycle.wizard_step >= 7 ? (
+          <div className="flex justify-end">
+            <PackageContinueButton />
+          </div>
+        ) : null}
+      </>
+    );
+  } else {
+    const range = startDateRange(today);
+    const recommended = recommendedStartDate(today);
+    const existingStart = cycle.start_date && isValidStartDate(cycle.start_date, today) ? cycle.start_date : null;
+    content = (
+      <>
+        <StepIntro step={7} title={STEP_COPY.mulai.title}>
+          <p>{STEP_COPY.mulai.description}</p>
+        </StepIntro>
+        <StartForm
           defaultStart={existingStart ?? recommended}
           recommendedStart={recommended}
           minStart={range.min}
           maxStart={range.max}
-          partnerName={cycle.partner_name ?? ""}
-          summary={{ goals: plan.goals.length, tactics: plan.tactics.length, perWeek: weeklyLoad(plan.tactics) }}
+          today={today}
         />
       </>
     );
@@ -158,8 +229,8 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
         <p className="flex items-start gap-2 rounded-2xl border border-border bg-muted/40 p-3.5 text-xs leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
           <span>
-            Semua langkah penyusunan rencana ada di halaman Dashboard. Selama siklus belum aktif, kamu tetap bisa membuka halaman Visi, Target, Skor,
-            Cetak, dan lainnya sebagai pratinjau; pencatatan eksekusi baru terbuka setelah taruhan aktif.
+            Semua langkah penyusunan rencana ada di halaman Dashboard. Selama siklus belum aktif, kamu tetap bisa membuka halaman Visi, Target, Skor, dan lainnya
+            sebagai pratinjau; pencatatan eksekusi baru terbuka setelah cara main dibaca, paket dipilih, dan tanggal mulai ditetapkan.
           </span>
         </p>
       </div>

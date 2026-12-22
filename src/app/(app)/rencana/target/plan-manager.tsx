@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ListChecks, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
+import { Coins, ListChecks, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/common";
 import { SubmitButton } from "@/components/form-controls";
@@ -17,8 +17,6 @@ import type { Goal, Tactic, Vision } from "@/lib/data";
 import { WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { deleteGoal, deleteTactic, upsertGoal, upsertTactic } from "./actions";
-
-const rupiah = (value: number) => `Rp${value.toLocaleString("id-ID")}`;
 
 const fieldClass =
   "h-11 w-full rounded-lg border border-input bg-card px-3 text-base shadow-[0_1px_2px_color-mix(in_oklch,var(--foreground)_4%,transparent)] transition-[border-color,box-shadow] outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:h-10 md:text-sm";
@@ -35,7 +33,10 @@ export function PlanManager({
   tactics,
   today,
   nextWeekStart,
-  weeklyStake,
+  baseCoin,
+  accumulatedCoin,
+  packageName,
+  tacticCount,
   nextWeekLoad,
   locked,
 }: {
@@ -44,7 +45,10 @@ export function PlanManager({
   tactics: Tactic[];
   today: string;
   nextWeekStart: string;
-  weeklyStake: number;
+  baseCoin: number;
+  accumulatedCoin: number;
+  packageName: string;
+  tacticCount: number;
   nextWeekLoad: number;
   locked: boolean;
 }) {
@@ -59,7 +63,6 @@ export function PlanManager({
   const [tacticState, tacticAction] = useActionState(upsertTactic, {});
 
   const visibleTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextWeekStart);
-  const perTacticValue = weeklyStake > 0 && nextWeekLoad > 0 ? Math.floor(weeklyStake / nextWeekLoad) : 0;
 
   function handleDeleteGoal(goal: Goal) {
     if (!window.confirm(`Hapus target "${goal.title}" beserta taktiknya?`)) return;
@@ -89,17 +92,22 @@ export function PlanManager({
 
   return (
     <div className="grid gap-6">
-      {weeklyStake > 0 ? (
-        <div className="surface flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <span className="leading-relaxed">
-            Alokasi taruhan minggu depan: <strong className="tabular">{rupiah(weeklyStake)}</strong> untuk{" "}
-            <strong className="tabular">{nextWeekLoad}</strong> item terjadwal.
-          </span>
-          <span className="font-semibold text-primary tabular">
-            Nilai per taktik: {perTacticValue > 0 ? rupiah(perTacticValue) : "–"}
-          </span>
-        </div>
-      ) : null}
+      <div className="surface flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <span className="flex items-start gap-2 leading-relaxed">
+          <Coins className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          {accumulatedCoin > 0 && tacticCount > 0 ? (
+            <span>
+              Base coin per taktik: <strong className="text-primary tabular">{baseCoin.toLocaleString("id-ID")} EV Coin</strong> (
+              {accumulatedCoin.toLocaleString("id-ID")} accumulated coin ÷ {tacticCount} taktik paket {packageName}). Bertambah saat taktik selesai.
+            </span>
+          ) : (
+            <span>
+              Paket {packageName} belum memiliki accumulated coin. Upgrade ke Junior atau Senior di halaman Paket layanan untuk mulai mengumpulkan EV Coin.
+            </span>
+          )}
+        </span>
+        <span className="text-xs text-muted-foreground tabular">{nextWeekLoad} item terjadwal minggu depan</span>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="section-title text-lg">Daftar target &amp; taktik</h2>

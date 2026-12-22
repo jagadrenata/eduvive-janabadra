@@ -3,8 +3,10 @@ import Link from "next/link";
 import { Eye, Info, Printer, ShieldAlert, Ticket } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { isPlanLocked, stakeWeeklyAmount } from "@/lib/commitment";
+import { isPlanLocked } from "@/lib/commitment";
 import { getProfile, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
+import { loadUserPackage } from "@/lib/package-data";
+import { baseCoinPerTactic } from "@/lib/packages";
 import { addDays, cycleWeek, formatDate, nextWeekStart, todayIn, weekRange, weeklyLoad } from "@/lib/schedule";
 import { PlanManager } from "./plan-manager";
 
@@ -12,8 +14,8 @@ export const metadata: Metadata = { title: "Target dan taktik" };
 
 export default async function PlanTargetsPage() {
   const cycle = await requirePageCycle();
-  const { supabase } = await requireUser();
-  const [plan, profile] = await Promise.all([loadPlan(supabase, cycle.id), getProfile()]);
+  const { supabase, userId } = await requireUser();
+  const [plan, profile, userPackage] = await Promise.all([loadPlan(supabase, cycle.id), getProfile(), loadUserPackage(supabase, userId)]);
   const today = todayIn(profile.timezone);
   const start = cycle.start_date;
   const week = start ? cycleWeek(start, today) : 0;
@@ -29,16 +31,7 @@ export default async function PlanTargetsPage() {
     return true;
   });
   const nextWeekLoad = weeklyLoad(nextWeekTactics);
-
-  const { data: stake } = await supabase
-    .from("stakes")
-    .select("amount, status")
-    .eq("cycle_id", cycle.id)
-    .eq("status", "paid")
-    .maybeSingle<{ amount: number; status: string }>();
-
-  const targetWeek = Math.min(12, Math.max(1, week >= 1 ? week + 1 : 1));
-  const weeklyStake = stake ? stakeWeeklyAmount(Number(stake.amount), targetWeek) : 0;
+  const baseCoin = baseCoinPerTactic(userPackage.accumulatedCoin, plan.tactics.length);
 
   return (
     <div className="grid gap-7">
@@ -89,7 +82,7 @@ export default async function PlanTargetsPage() {
       {isPreview ? (
         <p className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-          <span>Mode pratinjau: rencana bisa dilihat sebelum taruhan aktif. Target dan taktik mengikuti langkah onboarding di Dashboard.</span>
+          <span>Mode pratinjau: rencana bisa dilihat sebelum siklus dimulai. Target dan taktik mengikuti langkah onboarding di Dashboard.</span>
         </p>
       ) : null}
 
@@ -99,7 +92,10 @@ export default async function PlanTargetsPage() {
         tactics={plan.tactics}
         today={today}
         nextWeekStart={nextWeek}
-        weeklyStake={weeklyStake}
+        baseCoin={baseCoin}
+        accumulatedCoin={userPackage.accumulatedCoin}
+        packageName={userPackage.name}
+        tacticCount={plan.tactics.length}
         nextWeekLoad={nextWeekLoad}
         locked={locked}
       />

@@ -2,14 +2,14 @@
 
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, WalletCards } from "lucide-react";
+import { Coins, Loader2, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormMessage } from "@/components/common";
 import { OfflineNotice, useOnline } from "@/components/online";
-import { requestWithdrawal, type WithdrawalActionState } from "./actions";
+import { requestEvCoinWithdrawal, type WithdrawalActionState } from "./actions";
 
 function rupiah(value: number) {
   return `Rp${Math.round(value).toLocaleString("id-ID")}`;
@@ -25,7 +25,7 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
   const online = useOnline();
   const [destination, setDestination] = useState("");
   const [state, action, pending] = useActionState(async (prev: WithdrawalActionState, formData: FormData) => {
-    const result = await requestWithdrawal(prev, formData);
+    const result = await requestEvCoinWithdrawal(prev, formData);
     if (result.ok && result.message) {
       toast.success(result.message);
       setDestination("");
@@ -41,9 +41,12 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
   return (
     <form action={action} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
       <div className="grid gap-1">
-        <h2 className="section-title text-lg">Tarik saldo</h2>
+        <h2 className="section-title flex items-center gap-2 text-lg">
+          <Coins className="size-4 text-primary" aria-hidden /> Tukar EV Coin menjadi rupiah
+        </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Penarikan hanya bisa diminta hari Minggu setelah pukul 08.00 waktu pengguna ({timezone}), lalu diproses admin satu per satu lewat Midtrans.
+          Penukaran EV Coin hanya bisa diminta hari Minggu pukul 08.00–24.00 waktu pengguna ({timezone}), lalu diproses admin satu per satu lewat
+          Midtrans. Kurs penukaran 1 EV Coin = Rp1.
         </p>
       </div>
       {!windowAllowed && windowReason ? (
@@ -53,7 +56,7 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor="withdraw-amount">Nominal (rupiah)</Label>
+          <Label htmlFor="withdraw-amount">Jumlah EV Coin</Label>
           <Input
             id="withdraw-amount"
             name="amount"
@@ -66,7 +69,9 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
             required
             disabled={blocked}
           />
-          <p className="text-xs text-muted-foreground">Tersedia untuk ditarik: {rupiah(available)}</p>
+          <p className="text-xs text-muted-foreground">
+            Tersedia untuk ditukar: {available.toLocaleString("id-ID")} EV Coin ({rupiah(available)}).
+          </p>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="withdraw-destination">Tujuan (bank/e-wallet dan nomor)</Label>
@@ -82,14 +87,16 @@ export function WithdrawalForm({ available, windowAllowed, windowReason, timezon
           />
         </div>
       </div>
-      <OfflineNotice action="Penarikan dana" />
+      <OfflineNotice action="Penukaran EV Coin" />
       <FormMessage state={state.ok ? { message: state.message } : state.error ? { error: state.error } : undefined} />
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Button type="submit" size="lg" className="max-sm:w-full" disabled={pending || blocked}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <WalletCards aria-hidden />}
-          {pending ? "Mengirim permintaan…" : "Minta penarikan"}
+          {pending ? "Mengirim permintaan…" : "Minta penukaran EV Coin"}
         </Button>
-        <p className="text-xs text-muted-foreground">Tidak ada transfer antar-pengguna. Saldo dikurangi setelah admin menandai penarikan selesai.</p>
+        <p className="text-xs text-muted-foreground">
+          Saldo EV Coin berkurang setelah admin menandai penukaran selesai. Tidak ada transfer antar-pengguna.
+        </p>
       </div>
     </form>
   );

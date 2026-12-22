@@ -306,7 +306,6 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
 
 export async function commit(_: ActionState, formData: FormData): Promise<ActionState> {
   const actions = String(formData.get("accountability_actions") ?? "").trim();
-  const startDate = String(formData.get("start_date") ?? "");
   const name = String(formData.get("commitment_name") ?? "").trim();
 
   if (!actions) return { error: "Tulis minimal satu tindakan untuk memperbesar pertanggungjawabanmu." };
@@ -318,6 +317,85 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
   if (cycle.status === "active") return { error: "Siklus sudah aktif." };
   if (cycle.wizard_step < 4) return { error: "Selesaikan langkah sebelumnya dulu." };
 
+  const { count } = await supabase.from("tactics").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
+  if (!count) return { error: "Rencana belum punya taktik." };
+
+  // Tanggal mulai belum ditentukan di langkah ini; pengguna harus membaca cara main,
+  // memilih paket, lalu memilih tanggal mulai di langkah terakhir.
+  const { error } = await supabase
+    .from("cycles")
+    .update({
+      accountability_actions: encrypt(actions),
+      commitment_name: encrypt(name),
+      commitment_signed_at: new Date().toISOString(),
+      wizard_step: Math.max(cycle.wizard_step, 5),
+    })
+    .eq("id", cycle.id)
+    .eq("user_id", userId);
+  if (error) return { error: "Komitmen gagal disimpan. Coba lagi." };
+
+  revalidatePath("/", "layout");
+  redirect("/dashboard?langkah=cara-main");
+}
+
+// ---------------------------------------------------------------------------
+// Langkah 5: Cara main
+// ---------------------------------------------------------------------------
+
+export async function acceptRules(_: ActionState, formData: FormData): Promise<ActionState> {
+  if (formData.get("rules_read") !== "on") return { error: "Centang pernyataan bahwa kamu sudah membaca cara main." };
+  const { supabase, userId } = await requireUser();
+  const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif." };
+  if (cycle.wizard_step < 4 || !cycle.commitment_signed_at) return { error: "Tandatangani surat komitmen dulu." };
+
+  const { error } = await supabase
+    .from("cycles")
+    .update({
+      rules_read_at: new Date().toISOString(),
+      wizard_step: Math.max(cycle.wizard_step, 6),
+    })
+    .eq("id", cycle.id)
+    .eq("user_id", userId);
+  if (error) return { error: "Persetujuan cara main gagal disimpan. Coba lagi." };
+  revalidatePath("/dashboard");
+  redirect("/dashboard?langkah=paket");
+}
+
+// ---------------------------------------------------------------------------
+// Langkah 6: Paket (paket berbayar diselesaikan lewat /paket/actions)
+// ---------------------------------------------------------------------------
+
+export async function completePackageStep(_: ActionState): Promise<ActionState> {
+  const { supabase, userId } = await requireUser();
+  const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif." };
+  if (!cycle.commitment_signed_at || !cycle.rules_read_at) {
+    return { error: "Selesaikan komitmen dan baca cara main sebelum memilih paket." };
+  }
+  const { error } = await supabase
+    .from("cycles")
+    .update({ wizard_step: Math.max(cycle.wizard_step, 7) })
+    .eq("id", cycle.id)
+    .eq("user_id", userId);
+  if (error) return { error: "Langkah paket gagal disimpan. Coba lagi." };
+  revalidatePath("/dashboard");
+  redirect("/dashboard?langkah=mulai");
+}
+
+// ---------------------------------------------------------------------------
+// Langkah 7: Tanggal mulai
+// ---------------------------------------------------------------------------
+
+export async function startCycle(_: ActionState, formData: FormData): Promise<ActionState> {
+  const startDate = String(formData.get("start_date") ?? "");
+  const { supabase, userId } = await requireUser();
+  const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif." };
+  if (cycle.wizard_step < 7 || !cycle.rules_read_at || !cycle.commitment_signed_at) {
+    return { error: "Selesaikan komitmen, cara main, dan pilihan paket terlebih dahulu." };
+  }
+
   const { data: profile } = await supabase.from("profiles").select("timezone").eq("id", userId).maybeSingle();
   const today = todayIn(profile?.timezone ?? "Asia/Jakarta");
   if (!isValidStartDate(startDate, today)) {
@@ -328,21 +406,17 @@ export async function commit(_: ActionState, formData: FormData): Promise<Action
   const { count } = await supabase.from("tactics").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
   if (!count) return { error: "Rencana belum punya taktik." };
 
-  const stakeRequired = cycle.stake_required !== false;
   const { error } = await supabase
     .from("cycles")
     .update({
-      // Siklus wajib taruhan tetap draf sampai webhook Midtrans terverifikasi (PRD F15.2).
-      status: stakeRequired ? "draft" : "active",
+      status: "active",
       start_date: startDate,
-      accountability_actions: encrypt(actions),
-      commitment_name: encrypt(name),
-      commitment_signed_at: new Date().toISOString(),
+      wizard_step: 7,
     })
-    .eq("id", cycle.id);
-  if (error) return { error: "Komitmen gagal disimpan. Coba lagi." };
+    .eq("id", cycle.id)
+    .eq("user_id", userId);
+  if (error) return { error: "Tanggal mulai gagal disimpan. Coba lagi." };
 
   revalidatePath("/", "layout");
-  if (stakeRequired) redirect("/dashboard");
   redirect("/dashboard?mulai=1");
 }

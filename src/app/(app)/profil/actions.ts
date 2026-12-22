@@ -8,6 +8,9 @@ import { createAdminClient } from "@/lib/supabase/server";
 import type { Supabase } from "@/lib/data";
 import { getCurrentCycle, requireUser } from "@/lib/data";
 import { TIMEZONES } from "@/lib/constants";
+import { loadUserPackage } from "@/lib/package-data";
+import { appearanceLimitReason, countAppearanceCustomizations } from "@/lib/packages";
+import { getPreferencesOptional } from "@/lib/preferences";
 import type { ActionState } from "@/components/common";
 
 const profileSchema = z.object({
@@ -59,11 +62,22 @@ export async function updateAvatar(_: AvatarState, formData: FormData): Promise<
   const file = formData.get("avatar");
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih foto terlebih dahulu." };
   if (file.size > AVATAR_MAX_BYTES) return { error: "Ukuran foto maksimal 2 MB." };
+  const { supabase, userId } = await requireUser();
+  const [userPackage, preferences] = await Promise.all([loadUserPackage(supabase, userId), getPreferencesOptional()]);
+  const nextCount = countAppearanceCustomizations({
+    theme: preferences.theme,
+    mode: preferences.mode,
+    ornament: preferences.ornament,
+    avatar: preferences.avatar,
+    daily_quote: preferences.daily_quote,
+    hasPhoto: true,
+  });
+  const limitError = appearanceLimitReason(userPackage.appearanceLimit, nextCount, userPackage.name);
+  if (limitError) return { error: limitError };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = sniffImage(bytes);
   if (!type || !AVATAR_TYPES.includes(type)) return { error: "Format foto harus JPG, PNG, atau WebP." };
 
-  const { supabase, userId } = await requireUser();
   const ext = type.split("/")[1].replace("jpeg", "jpg");
   // Nama acak per unggahan: URL lama tidak tersangkut di cache CDN/browser.
   const path = `${userId}/${crypto.randomUUID()}.${ext}`;

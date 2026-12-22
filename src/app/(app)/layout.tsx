@@ -1,5 +1,7 @@
 import { Logo } from "@/components/common";
 import { DailyModal, type DailyModalData } from "@/components/daily-modal";
+import { NotificationBell } from "@/components/notification-bell";
+import { PushRegistration } from "@/components/push-registration";
 import { AppFooter } from "@/components/site-chrome";
 import { UserMenu } from "@/components/user-menu";
 import { getCurrentCycle, getProfile, loadLogs, loadPlan, requireUser } from "@/lib/data";
@@ -13,7 +15,13 @@ export const instant = false;
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { supabase, userId, email, isAdmin } = await requireUser();
-  const [profile, preferences, cycle] = await Promise.all([getProfile(), getPreferencesOptional(), getCurrentCycle()]);
+  const [profile, preferences, cycle, unreadRes] = await Promise.all([
+    getProfile(),
+    getPreferencesOptional(),
+    getCurrentCycle(),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null),
+  ]);
+  const unread = unreadRes.error ? 0 : (unreadRes.count ?? 0);
   const user = { name: profile.full_name || email, email, avatarUrl: profile.avatar_url, avatarPreset: preferences.avatar };
 
   let daily: DailyModalData | null = null;
@@ -52,18 +60,25 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         Lewati ke konten
       </a>
       {daily ? <DailyModal data={daily} /> : null}
+      <PushRegistration />
       {/* Sidebar menempel di viewport; isinya bisa digulir sendiri bila tinggi layar kurang. */}
       <aside className="hidden border-r border-sidebar-border bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:px-3.5 lg:py-5">
         <Logo href="/dashboard" className="px-2.5 pt-1" />
         <AppNav isAdmin={isAdmin} />
-        <div className="mt-auto border-t border-sidebar-border pt-3">
-          <UserMenu user={user} variant="sidebar" />
+        <div className="mt-auto flex items-center gap-1 border-t border-sidebar-border pt-3">
+          <div className="min-w-0 flex-1">
+            <UserMenu user={user} variant="sidebar" />
+          </div>
+          <NotificationBell initialUnread={unread} userId={userId} />
         </div>
       </aside>
       <div className="flex min-h-svh flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border/70 bg-background/85 px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70 lg:hidden">
           <Logo href="/dashboard" />
-          <UserMenu user={user} />
+          <div className="flex items-center gap-1">
+            <NotificationBell initialUnread={unread} userId={userId} />
+            <UserMenu user={user} />
+          </div>
         </header>
         <main id="konten" className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-12 sm:px-6 sm:pt-7 lg:px-10 lg:pt-9 lg:pb-16">
           <div className="animate-rise">{children}</div>

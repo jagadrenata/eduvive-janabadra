@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/data";
 import { AVATAR_PRESETS } from "@/lib/constants";
+import { loadUserPackage } from "@/lib/package-data";
+import { appearanceLimitReason, countAppearanceCustomizations } from "@/lib/packages";
 import type { Preferences } from "@/lib/preferences";
 import { COOKIE_MAX_AGE, MODE_COOKIE, ORNAMENT_COOKIE, THEME_COOKIE } from "@/lib/theme";
 
@@ -22,6 +24,20 @@ export async function savePreferences(input: PreferencesInput): Promise<{ ok: tr
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Pilihan tampilan tidak valid." };
   const { supabase, userId } = await requireUser();
+  const [userPackage, profileRes] = await Promise.all([
+    loadUserPackage(supabase, userId),
+    supabase.from("profiles").select("avatar_url").eq("id", userId).maybeSingle<{ avatar_url: string | null }>(),
+  ]);
+  const nextCount = countAppearanceCustomizations({
+    theme: parsed.data.theme,
+    mode: parsed.data.mode,
+    ornament: parsed.data.ornament,
+    avatar: parsed.data.avatar,
+    daily_quote: parsed.data.daily_quote,
+    hasPhoto: Boolean(profileRes.data?.avatar_url),
+  });
+  const limitError = appearanceLimitReason(userPackage.appearanceLimit, nextCount, userPackage.name);
+  if (limitError) return { ok: false, error: limitError };
   const { error } = await supabase.from("user_preferences").upsert({
     user_id: userId,
     theme: parsed.data.theme,

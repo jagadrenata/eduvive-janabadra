@@ -1,15 +1,19 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   BellRing,
   CalendarClock,
   Check,
   CircleAlert,
+  Copy,
   ExternalLink,
+  Flame,
   Handshake,
   MessageCircle,
   Send,
+  Share2,
   Trash2,
   UserPlus,
   Users,
@@ -19,6 +23,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -26,6 +31,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormMessage, type ActionState } from "@/components/common";
 import { WEEKDAY_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/schedule";
+import {
+  STREAK_MILESTONES,
+  latestStreakMilestone,
+  nextStreakMilestone,
+  streakCelebrationKey,
+  streakShareText,
+} from "@/lib/streak";
 import { cn } from "@/lib/utils";
 import {
   acknowledgePartnerReminder,
@@ -69,7 +81,10 @@ export type PartnerConnectionView = {
   unread_count: number;
   pending_reminders: number;
   reminders: PartnerReminderView[];
-  closeness_score: number;
+  streak: number;
+  longest_streak: number;
+  last_activity_date: string | null;
+  last_activity_at: string | null;
 };
 
 export type PartnerDailyScore = {
@@ -486,16 +501,157 @@ function ReminderPanel({
   );
 }
 
+function PartnerStreak({
+  connection,
+  currentUserName,
+}: {
+  connection: PartnerConnectionView;
+  currentUserName: string;
+}) {
+  const milestone = latestStreakMilestone(connection.streak);
+  const next = nextStreakMilestone(connection.streak);
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const shareText = streakShareText({
+    name: currentUserName,
+    partnerName: connection.full_name || "partner",
+    streak: connection.streak,
+    milestone: milestone ?? connection.streak,
+  });
+
+  useEffect(() => {
+    if (!milestone) return;
+    try {
+      if (!window.localStorage.getItem(streakCelebrationKey(connection.id, milestone))) {
+        setOpen(true);
+      }
+    } catch {
+      // localStorage bisa diblokir; perayaan tetap bisa dibuka manual.
+    }
+  }, [connection.id, milestone]);
+
+  function dismiss() {
+    if (milestone) {
+      try {
+        window.localStorage.setItem(streakCelebrationKey(connection.id, milestone), new Date().toISOString());
+      } catch {
+        // abaikan
+      }
+    }
+    setOpen(false);
+  }
+
+  async function share() {
+    const nav = typeof navigator !== "undefined" ? navigator : null;
+    if (nav && typeof nav.share === "function") {
+      try {
+        await nav.share({ title: `Streak ${milestone ?? connection.streak} hari`, text: shareText });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    try {
+      if (!nav?.clipboard || typeof nav.clipboard.writeText !== "function") throw new Error("Clipboard tidak tersedia.");
+      await nav.clipboard.writeText(shareText);
+      setCopied(true);
+      toast.success("Teks streak disalin. Tempel ke media sosial favoritmu.");
+    } catch {
+      toast.error("Gagal membagikan. Salin teks secara manual.");
+    }
+  }
+
+  const progress = next ? Math.min(100, Math.round((connection.streak / next) * 100)) : 100;
+  return (
+    <div className="grid gap-2.5 rounded-xl border border-border bg-background/60 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-2 font-semibold">
+          <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Flame className="size-4" aria-hidden />
+          </span>
+          Streak {connection.streak} hari
+        </span>
+        <span className="text-xs text-muted-foreground tabular">
+          Terpanjang {connection.longest_streak} hari
+          {connection.last_activity_date ? ` · aktivitas terakhir ${formatDate(connection.last_activity_date, true)}` : ""}
+        </span>
+      </div>
+      {next ? (
+        <div className="grid gap-1.5">
+          <Progress value={progress} aria-label={`Kemajuan streak menuju ${next} hari`} className="h-2" />
+          <p className="text-xs text-muted-foreground">
+            {next - connection.streak} hari lagi menuju streak {next} hari. Streak bertambah 1 setiap hari saat kalian berkirim obrolan atau pengingat.
+          </p>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Semua milestone streak sudah terlampaui. Pertahankan kebiasaan saling mengingatkan!</p>
+      )}
+      {milestone ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" className="max-sm:h-10" onClick={() => setOpen(true)}>
+            <Share2 aria-hidden /> Bagikan streak {milestone} hari
+          </Button>
+          <span className="text-xs text-muted-foreground">Milestone: {STREAK_MILESTONES.join(", ")} hari</span>
+        </div>
+      ) : null}
+
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) dismiss();
+          else setOpen(true);
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>Streak {milestone ?? connection.streak} hari!</DialogTitle>
+            <DialogDescription>
+              {currentUserName || "Kamu"} dan {connection.full_name || "partner"} menjaga ritme obrolan dan pengingat selama {milestone ?? connection.streak} hari berturut-turut.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="streak-celebrate-card grid justify-items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-5 text-center">
+            <span className="grid size-20 place-items-center rounded-full border-2 border-primary bg-card text-primary">
+              <Flame className="streak-flame size-10" aria-hidden />
+            </span>
+            <p className="text-4xl font-bold tracking-[-0.04em] tabular">{milestone ?? connection.streak}</p>
+            <p className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">Hari beruntun</p>
+            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{shareText}</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="button" className="max-sm:w-full sm:flex-1" onClick={() => void share()}>
+              {copied ? <Copy aria-hidden /> : <Share2 aria-hidden />} {copied ? "Teks disalin" : "Bagikan ke media sosial"}
+            </Button>
+            <Button asChild type="button" variant="outline" className="max-sm:w-full">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                WhatsApp
+              </a>
+            </Button>
+          </div>
+          <Button type="button" variant="ghost" className="max-sm:w-full" onClick={dismiss}>
+            Tutup
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 function PartnerCard({
   connection,
   scores,
   messages,
   currentUserId,
+  currentUserName,
 }: {
   connection: PartnerConnectionView;
   scores: PartnerDailyScore[];
   messages: PartnerMessageView[];
   currentUserId: string;
+  currentUserName: string;
 }) {
   return (
     <article className="surface grid gap-4 rounded-2xl p-4 sm:p-5" aria-labelledby={`partner-${connection.id}`}>
@@ -509,15 +665,12 @@ function PartnerCard({
             <p className="text-xs text-muted-foreground">Terhubung sejak {formatWhen(connection.created_at)}</p>
           </div>
         </div>
-        <Badge variant="outline">Kedekatan {connection.closeness_score}/100</Badge>
+        <Badge variant={connection.streak > 0 ? "default" : "outline"}>
+          <Flame className="size-3" aria-hidden /> Streak {connection.streak} hari
+        </Badge>
       </header>
 
-      <div className="grid gap-1.5">
-        <Progress value={connection.closeness_score} aria-label={`Skor kedekatan ${connection.closeness_score} dari 100`} className="h-2" />
-        <p className="text-xs text-muted-foreground">
-          Kedekatan tumbuh dari obrolan, pengingat, kehadiran PPM, dan grup bersama dalam 30 hari terakhir.
-        </p>
-      </div>
+      <PartnerStreak connection={connection} currentUserName={currentUserName} />
 
       <SharingControls connection={connection} />
       <DailyScores connection={connection} scores={scores} />
@@ -731,6 +884,7 @@ export function PartnerWorkspace({
   dailyScores,
   meetings,
   currentUserId,
+  currentUserName,
 }: {
   connections: PartnerConnectionView[];
   groups: PartnerGroupView[];
@@ -738,13 +892,64 @@ export function PartnerWorkspace({
   dailyScores: PartnerDailyScore[];
   meetings: PartnerMeetingView[];
   currentUserId: string;
+  currentUserName: string;
 }) {
+  const router = useRouter();
+  const instanceId = useId();
+  const [live, setLive] = useState(false);
   const accepted = connections.filter((c) => c.status === "accepted");
   const incoming = connections.filter((c) => c.status === "pending" && c.direction === "incoming");
   const outgoing = connections.filter((c) => c.status === "pending" && c.direction === "outgoing");
 
+  useEffect(() => {
+    let active = true;
+    let remove: (() => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void import("@/lib/supabase/client").then(({ getBrowserClient }) => {
+      if (!active) return;
+      try {
+        const supabase = getBrowserClient();
+        const tables = [
+          "partner_connections",
+          "partner_messages",
+          "partner_reminders",
+          "partner_streaks",
+          "partner_sharing",
+          "ppm_groups",
+          "ppm_group_members",
+          "ppm_meetings",
+          "ppm_attendance",
+        ] as const;
+        const channel = supabase.channel(`partner-workspace:${currentUserId}:${instanceId}`);
+        for (const table of tables) {
+          channel.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => router.refresh(), 250);
+          });
+        }
+        channel.subscribe((status: string) => {
+          if (active) setLive(status === "SUBSCRIBED");
+        });
+        remove = () => {
+          if (timer) clearTimeout(timer);
+          void supabase.removeChannel(channel);
+        };
+      } catch {
+        // Realtime tidak tersedia: data tetap dimuat dari server.
+      }
+    });
+    return () => {
+      active = false;
+      remove?.();
+    };
+  }, [currentUserId, instanceId, router]);
+
   return (
     <div className="grid gap-8">
+      <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span aria-hidden className={cn("size-2 rounded-full", live ? "bg-success" : "bg-muted-foreground/40")} />
+        {live ? "Realtime aktif: obrolan, pengingat, streak, dan jadwal PPM diperbarui otomatis." : "Menghubungkan pembaruan realtime…"}
+      </p>
       <section className="grid gap-4" aria-labelledby="tambah-partner">
         <div className="grid gap-1.5">
           <h2 id="tambah-partner" className="section-title text-xl">
@@ -802,7 +1007,8 @@ export function PartnerWorkspace({
             Partner terhubung
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Skor kedekatan dihitung dari interaksi timbal balik: obrolan, pengingat, kehadiran PPM, dan grup bersama.
+            Streak partner bertambah 1 setiap hari saat kalian saling mengirim obrolan atau pengingat. Kehadiran PPM dan grup bersama tetap mendukung
+            akuntabilitas kalian.
           </p>
         </div>
         {accepted.length ? (
@@ -814,6 +1020,7 @@ export function PartnerWorkspace({
                 scores={dailyScores}
                 messages={messages}
                 currentUserId={currentUserId}
+                currentUserName={currentUserName}
               />
             ))}
           </div>

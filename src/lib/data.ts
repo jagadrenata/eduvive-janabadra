@@ -17,6 +17,7 @@ export type Cycle = {
   start_date: string | null;
   vision_review_frequency: "daily" | "weekly" | null;
   commitment_signed_at: string | null;
+  rules_read_at?: string | null;
   accountability_actions: string | null;
   partner_name: string | null;
   partner_email: string | null;
@@ -49,7 +50,7 @@ export type Tactic = TacticRule & { goal_id: string; title: string; sort_order: 
 export type Plan = { visions: Vision[]; goals: Goal[]; tactics: Tactic[]; answers: Record<number, string> };
 
 const CYCLE_COLUMNS =
-  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, accountability_actions, partner_name, partner_email, commitment_name, vision_started_at, vision_fixed_at, vision_free_text, stake_required, meeting_schedule, meeting_link";
+  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, rules_read_at, accountability_actions, partner_name, partner_email, commitment_name, vision_started_at, vision_fixed_at, vision_free_text, stake_required, meeting_schedule, meeting_link";
 
 /** Pengguna yang login (JWT diverifikasi), atau redirect ke /login. */
 export const requireUser = cache(async () => {
@@ -108,7 +109,7 @@ export async function getActiveCycle(): Promise<(Cycle & { start_date: string })
 export async function requireActiveCycle(): Promise<Cycle & { start_date: string }> {
   const cycle = await getActiveCycle();
   if (!cycle) {
-    throw new Error("Siklus 12 minggu belum aktif. Selesaikan komitmen dan pembayaran taruhan terlebih dahulu.");
+    throw new Error("Siklus 12 minggu belum aktif. Selesaikan onboarding, baca cara main, pilih paket, dan tentukan tanggal mulai terlebih dahulu.");
   }
   return cycle;
 }

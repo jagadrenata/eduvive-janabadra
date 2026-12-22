@@ -180,8 +180,8 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
 
         {isPreview ? (
           <p role="status" className="rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
-            Mode pratinjau: skor sudah bisa dilihat, tetapi formulir refleksi mingguan baru aktif setelah komitmen ditandatangani dan taruhan berhasil
-            dibayar.
+            Mode pratinjau: skor sudah bisa dilihat, tetapi formulir refleksi mingguan baru aktif setelah komitmen ditandatangani, cara main dibaca,
+            paket dipilih, dan siklus dimulai.
           </p>
         ) : selectedWeek > current ? (
           <p className="text-sm text-muted-foreground">

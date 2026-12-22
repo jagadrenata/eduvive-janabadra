@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FormMessage, type ActionState } from "@/components/common";
+import { WIZARD_STEPS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
@@ -76,7 +77,7 @@ export function WizardForm({ action, payload, children, submitLabel = "Simpan & 
 export function StepIntro({ step, title, children }: { step: number; title: string; children?: React.ReactNode }) {
   return (
     <div className="space-y-2.5">
-      <p className="text-[11px] font-semibold tracking-[0.12em] text-primary uppercase">Langkah {step} dari 4</p>
+      <p className="text-[11px] font-semibold tracking-[0.12em] text-primary uppercase">Langkah {step} dari {WIZARD_STEPS.length}</p>
       <h1 className="display-title text-2xl text-balance sm:text-3xl">{title}</h1>
       {children ? <div className="max-w-prose space-y-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{children}</div> : null}
     </div>

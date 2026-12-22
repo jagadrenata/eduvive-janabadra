@@ -2,15 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { Check, Coins, Gift, Loader2, Play, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { adjustWalletAction, processWithdrawalAction, runFinanceAction } from "./actions";
+import { adjustEvCoinAction, grantPackageAction, processEvCoinWithdrawalAction, runEvCoinDistributionAction } from "./actions";
 
-export function RunFinanceButton() {
+export function RunDistributionButton() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
@@ -21,16 +21,16 @@ export function RunFinanceButton() {
       disabled={pending}
       onClick={() =>
         startTransition(async () => {
-          const result = await runFinanceAction();
+          const result = await runEvCoinDistributionAction();
           if (result.ok) {
-            toast.success(result.message ?? "finance_run selesai.");
+            toast.success(result.message ?? "Rekonsiliasi EV Coin selesai.");
             router.refresh();
-          } else toast.error(result.error ?? "finance_run gagal.");
+          } else toast.error(result.error ?? "Rekonsiliasi EV Coin gagal.");
         })
       }
     >
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />}
-      {pending ? "Menjalankan…" : "Jalankan finance_run sekarang"}
+      {pending ? "Menjalankan…" : "Rekonsiliasi EV Coin sekarang"}
     </Button>
   );
 }
@@ -57,9 +57,9 @@ export function WithdrawalActions({ id, status, currentRef, amountLabel }: {
       return;
     }
     startTransition(async () => {
-      const result = await processWithdrawalAction({ id, status: payload.status, reason: payload.reason ?? "", ref: payload.ref ?? "" });
+      const result = await processEvCoinWithdrawalAction({ id, status: payload.status, reason: payload.reason ?? "", ref: payload.ref ?? "" });
       if (result.ok) {
-        toast.success(result.message ?? "Status penarikan diperbarui.");
+        toast.success(result.message ?? "Status penukaran diperbarui.");
         setMode(null);
         setReason("");
         router.refresh();
@@ -113,7 +113,7 @@ export function WithdrawalActions({ id, status, currentRef, amountLabel }: {
   }
 
   if (status === "paid") {
-    return <p className="text-xs text-muted-foreground">{currentRef ? `Ref: ${currentRef}` : "Sudah dibayar."}</p>;
+    return <p className="text-xs text-muted-foreground">{currentRef ? `Ref: ${currentRef}` : "Sudah ditukar."}</p>;
   }
   if (status === "rejected") {
     return <p className="text-xs text-muted-foreground">Ditolak.</p>;
@@ -136,7 +136,69 @@ export function WithdrawalActions({ id, status, currentRef, amountLabel }: {
   );
 }
 
-export function AdjustWalletForm() {
+export function GrantPackageForm() {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [target, setTarget] = useState("");
+  const [packageCode, setPackageCode] = useState<"free" | "junior" | "senior">("junior");
+  const [reason, setReason] = useState("");
+
+  return (
+    <form
+      className="surface grid gap-4 rounded-2xl p-4 sm:p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startTransition(async () => {
+          const result = await grantPackageAction({ target, package_code: packageCode, reason });
+          if (result.ok) {
+            toast.success(result.message ?? "Paket pengguna diperbarui.");
+            setTarget("");
+            setReason("");
+            router.refresh();
+          } else toast.error(result.error ?? "Paket pengguna gagal diperbarui.");
+        });
+      }}
+    >
+      <div className="grid gap-1">
+        <h2 className="section-title flex items-center gap-2 text-lg">
+          <Gift className="size-4 text-primary" aria-hidden /> Beri atau ubah paket pengguna
+        </h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Platform memiliki kewenangan penuh atas distribusi paket dan EV Coin. Setiap pemberian paket tercatat di audit log.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="grant-target">Email atau UUID pengguna</Label>
+          <Input id="grant-target" value={target} onChange={(e) => setTarget(e.target.value)} required maxLength={320} placeholder="nama@email.com" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="grant-package">Paket</Label>
+          <select
+            id="grant-package"
+            value={packageCode}
+            onChange={(e) => setPackageCode(e.target.value as "free" | "junior" | "senior")}
+            className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none transition-[border-color,box-shadow] hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
+          >
+            <option value="free">Free (Rp0)</option>
+            <option value="junior">Junior (Rp90.000)</option>
+            <option value="senior">Senior (Rp180.000)</option>
+          </select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="grant-reason">Alasan (wajib)</Label>
+          <Textarea id="grant-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={500} placeholder="Contoh: mentoring komunitas" />
+        </div>
+      </div>
+      <Button type="submit" variant="outline" size="lg" className="max-sm:w-full sm:justify-self-start" disabled={pending}>
+        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Gift aria-hidden />}
+        Simpan paket pengguna
+      </Button>
+    </form>
+  );
+}
+
+export function AdjustEvCoinForm() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [target, setTarget] = useState("");
@@ -149,21 +211,23 @@ export function AdjustWalletForm() {
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const result = await adjustWalletAction({ target, amount, reason });
+          const result = await adjustEvCoinAction({ target, amount, reason });
           if (result.ok) {
-            toast.success(result.message ?? "Koreksi saldo tersimpan.");
+            toast.success(result.message ?? "Koreksi EV Coin tersimpan.");
             setTarget("");
             setAmount("");
             setReason("");
             router.refresh();
-          } else toast.error(result.error ?? "Koreksi saldo gagal.");
+          } else toast.error(result.error ?? "Koreksi EV Coin gagal.");
         });
       }}
     >
       <div className="grid gap-1">
-        <h2 className="section-title text-lg">Koreksi saldo beralasan</h2>
+        <h2 className="section-title flex items-center gap-2 text-lg">
+          <Coins className="size-4 text-primary" aria-hidden /> Koreksi saldo EV Coin beralasan
+        </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Koreksi menambah atau mengurangi saldo lewat satu baris ledger <code>adjustment</code>, tanpa mengubah baris lain, dan selalu masuk audit log.
+          Koreksi menambah atau mengurangi saldo EV Coin lewat satu baris ledger <code>adjustment</code>, tanpa mengubah baris lain, dan selalu masuk audit log.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -172,17 +236,17 @@ export function AdjustWalletForm() {
           <Input id="adjust-target" value={target} onChange={(e) => setTarget(e.target.value)} required maxLength={320} placeholder="nama@email.com" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="adjust-amount">Nominal (boleh negatif)</Label>
-          <Input id="adjust-amount" type="number" step={1} value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="-10000" />
+          <Label htmlFor="adjust-amount">Nominal EV Coin (boleh negatif)</Label>
+          <Input id="adjust-amount" type="number" step={1} value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="-1000" />
         </div>
-        <div className="grid gap-1.5 sm:col-span-1">
+        <div className="grid gap-1.5">
           <Label htmlFor="adjust-reason">Alasan (wajib)</Label>
-          <Textarea id="adjust-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={500} placeholder="Contoh: koreksi setoran ganda" />
+          <Textarea id="adjust-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={500} placeholder="Contoh: koreksi bonus komunitas" />
         </div>
       </div>
       <Button type="submit" variant="outline" size="lg" className="max-sm:w-full sm:justify-self-start" disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-        Simpan koreksi saldo
+        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Coins aria-hidden />}
+        Simpan koreksi EV Coin
       </Button>
     </form>
   );

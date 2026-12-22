@@ -25,7 +25,7 @@ export async function saveMeetingNote(_: MeetingActionState, formData: FormData)
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const cycle = await getActiveCycle();
-  if (!cycle) return { error: "Siklus belum aktif. Selesaikan pembayaran taruhan terlebih dahulu." };
+  if (!cycle) return { error: "Siklus belum aktif. Selesaikan onboarding dan tentukan tanggal mulai terlebih dahulu." };
   const { supabase } = await requireUser();
   const { error } = await supabase
     .from("cycles")

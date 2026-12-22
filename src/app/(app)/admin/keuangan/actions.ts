@@ -13,8 +13,8 @@ const processSchema = z.object({
   ref: z.string().trim().max(160).optional().default(""),
 });
 
-/** Proses antrean penarikan satu per satu (PRD F20.2). Audit log ditulis di RPC process_withdrawal. */
-export async function processWithdrawalAction(input: z.input<typeof processSchema>): Promise<ActionState> {
+/** Proses antrean penukaran EV Coin satu per satu. Audit log ditulis di RPC process_evcoin_withdrawal. */
+export async function processEvCoinWithdrawalAction(input: z.input<typeof processSchema>): Promise<ActionState> {
   const parsed = processSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { supabase, isAdmin } = await requireUser();
@@ -23,39 +23,82 @@ export async function processWithdrawalAction(input: z.input<typeof processSchem
   if (status === "rejected" && reason.length < 3) return { error: "Tulis alasan penolakan minimal 3 karakter." };
   if (status === "paid" && !ref) return { error: "Isi referensi transaksi Midtrans sebelum menandai selesai." };
 
-  const { error } = await supabase.rpc("process_withdrawal", {
+  const { error } = await supabase.rpc("process_evcoin_withdrawal", {
     p_id: id,
     p_status: status,
     p_reason: reason || null,
     p_ref: status === "paid" ? ref : null,
   });
-  if (error) return { error: error.message || "Status penarikan gagal diperbarui." };
+  if (error) return { error: error.message || "Status penukaran EV Coin gagal diperbarui." };
   revalidatePath("/admin/keuangan");
   revalidatePath("/dompet");
-  const label = { processing: "ditandai sedang diproses", paid: "ditandai selesai dibayar", rejected: "ditolak" }[status];
-  return { ok: true, message: `Penarikan ${label}.` };
+  revalidatePath("/dashboard");
+  const label = { processing: "ditandai sedang diproses", paid: "ditandai selesai ditukar", rejected: "ditolak" }[status];
+  return { ok: true, message: `Penukaran EV Coin ${label}.` };
 }
 
-/** Jalankan finance_run manual bila job Minggu gagal (PRD F20.1). */
-export async function runFinanceAction(): Promise<ActionState> {
+/** Rekonsiliasi hadiah EV Coin untuk taktik selesai yang mungkin terlewat. */
+export async function runEvCoinDistributionAction(): Promise<ActionState> {
   const { supabase, isAdmin } = await requireUser();
   if (!isAdmin) return { error: "Hanya admin." };
   const date = todayIn("Asia/Jakarta");
-  const { data, error } = await supabase.rpc("run_finance", { p_run_date: date });
-  if (error) return { error: error.message || "finance_run gagal dijalankan." };
-  const result = (data ?? {}) as { pool?: number; distributed?: number; status?: string };
-  const pool = Number(result.pool) || 0;
-  const distributed = Number(result.distributed) || 0;
-
-  // Jejak audit manual untuk tombol jalankan job (aksi admin lain tercatat di RPC masing-masing).
-  await supabase.from("admin_audit_logs").insert({
-    action: "finance_run",
-    reason: `Menjalankan finance_run ${date}: pool Rp${pool.toLocaleString("id-ID")}, dibagikan Rp${distributed.toLocaleString("id-ID")}.`,
-  });
+  const { data, error } = await supabase.rpc("run_evcoin_distribution", { p_run_date: date });
+  if (error) return { error: error.message || "Distribusi EV Coin gagal dijalankan." };
+  const result = (data ?? {}) as { awarded?: number; run_date?: string };
+  const awarded = Number(result.awarded) || 0;
   revalidatePath("/admin/keuangan");
+  revalidatePath("/dompet");
+  revalidatePath("/dashboard");
   return {
     ok: true,
-    message: `finance_run ${date} selesai: pool Rp${pool.toLocaleString("id-ID")}, dibagikan Rp${distributed.toLocaleString("id-ID")}.`,
+    message: `Rekonsiliasi EV Coin ${date} selesai: ${awarded} taktik baru mendapat EV Coin.`,
+  };
+}
+
+type LookupUser = { id: string; email: string; package_code: string; accumulated_coin: number; coin_balance: number };
+
+async function resolveTarget(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  target: string,
+): Promise<{ user?: LookupUser; error?: string }> {
+  const trimmed = target.trim();
+  if (!trimmed) return { error: "Isi email atau UUID pengguna." };
+  const { data, error } = await supabase.rpc("admin_package_user_lookup", { p_target: trimmed });
+  if (error) return { error: error.message || "Pencarian pengguna gagal." };
+  const user = (data ?? null) as LookupUser | null;
+  if (!user?.id) return { error: "Pengguna dengan email atau UUID itu tidak ditemukan." };
+  return { user };
+}
+
+const grantSchema = z.object({
+  target: z.string().trim().min(1, "Isi email atau UUID pengguna.").max(320),
+  package_code: z.enum(["free", "junior", "senior"], "Pilih paket Free, Junior, atau Senior."),
+  reason: z.string().trim().min(3, "Tulis alasan pemberian paket minimal 3 karakter.").max(500),
+});
+
+/** Berikan/ubah paket pengguna oleh admin; distribusi EV Coin dan paket ada di kendali platform. */
+export async function grantPackageAction(input: z.input<typeof grantSchema>): Promise<ActionState> {
+  const parsed = grantSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { supabase, isAdmin } = await requireUser();
+  if (!isAdmin) return { error: "Hanya admin." };
+  const resolved = await resolveTarget(supabase, parsed.data.target);
+  if (!resolved.user) return { error: resolved.error };
+
+  const { error } = await supabase.rpc("admin_grant_package", {
+    p_user_id: resolved.user.id,
+    p_package_code: parsed.data.package_code,
+    p_reason: parsed.data.reason,
+  });
+  if (error) return { error: error.message || "Paket pengguna gagal diperbarui." };
+  revalidatePath("/admin/keuangan");
+  revalidatePath("/dompet");
+  revalidatePath("/paket");
+  revalidatePath("/dashboard");
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    message: `Paket ${parsed.data.package_code} diberikan ke ${resolved.user.email || resolved.user.id}. Alasan tercatat di audit log.`,
   };
 }
 
@@ -64,39 +107,32 @@ const adjustSchema = z.object({
   amount: z
     .string()
     .trim()
-    .regex(/^-?\d+$/, "Nominal koreksi harus bilangan bulat rupiah (boleh negatif).")
+    .regex(/^-?\d+$/, "Nominal koreksi harus bilangan bulat EV Coin (boleh negatif).")
     .transform((v) => Number(v))
     .refine((n) => Number.isSafeInteger(n) && n !== 0 && Math.abs(n) <= 2_000_000_000, "Nominal koreksi tidak boleh 0 dan harus dalam batas wajar."),
   reason: z.string().trim().min(3, "Tulis alasan koreksi minimal 3 karakter.").max(500),
 });
 
-/** Koreksi saldo admin wajib beralasan; RPC adjust_wallet menulis ledger `adjustment` + audit log (PRD F20.3). */
-export async function adjustWalletAction(input: z.input<typeof adjustSchema>): Promise<ActionState> {
+/** Koreksi saldo EV Coin admin wajib beralasan; RPC adjust_evcoin menulis ledger dan audit log. */
+export async function adjustEvCoinAction(input: z.input<typeof adjustSchema>): Promise<ActionState> {
   const parsed = adjustSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { supabase, isAdmin } = await requireUser();
   if (!isAdmin) return { error: "Hanya admin." };
+  const resolved = await resolveTarget(supabase, parsed.data.target);
+  if (!resolved.user) return { error: resolved.error };
 
-  let targetId: string | null = null;
-  const target = parsed.data.target;
-  if (z.uuid().safeParse(target).success) {
-    targetId = target;
-  } else {
-    const { data, error } = await supabase.rpc("admin_user_overview", { p_search: target });
-    if (error) return { error: "Pencarian pengguna gagal." };
-    const rows = (data ?? []) as { id: string; email: string }[];
-    const found = rows.find((r) => r.email?.toLowerCase() === target.toLowerCase());
-    if (!found) return { error: "Pengguna dengan email itu tidak ditemukan. Gunakan email lengkap atau UUID." };
-    targetId = found.id;
-  }
-
-  const { error } = await supabase.rpc("adjust_wallet", {
-    p_user_id: targetId,
+  const { error } = await supabase.rpc("adjust_evcoin", {
+    p_user_id: resolved.user.id,
     p_amount: parsed.data.amount,
     p_reason: parsed.data.reason,
   });
-  if (error) return { error: error.message || "Koreksi saldo gagal disimpan." };
+  if (error) return { error: error.message || "Koreksi EV Coin gagal disimpan." };
   revalidatePath("/admin/keuangan");
   revalidatePath("/dompet");
-  return { ok: true, message: `Saldo pengguna dikoreksi Rp${parsed.data.amount.toLocaleString("id-ID")}. Alasan tercatat di audit log.` };
+  revalidatePath("/dashboard");
+  return {
+    ok: true,
+    message: `Saldo EV Coin ${resolved.user.email || resolved.user.id} dikoreksi ${parsed.data.amount.toLocaleString("id-ID")} EV Coin. Alasan tercatat di audit log.`,
+  };
 }

@@ -6,6 +6,7 @@ import { CloudOff, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { saveDailyNote, setCompletionTime, setLog } from "@/app/(app)/hari-ini/actions";
+import { firebaseServiceWorkerUrl } from "@/lib/firebase-client";
 import { offlineQueueCount, readOfflineQueue, removeOfflineItem } from "@/lib/offline-queue";
 
 let flushing = false;
@@ -67,7 +68,7 @@ export function PwaManager() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
+      navigator.serviceWorker.register(firebaseServiceWorkerUrl()).catch(() => {
         // SW gagal didaftarkan (misalnya http non-localhost): aplikasi tetap jalan online.
       });
     }

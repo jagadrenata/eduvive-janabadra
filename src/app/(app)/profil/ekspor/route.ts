@@ -24,6 +24,10 @@ const ENCRYPTED: Record<string, string[]> = {
   weekly_reviews: ["intentions", "successful_techniques", "encouragement"],
   tickets: ["subject"],
   ticket_messages: ["body"],
+  partner_messages: ["body"],
+  partner_reminders: ["note"],
+  ppm_groups: ["name", "description"],
+  ppm_meetings: ["meet_link", "note"],
 };
 
 // Include newer tables (own rows only via RLS) so "ekspor seluruh data" covers F14–F20.
@@ -53,6 +57,22 @@ const TABLES = [
   "share_links",
   "tickets",
   "ticket_messages",
+  "user_packages",
+  "package_payments",
+  "ev_coin_wallets",
+  "ev_coin_ledger",
+  "ev_coin_withdrawals",
+  "partner_connections",
+  "partner_sharing",
+  "partner_messages",
+  "partner_reminders",
+  "partner_streaks",
+  "ppm_groups",
+  "ppm_group_members",
+  "ppm_meetings",
+  "ppm_attendance",
+  "notifications",
+  "push_tokens",
 ];
 
 export async function GET() {

@@ -5,8 +5,12 @@
   ],
   "crons": [
     {
-      "path": "/api/cron/finance-run",
-      "schedule": "5 17 * * 6"
+      "path": "/api/cron/daily",
+      "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/push",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

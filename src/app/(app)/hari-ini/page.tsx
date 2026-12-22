@@ -9,6 +9,7 @@ import { WEEKDAY_SHORT } from "@/lib/constants";
 import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
+import { loadUserPackage } from "@/lib/package-data";
 import { formatClock, localParts } from "@/lib/time";
 import { parseStartMinutes } from "@/lib/commitment";
 import { RecommendationItem } from "@/components/recommendations";
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Hari ini" };
 
 export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">) {
   const cycle = await requirePageCycle();
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
   const isPreview = cycle.status !== "active";
@@ -66,12 +67,19 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
 
   const plan = await loadPlan(supabase, cycle.id);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
-  const [{ data: noteRow }, recs] = await Promise.all([
+  const [{ data: noteRow }, userPackage] = await Promise.all([
     supabase.from("daily_notes").select("note").eq("cycle_id", cycle.id).eq("note_date", date).maybeSingle(),
-    loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today }),
+    loadUserPackage(supabase, userId),
   ]);
+  const aiEnabled = userPackage.aiScoring;
+  const recs = aiEnabled
+    ? await loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today })
+    : null;
+  const insights = recs?.insights ?? [];
+  const usual = recs?.usual ?? new Map<string, number>();
+  const nowMinutes = recs?.now ?? localParts(Date.now(), profile.timezone).minutes;
   // Di halaman ini hanya saran yang menyangkut hari ini, paling penting saja.
-  const todayHint = date === today ? recs.insights.find((i) => i.id === "overdue" || i.id === "upcoming" || i.id === "vision") : undefined;
+  const todayHint = aiEnabled && date === today ? insights.find((i) => i.id === "overdue" || i.id === "upcoming" || i.id === "vision") : undefined;
 
   const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
   const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
@@ -84,15 +92,15 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
       evidence_type: t.evidence_type,
       count_target: t.count_target,
       due_label: t.schedule_type === "due_week" ? `Tenggat: akhir minggu ke-${t.due_week}` : null,
-      usual: recs.usual.get(t.id) ?? null,
+      usual: usual.get(t.id) ?? null,
       startMinutes: parseStartMinutes(t.start_time),
     }));
 
   const habitTop =
     currentWeek >= 2
       ? plan.tactics
-          .filter((t) => recs.usual.has(t.id))
-          .map((t) => ({ id: t.id, title: t.title, goal: goalTitle.get(t.goal_id) ?? "Target", minutes: recs.usual.get(t.id)! }))
+          .filter((t) => usual.has(t.id))
+          .map((t) => ({ id: t.id, title: t.title, goal: goalTitle.get(t.goal_id) ?? "Target", minutes: usual.get(t.id)! }))
           .sort((a, b) => a.minutes - b.minutes)
           .slice(0, 3)
       : [];
@@ -118,8 +126,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
         <p role="status" className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
           <Lock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <span>
-            Mode pratinjau: checklist bisa dilihat, tetapi centang, catatan, dan jam selesai dinonaktifkan sampai komitmen ditandatangani dan taruhan
-            aktif. Tidak ada log yang ditulis selama pratinjau.
+            Mode pratinjau: checklist bisa dilihat, tetapi centang, catatan, dan jam selesai dinonaktifkan sampai komitmen ditandatangani, cara main
+            dibaca, paket dipilih, dan tanggal mulai ditetapkan. Tidak ada log yang ditulis selama pratinjau.
           </span>
         </p>
       ) : null}
@@ -163,7 +171,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
         <RecommendationItem as="div" insight={{ ...todayHint, href: todayHint.href === "#visi" ? "/dashboard#visi" : todayHint.href === "/hari-ini" ? undefined : todayHint.href }} />
       ) : null}
 
-      {currentWeek >= 2 ? (
+      {aiEnabled && currentWeek >= 2 ? (
         <section className="surface grid gap-3 rounded-2xl p-4 sm:p-5" aria-labelledby="pola-kebiasaan">
           <h2 id="pola-kebiasaan" className="flex items-start gap-2 text-sm font-semibold sm:text-base">
             <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -201,7 +209,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
           initialNote={decryptOpt(noteRow?.note)}
           isToday={date === today}
           timezone={profile.timezone}
-          nowMinutes={recs.now}
+          nowMinutes={nowMinutes}
           preview={isPreview}
         />
       ) : (

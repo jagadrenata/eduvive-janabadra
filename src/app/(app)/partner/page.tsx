@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import { Users } from "lucide-react";
+import Link from "next/link";
+import { Lock, Users } from "lucide-react";
 import { PageHeader } from "@/components/common";
+import { Button } from "@/components/ui/button";
 import { decryptOpt } from "@/lib/crypto";
 import { getProfile, requireUser } from "@/lib/data";
+import { loadUserPackage } from "@/lib/package-data";
 import { addDays, isoWeekday, todayIn } from "@/lib/schedule";
 import { PartnerWorkspace, type PartnerConnectionView, type PartnerDailyScore, type PartnerGroupView, type PartnerMeetingView, type PartnerMessageView } from "./partner-client";
 
@@ -65,7 +68,27 @@ function nextOccurrence(dayOfWeek: number, today: string): string {
 
 export default async function PartnerPage() {
   const { supabase, userId } = await requireUser();
-  const profile = await getProfile();
+  const [profile, userPackage] = await Promise.all([getProfile(), loadUserPackage(supabase, userId)]);
+
+  if (!userPackage.partnership) {
+    return (
+      <div className="grid gap-6">
+        <PageHeader title="Partner & PPM" description="Obrolan, streak, pengingat, dan Pertemuan Pertanggungjawaban Mingguan (PPM)." />
+        <section className="surface grid gap-3 rounded-2xl p-5" aria-labelledby="partner-terkunci">
+          <h2 id="partner-terkunci" className="section-title flex items-center gap-2 text-lg">
+            <Lock className="size-4 text-muted-foreground" aria-hidden /> Partnership tersedia di paket Junior dan Senior
+          </h2>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Paketmu saat ini {userPackage.name}. Upgrade ke Junior atau Senior untuk menambah partner, mengobrol realtime, mengirim pengingat,
+            membangun streak harian, dan mengatur grup PPM mingguan.
+          </p>
+          <Button asChild className="w-fit max-sm:w-full">
+            <Link href="/paket">Lihat paket Junior dan Senior</Link>
+          </Button>
+        </section>
+      </div>
+    );
+  }
 
   const [overviewRes, scoresRes] = await Promise.all([
     supabase.rpc("partner_overview"),
@@ -176,7 +199,7 @@ export default async function PartnerPage() {
       <PageHeader
         eyebrow="Akuntabilitas bersama"
         title="Partner & PPM"
-        description="Saling mengingatkan lewat obrolan, skor eksekusi harian timbal balik, dan jadwal Pertemuan Pertanggungjawaban Mingguan (PPM)."
+        description="Saling mengingatkan lewat obrolan, pengingat, streak harian, skor eksekusi timbal balik, dan jadwal Pertemuan Pertanggungjawaban Mingguan (PPM)."
       >
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Users className="size-4 text-primary" aria-hidden /> {connections.filter((c) => c.status === "accepted").length} partner terhubung
@@ -190,6 +213,7 @@ export default async function PartnerPage() {
         dailyScores={dailyScores}
         meetings={meetings}
         currentUserId={userId}
+        currentUserName={profile.full_name}
       />
     </div>
   );

@@ -8,17 +8,30 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ScoreBadge } from "@/components/common";
 import { AVATAR_PRESETS, MODES, ORNAMENTS, THEMES } from "@/lib/constants";
+import { countAppearanceCustomizations } from "@/lib/packages";
 import { setDocumentTheme } from "@/lib/theme-client";
 import type { Preferences } from "@/lib/preferences";
 import { savePreferences } from "./actions";
 
-export function AppearanceForm({ initial }: { initial: Preferences }) {
+export function AppearanceForm({
+  initial,
+  hasPhoto = false,
+  limit = 1,
+  packageName = "Free",
+}: {
+  initial: Preferences;
+  hasPhoto?: boolean;
+  limit?: number;
+  packageName?: string;
+}) {
   const [theme, setTheme] = useState(initial.theme);
   const [mode, setMode] = useState(initial.mode);
   const [ornament, setOrnament] = useState(initial.ornament);
   const [dailyQuote, setDailyQuote] = useState(initial.daily_quote);
   const [avatar, setAvatar] = useState<string | null>(initial.avatar);
   const [pending, startTransition] = useTransition();
+  const used = countAppearanceCustomizations({ theme, mode, ornament, daily_quote: dailyQuote, avatar, hasPhoto });
+  const overLimit = used > limit;
 
   function preview(next: Partial<{ theme: typeof theme; mode: typeof mode; ornament: typeof ornament }>) {
     const t = next.theme ?? theme;
@@ -188,8 +201,18 @@ export function AppearanceForm({ initial }: { initial: Preferences }) {
         </div>
       </section>
 
+      <p
+        role="status"
+        className={`rounded-2xl border p-3.5 text-sm leading-relaxed ${
+          overLimit ? "border-destructive/35 bg-destructive/5 text-destructive" : "border-border bg-muted/30 text-muted-foreground"
+        }`}
+      >
+        {used}/{limit} pengaturan tampilan dipakai pada paket {packageName}.
+        {overLimit ? " Kurangi perubahan yang berbeda dari default atau upgrade paket di halaman Paket layanan." : " Nilai default tidak dihitung."}
+      </p>
+
       <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-end rounded-2xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur md:bottom-4">
-        <Button type="submit" size="lg" className="max-sm:w-full" disabled={pending}>
+        <Button type="submit" size="lg" className="max-sm:w-full" disabled={pending || overLimit}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}
           {pending ? "Menyimpan…" : "Simpan tampilan"}
         </Button>

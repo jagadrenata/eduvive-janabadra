@@ -350,6 +350,39 @@
   }
 }
 
+@keyframes ev-streak-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) rotate(-2deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes ev-streak-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.12);
+  }
+}
+
+.streak-celebrate-card {
+  animation: ev-streak-pop 0.55s var(--ease-out-soft) both;
+}
+
+.streak-flame {
+  animation: ev-streak-pulse 1.4s var(--ease-in-out-soft) 2;
+}
+
 @keyframes ev-sheet-in {
   from {
     opacity: 0;

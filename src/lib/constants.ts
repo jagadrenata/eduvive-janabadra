@@ -59,6 +59,37 @@ export const WIZARD_STEPS = [
   { slug: "kepemilikan", label: "Kepemilikan" },
   { slug: "target", label: "Target & Taktik" },
   { slug: "komitmen", label: "Komitmen" },
+  { slug: "cara-main", label: "Cara Main" },
+  { slug: "paket", label: "Paket" },
+  { slug: "mulai", label: "Mulai" },
+] as const;
+
+/** Ringkasan cara main yang dibaca dan disetujui sebelum memilih paket. */
+export const CARA_MAIN_RULES = [
+  {
+    title: "Siklus 12 minggu",
+    body: "Visi 10 tahun sampai 12 minggu kamu pecah menjadi target terukur dan taktik harian atau mingguan. Skor eksekusi dihitung setiap minggu, bukan dari niat.",
+  },
+  {
+    title: "Paket layanan, bukan perjudian",
+    body: "Pembayaran paket adalah biaya layanan Eduvive untuk fasilitas aplikasi. Tidak ada taruhan, undian, atau hadiah berbasis keberuntungan di Eduvive.",
+  },
+  {
+    title: "EV Coin dari taktik selesai",
+    body: "Paket Junior dan Senior memberi accumulated coin. Base coin satu taktik = accumulated coin ÷ jumlah taktik yang kamu buat. EV Coin bertambah saat taktik selesai dan tidak bertambah bila taktik tidak dikerjakan.",
+  },
+  {
+    title: "Penukaran EV Coin hari Minggu",
+    body: "EV Coin bisa ditukar menjadi rupiah setiap hari Minggu pukul 08.00–24.00 waktu setempat. Permintaan diproses admin satu per satu dan tercatat di buku besar.",
+  },
+  {
+    title: "Streak partner dan akuntabilitas",
+    body: "Paket Junior dan Senior membuka partnership: undang partner, kirim obrolan dan pengingat secara realtime, dan jaga streak harian. Setiap hari aktif bersama partner menambah streak 1 hari.",
+  },
+  {
+    title: "Tanggung jawab dan data",
+    body: "Kamu memegang hasilmu sendiri. Visi, target, taktik, catatan, dan refleksi disimpan terenkripsi; admin hanya melihat metadata yang diperlukan untuk layanan.",
+  },
 ] as const;
 
 // ---------------------------------------------------------------------------

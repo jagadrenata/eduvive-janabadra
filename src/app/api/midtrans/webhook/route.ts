@@ -2,9 +2,10 @@ import { getTransactionStatus, isNotificationSettled, isSettledStatus, verifyMid
 import { createAdminClient } from "@/lib/supabase/server";
 
 /**
- * Webhook Midtrans tanpa sesi pengguna (PRD F15.2, F15.8).
+ * Webhook Midtrans tanpa sesi pengguna.
  * Signature diverifikasi dengan MIDTRANS_SERVER_KEY, lalu status transaksi dicek ulang ke Midtrans.
- * settle_stake idempoten berdasarkan order_id sehingga notifikasi berulang tidak menggandakan mutasi.
+ * settle_package_payment idempoten berdasarkan order_id sehingga notifikasi berulang tidak menggandakan paket.
+ * Pembayaran paket adalah biaya layanan platform, bukan taruhan atau hadiah.
  */
 export async function POST(request: Request) {
   let notification: MidtransNotification;
@@ -21,37 +22,35 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "order_id wajib ada." }, { status: 400 });
   }
 
-  if (!isNotificationSettled(notification)) {
-    // Pending/expire/cancel/deny tidak mengubah saldo atau status taruhan.
+  const admin = createAdminClient();
+  const { data: payment, error: paymentError } = await admin
+    .from("package_payments")
+    .select("id, amount, status, package_code")
+    .eq("midtrans_order_id", notification.order_id)
+    .maybeSingle<{ id: string; amount: number; status: string; package_code: string }>();
+  if (paymentError) {
+    if (paymentError.code === "42P01" || paymentError.code === "PGRST205") {
+      return Response.json({ ok: true, ignored: true });
+    }
+    return Response.json({ ok: false, error: "Gagal membaca pembayaran paket." }, { status: 500 });
+  }
+  if (!payment) {
+    // Bukan pembayaran paket (misalnya notifikasi lain): abaikan dengan 200 agar Midtrans tidak mengulang.
     return Response.json({ ok: true, ignored: true });
   }
-
-  const admin = createAdminClient();
-  const { data: stake, error: stakeError } = await admin
-    .from("stakes")
-    .select("id, amount, status")
-    .eq("midtrans_order_id", notification.order_id)
-    .maybeSingle<{ id: string; amount: number; status: string }>();
-  if (stakeError) {
-    return Response.json({ ok: false, error: "Gagal membaca taruhan." }, { status: 500 });
+  if (payment.status === "paid") {
+    return Response.json({ ok: true, already: true });
   }
 
-  let topup: { id: string; amount: number; status: string } | null = null;
-  if (!stake) {
-    const { data: topupData, error: topupError } = await admin
-      .from("stake_topups")
-      .select("id, amount, status")
-      .eq("midtrans_order_id", notification.order_id)
-      .maybeSingle<{ id: string; amount: number; status: string }>();
-    if (topupError && topupError.code !== "42P01" && topupError.code !== "PGRST205") {
-      return Response.json({ ok: false, error: "Gagal membaca tambahan taruhan." }, { status: 500 });
+  const status = notification.transaction_status;
+  if (!isNotificationSettled(notification)) {
+    if (payment.status === "pending" && ["expire", "cancel", "deny", "failure"].includes(status ?? "")) {
+      await admin
+        .from("package_payments")
+        .update({ status: status === "expire" ? "expired" : "cancelled" })
+        .eq("id", payment.id)
+        .eq("status", "pending");
     }
-    topup = topupData;
-  }
-
-  const payment = stake ?? topup;
-  if (!payment) {
-    // Bukan pembayaran taruhan (misalnya notifikasi lain): abaikan dengan 200 agar Midtrans tidak mengulang.
     return Response.json({ ok: true, ignored: true });
   }
 
@@ -65,17 +64,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Nominal pembayaran tidak sesuai." }, { status: 400 });
   }
 
-  const { error: settleError } = stake
-    ? await admin.rpc("settle_stake", {
-        p_order_id: notification.order_id,
-        p_paid_amount: paidAmount,
-      })
-    : await admin.rpc("settle_stake_topup", {
-        p_order_id: notification.order_id,
-        p_paid_amount: paidAmount,
-      });
+  const { error: settleError } = await admin.rpc("settle_package_payment", {
+    p_order_id: notification.order_id,
+    p_paid_amount: paidAmount,
+  });
   if (settleError) {
-    return Response.json({ ok: false, error: "Gagal menyelesaikan taruhan." }, { status: 500 });
+    return Response.json({ ok: false, error: "Gagal menyelesaikan pembayaran paket." }, { status: 500 });
   }
   return Response.json({ ok: true });
 }

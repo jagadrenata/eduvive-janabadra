@@ -75,7 +75,7 @@ export function MetricEditor({ goalId, current, unit, preview = false }: { goalI
         />
         {preview ? (
           <p id={`metric-preview-${goalId}`} className="text-[11px] text-muted-foreground">
-            Aktif setelah taruhan lunas.
+            Aktif setelah siklus dimulai.
           </p>
         ) : null}
       </div>

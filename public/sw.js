@@ -1,7 +1,52 @@
 /* Service worker Eduvive (PRD F18): shell + halaman yang pernah dibuka, stale-while-revalidate.
-   Perubahan data offline diantrekan di IndexedDB oleh aplikasi lalu dikirim lewat server action. */
-const VERSION = "eduvive-v1";
+   Perubahan data offline diantrekan di IndexedDB oleh aplikasi lalu dikirim lewat server action.
+   Firebase Cloud Messaging (web/PWA) diinisialisasi bila konfigurasi publik dikirim lewat query `?fb=`. */
+const VERSION = "eduvive-v2";
 const SHELL = ["/", "/offline", "/manifest.webmanifest", "/icons/icon-192.svg", "/icons/icon-512.svg"];
+
+function readFirebaseConfig() {
+  try {
+    const raw = new URL(self.location.href).searchParams.get("fb");
+    if (!raw) return null;
+    const parsed = JSON.parse(atob(raw));
+    return parsed && parsed.apiKey && parsed.projectId ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const firebaseConfig = readFirebaseConfig();
+if (firebaseConfig) {
+  try {
+    importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
+    importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
+    // eslint-disable-next-line no-undef
+    firebase.initializeApp(firebaseConfig);
+    // Aktifkan handler background; notifikasi dari payload `notification` ditampilkan FCM.
+    // eslint-disable-next-line no-undef
+    firebase.messaging();
+  } catch {
+    // SDK Firebase gagal dimuat (misalnya offline saat install): web tetap berfungsi.
+  }
+}
+
+self.addEventListener("notificationclick", (event) => {
+  const data = event.notification.data || {};
+  const href = typeof data.href === "string" ? data.href : "/notifikasi";
+  event.notification.close();
+  const target = new URL(href, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (new URL(client.url).origin === self.location.origin) {
+          if ("navigate" in client) client.navigate(target).catch(() => undefined);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { encrypt, encryptOpt } from "@/lib/crypto";
 import { getProfile, requireUser, type Supabase } from "@/lib/data";
+import { loadUserPackage } from "@/lib/package-data";
 import type { ActionState } from "@/components/common";
 
 const uuid = z.uuid();
@@ -15,6 +16,11 @@ function messageFor(error: { message?: string; code?: string } | null | undefine
     return "Fitur partner belum disiapkan. Jalankan migrasi partner_ppm di Supabase.";
   }
   return error.message || fallback;
+}
+
+async function partnershipError(supabase: Supabase, userId: string): Promise<string | null> {
+  const pkg = await loadUserPackage(supabase, userId);
+  return pkg.partnership ? null : "Fitur partner hanya tersedia untuk paket Junior dan Senior.";
 }
 
 async function acceptedPartnerRecipient(supabase: Supabase, userId: string, connectionId: string) {
@@ -42,7 +48,9 @@ function revalidatePartner() {
 export async function addPartner(_: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = z.email("Masukkan email partner yang valid.").safeParse(String(formData.get("email") ?? "").trim());
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { data, error } = await supabase.rpc("request_partner", { p_email: parsed.data });
   if (error) return { error: messageFor(error, "Permintaan partner gagal dikirim.") };
   const result = (data ?? {}) as { status?: string };
@@ -63,7 +71,9 @@ export async function respondPartnerRequest(connectionId: string, accept: boolea
 export async function updatePartnerSharing(connectionId: string, share: boolean, minScore: number): Promise<ActionState> {
   if (!uuid.safeParse(connectionId).success) return { error: "Koneksi partner tidak valid." };
   const min = Math.min(100, Math.max(0, Math.round(Number(minScore) || 0)));
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { error } = await supabase.rpc("set_partner_sharing", {
     p_connection: connectionId,
     p_share: share,
@@ -90,6 +100,8 @@ export async function sendPartnerMessage(_: ActionState, formData: FormData): Pr
     });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const recipient = await acceptedPartnerRecipient(supabase, userId, parsed.data.connection_id);
   if ("error" in recipient) return { error: recipient.error };
   const { error } = await supabase.from("partner_messages").insert({
@@ -131,6 +143,8 @@ export async function sendPartnerReminder(_: ActionState, formData: FormData): P
     });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const recipient = await acceptedPartnerRecipient(supabase, userId, parsed.data.connection_id);
   if ("error" in recipient) return { error: recipient.error };
   const { error } = await supabase.from("partner_reminders").insert({
@@ -174,6 +188,8 @@ export async function createPpmGroup(_: ActionState, formData: FormData): Promis
     });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { error } = await supabase.from("ppm_groups").insert({
     owner_id: userId,
     name: encrypt(parsed.data.name),
@@ -195,7 +211,9 @@ export async function addPpmGroupMember(_: ActionState, formData: FormData): Pro
       user_id: formData.get("user_id"),
     });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { error } = await supabase.rpc("add_ppm_group_member", {
     p_group: parsed.data.group_id,
     p_user: parsed.data.user_id,
@@ -230,6 +248,8 @@ export async function schedulePpmMeeting(_: ActionState, formData: FormData): Pr
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const profile = await getProfile();
   const { data: group } = await supabase
     .from("ppm_groups")
@@ -256,7 +276,9 @@ export async function schedulePpmMeeting(_: ActionState, formData: FormData): Pr
 
 export async function deletePpmMeeting(meetingId: string): Promise<ActionState> {
   if (!uuid.safeParse(meetingId).success) return { error: "Jadwal PPM tidak valid." };
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { data, error } = await supabase.from("ppm_meetings").delete().eq("id", meetingId).select("id");
   if (error) return { error: messageFor(error, "Jadwal PPM gagal dihapus.") };
   if (!data?.length) return { error: "Hanya pemilik grup yang bisa menghapus jadwal PPM." };
@@ -270,6 +292,8 @@ export async function setPpmAttendance(meetingId: string, occurrenceDate: string
   }
   if (!["hadir", "izin", "tidak_hadir"].includes(status)) return { error: "Status kehadiran tidak valid." };
   const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { data: meeting } = await supabase.from("ppm_meetings").select("id").eq("id", meetingId).maybeSingle<{ id: string }>();
   if (!meeting) return { error: "Jadwal PPM tidak ditemukan atau kamu bukan anggota grup." };
   const { error } = await supabase.from("ppm_attendance").upsert(
@@ -287,6 +311,8 @@ export async function remindGroupMeeting(meetingId: string, occurrenceDate: stri
     return { error: "Data jadwal PPM tidak valid." };
   }
   const { supabase, userId } = await requireUser();
+  const gate = await partnershipError(supabase, userId);
+  if (gate) return { error: gate };
   const { data: meeting } = await supabase
     .from("ppm_meetings")
     .select("id, group_id")
