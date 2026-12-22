@@ -93,12 +93,9 @@ export const CARA_MAIN_RULES = [
 ] as const;
 
 // ---------------------------------------------------------------------------
-// Komitmen taruhan, peta visi, kotak hijau, dan personalisasi (PRD F14-F19)
+// Komitmen, peta visi, kotak hijau, dan personalisasi (PRD F14-F19)
 // ---------------------------------------------------------------------------
 
-export const MIN_STAKE = 90_000;
-export const MIN_TOPUP = 10_000;
-export const STAKE_WEEKS = 12;
 /** Masa pematangan visi sebelum "Visi fix" bisa dikunci. */
 export const VISION_MATURATION_HOURS = 48;
 /** Total detik aktif di pagi hari untuk mendapat kotak hijau hari itu. */

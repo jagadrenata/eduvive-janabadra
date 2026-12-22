@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CircleCheck, Clock, CreditCard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -31,13 +31,10 @@ export function PackagePurchase({
   const router = useRouter();
   const [state, action, purchasePending] = useActionState<PackagePaymentState, FormData>(createPackagePayment, {});
   const [checking, startChecking] = useTransition();
-  const [redirecting, setRedirecting] = useState(false);
+  const redirecting = Boolean(state.redirectUrl);
 
   useEffect(() => {
-    if (state.redirectUrl) {
-      setRedirecting(true);
-      window.location.assign(state.redirectUrl);
-    }
+    if (state.redirectUrl) window.location.assign(state.redirectUrl);
   }, [state.redirectUrl]);
 
   const pendingDef = pendingPayment ? PACKAGE_CATALOG[pendingPayment.package_code] : null;

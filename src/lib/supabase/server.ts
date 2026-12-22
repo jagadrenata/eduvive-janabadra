@@ -29,11 +29,20 @@ export async function createClient() {
 }
 
 /**
- * Klien service role. Hanya untuk: Auth Admin API (ban, hapus akun) dan tautan laporan partner.
- * Jangan pernah dipakai untuk membaca konten pengguna di halaman admin.
+ * Klien service role untuk integrasi tepercaya tanpa sesi pengguna: webhook Midtrans,
+ * settlement paket, dan cron push/EV Coin/pengingat. Jangan pernah dipakai untuk
+ * membaca konten pengguna di halaman admin.
  */
-export function createAdminClient() {
+export function createServiceClient() {
   return createSupabaseClient(env("NEXT_PUBLIC_SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+/**
+ * Klien service role khusus Auth Admin API (ban, hapus akun) dan tautan laporan partner.
+ * Halaman admin membaca data lewat fungsi SQL admin_*, bukan tabel konten.
+ */
+export function createAdminClient() {
+  return createServiceClient();
 }

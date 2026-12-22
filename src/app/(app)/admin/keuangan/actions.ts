@@ -37,7 +37,7 @@ export async function processEvCoinWithdrawalAction(input: z.input<typeof proces
   return { ok: true, message: `Penukaran EV Coin ${label}.` };
 }
 
-/** Rekonsiliasi hadiah EV Coin untuk taktik selesai yang mungkin terlewat. */
+/** Rekonsiliasi EV Coin untuk taktik selesai yang mungkin terlewat. */
 export async function runEvCoinDistributionAction(): Promise<ActionState> {
   const { supabase, isAdmin } = await requireUser();
   if (!isAdmin) return { error: "Hanya admin." };

@@ -366,7 +366,7 @@ export async function acceptRules(_: ActionState, formData: FormData): Promise<A
 // Langkah 6: Paket (paket berbayar diselesaikan lewat /paket/actions)
 // ---------------------------------------------------------------------------
 
-export async function completePackageStep(_: ActionState): Promise<ActionState> {
+export async function completePackageStep(): Promise<ActionState> {
   const { supabase, userId } = await requireUser();
   const cycle = await getOrCreateDraft();
   if (cycle.status === "active") return { error: "Siklus sudah aktif." };

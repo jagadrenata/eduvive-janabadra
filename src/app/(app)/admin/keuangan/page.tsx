@@ -13,7 +13,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Keuangan · Admin" };
 
 type EvCoinOverview = {
-  users_with_package: number;
+  total_users: number;
   free_users: number;
   junior_users: number;
   senior_users: number;
@@ -138,7 +138,7 @@ export default async function AdminFinancePage() {
             hint={`${formatEvCoin(overview.pending_withdrawal_amount)} menunggu proses`}
             icon={Landmark}
           />
-          <Stat label="Pengguna paket" value={overview.users_with_package} hint={`${overview.free_users} Free · ${overview.junior_users} Junior · ${overview.senior_users} Senior`} icon={Users} />
+          <Stat label="Total pengguna" value={overview.total_users} hint={`${overview.free_users} Free · ${overview.junior_users} Junior · ${overview.senior_users} Senior`} icon={Users} />
           <Stat
             label="Pembayaran paket"
             value={overview.package_payments_paid}

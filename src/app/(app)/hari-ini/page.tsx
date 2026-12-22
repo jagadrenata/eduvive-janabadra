@@ -10,7 +10,7 @@ import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, todayIn
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
 import { loadUserPackage } from "@/lib/package-data";
-import { formatClock, localParts } from "@/lib/time";
+import { currentLocalParts, formatClock, localParts } from "@/lib/time";
 import { parseStartMinutes } from "@/lib/commitment";
 import { RecommendationItem } from "@/components/recommendations";
 import { Checklist, type ChecklistItem } from "./checklist";
@@ -77,7 +77,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
     : null;
   const insights = recs?.insights ?? [];
   const usual = recs?.usual ?? new Map<string, number>();
-  const nowMinutes = recs?.now ?? localParts(Date.now(), profile.timezone).minutes;
+  const nowMinutes = recs?.now ?? currentLocalParts(profile.timezone).minutes;
   // Di halaman ini hanya saran yang menyangkut hari ini, paling penting saja.
   const todayHint = aiEnabled && date === today ? insights.find((i) => i.id === "overdue" || i.id === "upcoming" || i.id === "vision") : undefined;
 

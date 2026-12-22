@@ -266,6 +266,39 @@ $$;
 
 revoke execute on function public.notify_user(uuid, text, text, text, text, text) from public, anon, authenticated;
 
+-- Token push unik per perangkat: pendaftaran ulang memindahkan kepemilikan token ke akun aktif.
+create or replace function public.register_push_token(
+  p_token text,
+  p_platform text default 'web',
+  p_user_agent text default null
+)
+returns json
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_token text := btrim(coalesce(p_token, ''));
+  v_platform text := case when p_platform in ('web', 'android', 'ios', 'desktop') then p_platform else 'web' end;
+begin
+  if v_uid is null then raise exception 'Belum login.' using errcode = '42501'; end if;
+  if length(v_token) < 20 or length(v_token) > 4096 then
+    raise exception 'Token notifikasi tidak valid.' using errcode = '22023';
+  end if;
+  insert into public.push_tokens (user_id, token, platform, user_agent, updated_at)
+  values (v_uid, v_token, v_platform, left(coalesce(p_user_agent, ''), 500), now())
+  on conflict (token) do update
+    set user_id = excluded.user_id,
+        platform = excluded.platform,
+        user_agent = excluded.user_agent,
+        updated_at = now();
+  return json_build_object('ok', true);
+end;
+$$;
+
+revoke execute on function public.register_push_token(text, text, text) from public, anon;
+grant execute on function public.register_push_token(text, text, text) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Paket: pembayaran, aktivasi, dan pembagian koin
 -- ---------------------------------------------------------------------------
@@ -278,6 +311,9 @@ as $$
 declare
   v_pay public.package_payments%rowtype;
   v_pkg public.packages%rowtype;
+  v_active_code text;
+  v_active_name text;
+  v_preserved boolean;
 begin
   select * into v_pay from public.package_payments where midtrans_order_id = p_order_id for update;
   if not found then raise exception 'Pembayaran paket tidak ditemukan.' using errcode = 'P0002'; end if;
@@ -297,13 +333,22 @@ begin
   set status = 'paid', paid_at = coalesce(paid_at, now())
   where id = v_pay.id;
 
-  insert into public.user_packages (user_id, package_code, accumulated_coin, started_at, updated_at)
+  insert into public.user_packages as up (user_id, package_code, accumulated_coin, started_at, updated_at)
   values (v_pay.user_id, v_pkg.code, v_pkg.accumulated_coin, now(), now())
   on conflict (user_id) do update
     set package_code = excluded.package_code,
         accumulated_coin = excluded.accumulated_coin,
         started_at = now(),
-        updated_at = now();
+        updated_at = now()
+    where v_pkg.sort_order >= (
+      select pk.sort_order from public.packages pk where pk.code = up.package_code
+    );
+
+  select up.package_code, pk.name into v_active_code, v_active_name
+  from public.user_packages up
+  join public.packages pk on pk.code = up.package_code
+  where up.user_id = v_pay.user_id;
+  v_preserved := v_active_code is distinct from v_pkg.code;
 
   update public.cycles
   set wizard_step = greatest(wizard_step, 7)
@@ -312,13 +357,24 @@ begin
   perform public.notify_user(
     v_pay.user_id,
     'package',
-    'Paket ' || v_pkg.name || ' aktif',
-    'Fitur paket ' || v_pkg.name || ' sudah bisa kamu pakai. Lanjutkan memilih tanggal mulai.',
-    '/dashboard?langkah=mulai',
+    case when v_preserved
+      then 'Pembayaran paket ' || v_pkg.name || ' tercatat'
+      else 'Paket ' || v_pkg.name || ' aktif'
+    end,
+    case when v_preserved
+      then 'Paket aktifmu tetap ' || coalesce(v_active_name, 'yang lebih tinggi') || '. Pembayaran paket ' || v_pkg.name || ' menjadi biaya layanan platform.'
+      else 'Fitur paket ' || v_pkg.name || ' sudah bisa kamu pakai. Lanjutkan memilih tanggal mulai.'
+    end,
+    case when v_preserved then '/dompet' else '/dashboard?langkah=mulai' end,
     'package:' || v_pay.id::text
   );
 
-  return json_build_object('ok', true, 'status', 'paid', 'package_code', v_pkg.code);
+  return json_build_object(
+    'ok', true, 'status', 'paid',
+    'package_code', v_active_code,
+    'paid_package_code', v_pkg.code,
+    'preserved', v_preserved
+  );
 end;
 $$;
 
@@ -373,7 +429,7 @@ begin
   select t.cycle_id, c.user_id into v_cycle_id, v_user_id
   from public.tactics t
   join public.cycles c on c.id = t.cycle_id
-  where t.id = p_tactic_id;
+  where t.id = p_tactic_id and c.status = 'active';
   if not found then return 0; end if;
 
   select exists(select 1 from public.ev_coin_ledger where idempotency_key = 'tactic_reward:' || p_tactic_id::text) into v_exists;
@@ -426,7 +482,7 @@ drop trigger if exists tactic_log_reward on public.tactic_logs;
 create trigger tactic_log_reward after insert or update of done on public.tactic_logs
   for each row execute function public.tactic_log_reward_trigger();
 
--- Rekonsiliasi hadiah yang mungkin terlewat (dipanggil cron/admin).
+-- Rekonsiliasi EV Coin untuk taktik selesai yang mungkin terlewat (dipanggil cron/admin).
 create or replace function public.run_evcoin_distribution(p_run_date date default ((now() at time zone 'Asia/Jakarta')::date))
 returns json
 language plpgsql security definer
@@ -434,17 +490,19 @@ set search_path = ''
 as $$
 declare
   v_count integer := 0;
+  v_run_date date;
   v_row record;
 begin
   if auth.uid() is not null and not public.is_admin() then
     raise exception 'Hanya admin.' using errcode = '42501';
   end if;
+  v_run_date := coalesce(p_run_date, (now() at time zone 'Asia/Jakarta')::date);
   for v_row in
     select distinct l.tactic_id
     from public.tactic_logs l
     join public.tactics t on t.id = l.tactic_id
     join public.cycles c on c.id = t.cycle_id
-    where l.done and c.status = 'active'
+    where l.done and l.log_date <= v_run_date and c.status = 'active'
       and not exists (
         select 1 from public.ev_coin_ledger e
         where e.idempotency_key = 'tactic_reward:' || l.tactic_id::text
@@ -454,7 +512,7 @@ begin
       v_count := v_count + 1;
     end if;
   end loop;
-  return json_build_object('ok', true, 'run_date', p_run_date, 'awarded', v_count);
+  return json_build_object('ok', true, 'run_date', v_run_date, 'awarded', v_count);
 end;
 $$;
 
@@ -529,7 +587,19 @@ begin
   select * into v_w from public.ev_coin_withdrawals where id = p_id for update;
   if not found then raise exception 'Penarikan tidak ditemukan.' using errcode = 'P0002'; end if;
   if v_w.status = 'paid' then
-    return json_build_object('ok', true, 'status', 'paid', 'already', true);
+    if p_status = 'paid' then
+      return json_build_object('ok', true, 'status', 'paid', 'already', true);
+    end if;
+    raise exception 'Penarikan sudah dibayar dan tidak bisa diubah.' using errcode = '22023';
+  end if;
+  if v_w.status = 'rejected' then
+    raise exception 'Penarikan sudah ditolak dan tidak bisa diubah.' using errcode = '22023';
+  end if;
+  if p_status = 'rejected' and length(btrim(coalesce(p_reason, ''))) < 3 then
+    raise exception 'Tulis alasan penolakan minimal 3 karakter.' using errcode = '22023';
+  end if;
+  if p_status = 'paid' and v_ref is null then
+    raise exception 'Isi referensi transaksi Midtrans.' using errcode = '22023';
   end if;
 
   if p_status = 'paid' then
@@ -921,7 +991,7 @@ declare
 begin
   if not public.is_admin() then raise exception 'Hanya admin.' using errcode = '42501'; end if;
   select json_build_object(
-    'users_with_package', (select count(*) from public.user_packages),
+    'total_users', (select count(*) from auth.users),
     'free_users', (
       select count(*) from auth.users u
       left join public.user_packages up on up.user_id = u.id
@@ -1093,8 +1163,9 @@ grant select on table public.ev_coin_wallets to authenticated;
 grant select on table public.ev_coin_ledger to authenticated;
 grant select on table public.ev_coin_withdrawals to authenticated;
 grant select on table public.partner_streaks to authenticated;
-grant select, update, delete on table public.notifications to authenticated;
-grant select, insert, update, delete on table public.push_tokens to authenticated;
+grant select, delete on table public.notifications to authenticated;
+grant update (read_at) on table public.notifications to authenticated;
+grant select, delete on table public.push_tokens to authenticated;
 
 -- Security definer default-nya executable oleh PUBLIC; cabut lalu beri hak spesifik.
 revoke execute on function public.effective_package_code(uuid) from public, anon;

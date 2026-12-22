@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,10 @@ import { registerFirebaseToken, subscribeForegroundPush } from "@/lib/firebase-c
 import { deleteNotification, markAllNotificationsRead, markNotificationRead, savePushToken } from "@/app/(app)/notifikasi/actions";
 
 const PUSH_EVENT = "eduvive:push-refresh";
+
+const subscribeNoop = () => () => {};
+const browserPushSupported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "Notification" in window;
+const browserPermission = (): NotificationPermission => (typeof Notification !== "undefined" ? Notification.permission : "default");
 
 /** Mendaftarkan token FCM saat izin sudah diberikan; tidak meminta izin tanpa aksi pengguna. */
 export function PushRegistration() {
@@ -24,6 +28,8 @@ export function PushRegistration() {
     void register();
     const onRefresh = () => void register();
     window.addEventListener(PUSH_EVENT, onRefresh);
+    // Saat service worker baru mengambil alih (misalnya setelah update), daftarkan ulang token.
+    navigator.serviceWorker.addEventListener("controllerchange", onRefresh);
     let unsubscribe: (() => void) | undefined;
     void subscribeForegroundPush((payload) => {
       if (cancelled) return;
@@ -39,6 +45,7 @@ export function PushRegistration() {
     return () => {
       cancelled = true;
       window.removeEventListener(PUSH_EVENT, onRefresh);
+      navigator.serviceWorker.removeEventListener("controllerchange", onRefresh);
       unsubscribe?.();
     };
   }, []);
@@ -46,21 +53,18 @@ export function PushRegistration() {
 }
 
 export function PushPermissionButton() {
-  const [supported, setSupported] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission>("default");
+  const supported = useSyncExternalStore(subscribeNoop, browserPushSupported, () => false);
+  const currentPermission = useSyncExternalStore(subscribeNoop, browserPermission, () => "default");
+  const [requestedPermission, setRequestedPermission] = useState<NotificationPermission | null>(null);
+  const permission = requestedPermission ?? currentPermission;
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setSupported(typeof window !== "undefined" && "serviceWorker" in navigator && "Notification" in window);
-    if (typeof Notification !== "undefined") setPermission(Notification.permission);
-  }, []);
 
   async function enable() {
     if (!("Notification" in window)) return;
     setBusy(true);
     try {
       const result = await Notification.requestPermission();
-      setPermission(result);
+      setRequestedPermission(result);
       if (result === "granted") {
         window.dispatchEvent(new Event(PUSH_EVENT));
         toast.success("Notifikasi push diaktifkan untuk perangkat ini.");
@@ -109,17 +113,19 @@ export function NotificationList({
   currentUserId: string;
 }) {
   const [items, setItems] = useState(initialItems);
+  const [serverItems, setServerItems] = useState(initialItems);
   const [busy, setBusy] = useState<string | null>(null);
   const instanceId = useId();
   const router = useRouter();
 
+  if (serverItems !== initialItems) {
+    setServerItems(initialItems);
+    setItems(initialItems);
+  }
+
   const refresh = useCallback(() => {
     router.refresh();
   }, [router]);
-
-  useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
 
   useEffect(() => {
     let active = true;
@@ -154,6 +160,7 @@ export function NotificationList({
     const result = await markNotificationRead(id);
     if (result.ok) {
       setItems((prev) => prev.map((item) => (item.id === id ? { ...item, read_at: item.read_at ?? new Date().toISOString() } : item)));
+      window.dispatchEvent(new Event("eduvive:notifications-changed"));
     } else {
       toast.error("Notifikasi gagal ditandai.");
     }
@@ -165,6 +172,7 @@ export function NotificationList({
     const result = await markAllNotificationsRead();
     if (result.ok) {
       setItems((prev) => prev.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })));
+      window.dispatchEvent(new Event("eduvive:notifications-changed"));
     } else {
       toast.error("Notifikasi gagal ditandai.");
     }
@@ -176,6 +184,7 @@ export function NotificationList({
     const result = await deleteNotification(id);
     if (result.ok) {
       setItems((prev) => prev.filter((item) => item.id !== id));
+      window.dispatchEvent(new Event("eduvive:notifications-changed"));
     } else {
       toast.error("Notifikasi gagal dihapus.");
     }

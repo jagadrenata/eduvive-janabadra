@@ -116,7 +116,11 @@ export async function sendFcmNotification(input: {
     const data = (await response.json()) as { error?: { code?: number; message?: string; status?: string } };
     if (!response.ok) {
       const status = data.error?.status;
-      const invalidToken = status === "UNREGISTERED" || status === "NOT_FOUND" || data.error?.code === 404;
+      const invalidToken =
+        status === "UNREGISTERED" ||
+        status === "NOT_FOUND" ||
+        data.error?.code === 404 ||
+        (status === "INVALID_ARGUMENT" && /registration token|not a valid/i.test(data.error?.message ?? ""));
       return { ok: false, error: data.error?.message || "FCM menolak pengiriman.", invalidToken };
     }
     return { ok: true };

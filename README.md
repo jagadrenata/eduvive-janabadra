@@ -14,9 +14,11 @@ Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS)
    npm install
    ```
 
-2. **Buat project Supabase**, lalu jalankan migrasi `supabase/migrations/20261214000000_init.sql`. Pilih salah satu:
+2. **Buat project Supabase**, lalu jalankan seluruh migrasi di `supabase/migrations/` secara berurutan. Pilih salah satu:
    - Supabase CLI: `supabase link --project-ref <ref>` lalu `supabase db push`
-   - Dashboard: SQL Editor, tempel isi file migrasi, Run.
+   - Dashboard: SQL Editor, tempel dan jalankan setiap file migrasi sesuai urutan nama.
+
+   Migrasi terakhir menyiapkan paket layanan, EV Coin, streak partner, notifikasi/push, dan publication realtime Supabase.
 
 3. **Atur Auth** di dashboard Supabase:
    - Authentication → URL Configuration: *Site URL* = `NEXT_PUBLIC_APP_URL`, tambahkan `<APP_URL>/auth/callback` ke *Redirect URLs*.
@@ -29,6 +31,11 @@ Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS)
    ```
 
    Simpan `DATA_ENCRYPTION_KEY` di password manager tim. Kunci yang hilang berarti semua visi, target, taktik, dan catatan pengguna tidak bisa dibaca lagi.
+
+   Variabel lain di `.env.example` mengatur:
+   - **Midtrans Snap** (`MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`): pembayaran paket Junior/Senior. Daftarkan URL webhook `<NEXT_PUBLIC_APP_URL>/api/midtrans/webhook` di dashboard Midtrans. Pembayaran paket adalah biaya layanan platform, bukan taruhan atau hadiah.
+   - **Firebase Cloud Messaging** (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT_*`): notifikasi push untuk web/PWA, Android/iOS, dan desktop. Ambil konfigurasi web app dan VAPID key dari Firebase Console, lalu isi service account server untuk pengiriman latar belakang.
+   - **`CRON_SECRET`**: bearer secret untuk `/api/cron/daily` (rekonsiliasi EV Coin dan pengingat AI paket Senior) serta `/api/cron/push` (pengiriman antrean push). Jadwal Vercel Cron sudah diatur di `vercel.json`; untuk penjadwal lain, panggil endpoint dengan header `Authorization: Bearer <CRON_SECRET>`.
 
 5. **Jalankan**
 
@@ -52,8 +59,9 @@ Admin hanya melihat agregat dan metadata akun (email, tanggal daftar, status sik
 
 - Kolom bertanda `[enc]` di file migrasi dienkripsi di server dengan AES-256-GCM (`src/lib/crypto.ts`) sebelum masuk database. Format: `v1.<iv>.<tag>.<ciphertext>`.
 - **Rotasi kunci:** pindahkan kunci lama ke `DATA_ENCRYPTION_KEY_PREVIOUS`, isi `DATA_ENCRYPTION_KEY` dengan kunci baru. Data lama tetap terbaca; data yang disimpan ulang memakai kunci baru.
-- RLS aktif di semua tabel. `SUPABASE_SECRET_KEY` hanya dipakai di server untuk Auth Admin API (ban/hapus akun) dan halaman laporan partner `/laporan/[token]`, yang hanya memuat skor dan refleksi mingguan.
+- RLS aktif di semua tabel. `createServiceClient()` (`SUPABASE_SECRET_KEY` di server) hanya dipakai untuk integrasi tepercaya tanpa sesi pengguna: webhook dan settlement pembayaran paket, cron EV Coin/pengingat/push, Auth Admin API (ban/hapus akun), serta halaman laporan partner `/laporan/[token]`. Halaman admin membaca agregat lewat RPC `admin_*`, tidak pernah membuka tabel konten pengguna.
 - Pengguna bisa mengekspor seluruh datanya (JSON) dan menghapus akunnya sendiri dari halaman Profil.
+- Alur onboarding 7 langkah di `/dashboard` menetapkan tanggal mulai hanya di langkah terakhir, setelah komitmen ditandatangani, cara main dibaca, dan paket dipilih. Paket Junior/Senior membuka partnership, mentoring, tampilan tambahan, EV Coin, serta fitur AI sesuai tingkat paket. Pembayaran paket dan penukaran EV Coin mengikuti ketentuan layanan di halaman Dompet.
 
 ## Skrip
 
@@ -66,7 +74,7 @@ Admin hanya melihat agregat dan metadata akun (email, tanggal daftar, status sik
 
 ## Deploy ke Vercel
 
-Import repo, isi semua variabel dari `.env.example` di *Project Settings → Environment Variables* (`SUPABASE_SECRET_KEY` dan `DATA_ENCRYPTION_KEY` jangan diberi prefix `NEXT_PUBLIC_`), lalu deploy. Perbarui *Site URL* dan *Redirect URLs* Supabase ke domain produksi.
+Import repo, isi semua variabel dari `.env.example` di *Project Settings → Environment Variables* (`SUPABASE_SECRET_KEY`, `DATA_ENCRYPTION_KEY`, `MIDTRANS_SERVER_KEY`, `CRON_SECRET`, dan `FIREBASE_SERVICE_ACCOUNT_*` jangan diberi prefix `NEXT_PUBLIC_`), lalu deploy. Perbarui *Site URL* dan *Redirect URLs* Supabase, webhook Midtrans, serta konfigurasi Firebase ke domain produksi. Vercel akan menjalankan cron harian dan cron push sesuai `vercel.json`.
 
 ## Struktur
 
@@ -76,13 +84,22 @@ src/
     page.tsx               landing
     (auth)/                login, register, lupa password
     auth/                  callback email, reset password
-    mulai/                 wizard 5 langkah: visi, kepemilikan, target, taktik, komitmen
-    (app)/                 dashboard, hari-ini, rencana, skor, refleksi, profil, admin
+    mulai/                 pengalihan ke wizard onboarding 7 langkah di /dashboard
+    (app)/                 dashboard, hari-ini, rencana, skor, refleksi, partner, dompet, notifikasi, pengaturan, admin
+    api/midtrans/webhook/  webhook pembayaran paket
+    api/cron/              cron harian EV Coin/pengingat AI dan pengiriman push
     laporan/[token]/       laporan baca-saja untuk partner
+  components/              komponen UI mobile-first, bottom nav, dialog sheet, notifikasi, paket
   lib/
     schedule.ts            aturan jadwal dan skor mingguan (murni, dites)
+    packages.ts            katalog paket, EV Coin, batas tampilan, jendela penukaran Minggu
+    streak.ts              milestone dan berbagi streak partner
     crypto.ts              enkripsi kolom
     data.ts                akses data + dekripsi
+    supabase/server.ts     klien SSR, service role, dan admin Auth
+    firebase-client.ts     registrasi FCM di perangkat
+    firebase-admin.ts      pengiriman push FCM HTTP v1
   proxy.ts                 proteksi route
-supabase/migrations/       skema, RLS, fungsi SQL
+public/sw.js               service worker offline dan klik notifikasi
+supabase/migrations/       skema, RLS, fungsi SQL, realtime, dan cron
 ```

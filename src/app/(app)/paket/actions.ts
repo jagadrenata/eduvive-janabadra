@@ -7,7 +7,7 @@ import { getCurrentCycle, getProfile, requireUser, type Supabase } from "@/lib/d
 import { createSnapTransaction, getTransactionStatus, isMidtransConfigured, isSettledStatus } from "@/lib/midtrans";
 import { loadUserPackage } from "@/lib/package-data";
 import { getPackageDef, packageRank, type PackagePaymentState, type PendingPackagePayment } from "@/lib/packages";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 
 async function appUrl() {
   if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
@@ -121,8 +121,8 @@ export async function checkPackagePayment(): Promise<PackagePaymentState> {
     if (Number(remote.data.gross_amount) !== Number(payment.amount)) {
       return { error: "Nominal pembayaran Midtrans tidak sesuai dengan harga paket." };
     }
-    const admin = createAdminClient();
-    const { error } = await admin.rpc("settle_package_payment", {
+    const service = createServiceClient();
+    const { data: settled, error } = await service.rpc("settle_package_payment", {
       p_order_id: payment.midtrans_order_id,
       p_paid_amount: Number(payment.amount),
     });
@@ -130,8 +130,16 @@ export async function checkPackagePayment(): Promise<PackagePaymentState> {
     revalidatePath("/", "layout");
     revalidatePath("/paket");
     revalidatePath("/dompet");
+    const settledInfo = (settled ?? {}) as { package_code?: string; preserved?: boolean };
     const def = getPackageDef(payment.package_code);
-    return { ok: true, settled: true, message: `Pembayaran terverifikasi. Paket ${def.name} aktif.` };
+    const activeDef = getPackageDef(typeof settledInfo.package_code === "string" ? settledInfo.package_code : payment.package_code);
+    return {
+      ok: true,
+      settled: true,
+      message: settledInfo.preserved
+        ? `Pembayaran terverifikasi. Paket ${activeDef.name} tetap aktif; pembayaran paket ${def.name} tercatat sebagai biaya layanan.`
+        : `Pembayaran terverifikasi. Paket ${activeDef.name} aktif.`,
+    };
   }
 
   if (["expire", "cancel", "deny", "failure"].includes(remote.data.transaction_status ?? "")) {

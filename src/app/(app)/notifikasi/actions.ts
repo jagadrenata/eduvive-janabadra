@@ -13,20 +13,17 @@ const tokenSchema = z.object({
 export async function savePushToken(input: z.input<typeof tokenSchema>): Promise<{ ok: boolean; error?: string }> {
   const parsed = tokenSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { supabase, userId } = await requireUser();
+  const { supabase } = await requireUser();
   const h = await headers();
-  const { error } = await supabase.from("push_tokens").upsert(
-    {
-      user_id: userId,
-      token: parsed.data.token,
-      platform: parsed.data.platform,
-      user_agent: (h.get("user-agent") ?? "").slice(0, 500),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "token" },
-  );
+  const { error } = await supabase.rpc("register_push_token", {
+    p_token: parsed.data.token,
+    p_platform: parsed.data.platform,
+    p_user_agent: (h.get("user-agent") ?? "").slice(0, 500),
+  });
   if (error) {
-    if (error.code === "42P01" || error.code === "PGRST205") return { ok: false, error: "Tabel token notifikasi belum tersedia di database." };
+    if (error.code === "42P01" || error.code === "PGRST205" || error.code === "42883") {
+      return { ok: false, error: "Tabel token notifikasi belum tersedia di database." };
+    }
     return { ok: false, error: "Token notifikasi gagal disimpan." };
   }
   return { ok: true };

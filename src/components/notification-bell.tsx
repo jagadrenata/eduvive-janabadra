@@ -12,34 +12,44 @@ import { cn } from "@/lib/utils";
  */
 export function NotificationBell({ initialUnread, userId, className }: { initialUnread: number; userId: string; className?: string }) {
   const [unread, setUnread] = useState(initialUnread);
+  const [serverUnread, setServerUnread] = useState(initialUnread);
   const instanceId = useId();
 
-  useEffect(() => {
+  if (serverUnread !== initialUnread) {
+    setServerUnread(initialUnread);
     setUnread(initialUnread);
-  }, [initialUnread]);
+  }
 
   useEffect(() => {
     let active = true;
     let cleanup: (() => void) | undefined;
+    let supabase: ReturnType<typeof getBrowserClient> | null = null;
+    async function refreshUnread() {
+      if (!supabase) return;
+      const { count } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .is("read_at", null);
+      if (active) setUnread(count ?? 0);
+    }
+    function onChanged() {
+      void refreshUnread();
+    }
     try {
-      const supabase = getBrowserClient();
+      supabase = getBrowserClient();
       const channel = supabase
         .channel(`bell:${userId}:${instanceId}`)
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
-          async () => {
-            const { count } = await supabase
-              .from("notifications")
-              .select("id", { count: "exact", head: true })
-              .eq("user_id", userId)
-              .is("read_at", null);
-            if (active) setUnread(count ?? 0);
-          },
+          () => void refreshUnread(),
         )
         .subscribe();
+      window.addEventListener("eduvive:notifications-changed", onChanged);
       cleanup = () => {
-        void supabase.removeChannel(channel);
+        window.removeEventListener("eduvive:notifications-changed", onChanged);
+        void supabase?.removeChannel(channel);
       };
     } catch {
       // Realtime tidak tersedia: hitungan tetap dari server.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   BellRing,
@@ -501,6 +501,8 @@ function ReminderPanel({
   );
 }
 
+const subscribeNoop = () => () => {};
+
 function PartnerStreak({
   connection,
   currentUserName,
@@ -510,33 +512,38 @@ function PartnerStreak({
 }) {
   const milestone = latestStreakMilestone(connection.streak);
   const next = nextStreakMilestone(connection.streak);
-  const [open, setOpen] = useState(false);
+  const celebrationKey = milestone ? streakCelebrationKey(connection.id, milestone) : null;
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const celebrationSeen = useSyncExternalStore(
+    subscribeNoop,
+    () => {
+      if (!celebrationKey) return true;
+      try {
+        return Boolean(window.localStorage.getItem(celebrationKey));
+      } catch {
+        return true;
+      }
+    },
+    () => true,
+  );
   const shareText = streakShareText({
     name: currentUserName,
     partnerName: connection.full_name || "partner",
     streak: connection.streak,
     milestone: milestone ?? connection.streak,
   });
-
-  useEffect(() => {
-    if (!milestone) return;
-    try {
-      if (!window.localStorage.getItem(streakCelebrationKey(connection.id, milestone))) {
-        setOpen(true);
-      }
-    } catch {
-      // localStorage bisa diblokir; perayaan tetap bisa dibuka manual.
-    }
-  }, [connection.id, milestone]);
+  const dialogOpen = open || (Boolean(celebrationKey) && !celebrationSeen && dismissedKey !== celebrationKey);
 
   function dismiss() {
-    if (milestone) {
+    if (celebrationKey) {
       try {
-        window.localStorage.setItem(streakCelebrationKey(connection.id, milestone), new Date().toISOString());
+        window.localStorage.setItem(celebrationKey, new Date().toISOString());
       } catch {
         // abaikan
       }
+      setDismissedKey(celebrationKey);
     }
     setOpen(false);
   }
@@ -596,7 +603,7 @@ function PartnerStreak({
       ) : null}
 
       <Dialog
-        open={open}
+        open={dialogOpen}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) dismiss();
           else setOpen(true);

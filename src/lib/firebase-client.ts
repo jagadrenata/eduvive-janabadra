@@ -73,6 +73,10 @@ export async function registerFirebaseToken(): Promise<{ token: string | null; p
   const fb = await getFirebaseMessaging();
   if (!fb) return { token: null, platform };
   try {
+    // Pastikan service worker terbaru (dengan konfigurasi Firebase) sudah terdaftar di scope ini.
+    if (firebaseServiceWorkerUrl().includes("fb=")) {
+      await navigator.serviceWorker.register(firebaseServiceWorkerUrl());
+    }
     const registration = await navigator.serviceWorker.ready;
     const token = await fb.getToken(fb.messaging, {
       vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,

@@ -1,5 +1,5 @@
 import { getTransactionStatus, isNotificationSettled, isSettledStatus, verifyMidtransSignature, type MidtransNotification } from "@/lib/midtrans";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 
 /**
  * Webhook Midtrans tanpa sesi pengguna.
@@ -22,8 +22,8 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "order_id wajib ada." }, { status: 400 });
   }
 
-  const admin = createAdminClient();
-  const { data: payment, error: paymentError } = await admin
+  const service = createServiceClient();
+  const { data: payment, error: paymentError } = await service
     .from("package_payments")
     .select("id, amount, status, package_code")
     .eq("midtrans_order_id", notification.order_id)
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const status = notification.transaction_status;
   if (!isNotificationSettled(notification)) {
     if (payment.status === "pending" && ["expire", "cancel", "deny", "failure"].includes(status ?? "")) {
-      await admin
+      await service
         .from("package_payments")
         .update({ status: status === "expire" ? "expired" : "cancelled" })
         .eq("id", payment.id)
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Nominal pembayaran tidak sesuai." }, { status: 400 });
   }
 
-  const { error: settleError } = await admin.rpc("settle_package_payment", {
+  const { error: settleError } = await service.rpc("settle_package_payment", {
     p_order_id: notification.order_id,
     p_paid_amount: paidAmount,
   });

@@ -15,24 +15,21 @@ function readFirebaseConfig() {
   }
 }
 
-const firebaseConfig = readFirebaseConfig();
-if (firebaseConfig) {
-  try {
-    importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
-    importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
-    // eslint-disable-next-line no-undef
-    firebase.initializeApp(firebaseConfig);
-    // Aktifkan handler background; notifikasi dari payload `notification` ditampilkan FCM.
-    // eslint-disable-next-line no-undef
-    firebase.messaging();
-  } catch {
-    // SDK Firebase gagal dimuat (misalnya offline saat install): web tetap berfungsi.
-  }
+function notificationHref(data) {
+  if (!data) return "/notifikasi";
+  if (typeof data.href === "string") return data.href;
+  const fcm = data.FCM_MSG;
+  if (!fcm) return "/notifikasi";
+  const link = fcm.fcmOptions?.link ?? fcm.notification?.click_action;
+  if (typeof link === "string" && link) return link;
+  if (typeof fcm.data?.href === "string" && fcm.data.href) return fcm.data.href;
+  return "/notifikasi";
 }
 
+// Daftarkan sebelum SDK Firebase agar klik notifikasi selalu membuka/mengarahkan tab yang benar.
 self.addEventListener("notificationclick", (event) => {
-  const data = event.notification.data || {};
-  const href = typeof data.href === "string" ? data.href : "/notifikasi";
+  event.stopImmediatePropagation();
+  const href = notificationHref(event.notification.data);
   event.notification.close();
   const target = new URL(href, self.location.origin).href;
   event.waitUntil(
@@ -47,6 +44,21 @@ self.addEventListener("notificationclick", (event) => {
     }),
   );
 });
+
+const firebaseConfig = readFirebaseConfig();
+if (firebaseConfig) {
+  try {
+    importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
+    importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
+    // eslint-disable-next-line no-undef
+    firebase.initializeApp(firebaseConfig);
+    // Aktifkan handler background; notifikasi dari payload `notification` ditampilkan FCM.
+    // eslint-disable-next-line no-undef
+    firebase.messaging();
+  } catch {
+    // SDK Firebase gagal dimuat (misalnya offline saat install): web tetap berfungsi.
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

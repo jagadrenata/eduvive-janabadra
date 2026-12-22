@@ -1,5 +1,5 @@
 import { isFirebaseAdminConfigured, sendFcmNotification } from "@/lib/firebase-admin";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 
 type PushJob = {
   id: number;
@@ -29,8 +29,8 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, error: "FIREBASE_SERVICE_ACCOUNT_JSON/BASE64 belum diset." }, { status: 500 });
   }
 
-  const admin = createAdminClient();
-  const { data: jobs, error } = await admin
+  const service = createServiceClient();
+  const { data: jobs, error } = await service
     .from("push_jobs")
     .select("id, user_id, title, body, href, attempts")
     .is("sent_at", null)
@@ -45,22 +45,28 @@ export async function GET(request: Request) {
   let failed = 0;
   const list = (jobs ?? []) as PushJob[];
   for (const job of list) {
-    const { data: tokenRows, error: tokenError } = await admin
+    const { data: tokenRows, error: tokenError } = await service
       .from("push_tokens")
       .select("token")
       .eq("user_id", job.user_id)
+      .order("updated_at", { ascending: false })
       .limit(20);
     if (tokenError) {
       failed += 1;
-      await admin
+      const attempts = job.attempts + 1;
+      await service
         .from("push_jobs")
-        .update({ attempts: job.attempts + 1, last_error: "Token perangkat gagal dibaca." })
+        .update({
+          attempts,
+          last_error: "Token perangkat gagal dibaca.",
+          ...(attempts >= 3 ? { sent_at: new Date().toISOString() } : {}),
+        })
         .eq("id", job.id);
       continue;
     }
     const tokens = (tokenRows ?? []) as PushToken[];
     if (!tokens.length) {
-      await admin
+      await service
         .from("push_jobs")
         .update({ sent_at: new Date().toISOString(), last_error: "Pengguna belum mendaftarkan token notifikasi." })
         .eq("id", job.id);
@@ -76,18 +82,18 @@ export async function GET(request: Request) {
       } else {
         errors.push(result.error);
         if (result.invalidToken) {
-          await admin.from("push_tokens").delete().eq("token", token);
+          await service.from("push_tokens").delete().eq("token", token);
         }
       }
     }
 
     if (success > 0) {
       sent += 1;
-      await admin.from("push_jobs").update({ sent_at: new Date().toISOString(), last_error: null }).eq("id", job.id);
+      await service.from("push_jobs").update({ sent_at: new Date().toISOString(), last_error: null }).eq("id", job.id);
     } else {
       failed += 1;
       const attempts = job.attempts + 1;
-      await admin
+      await service
         .from("push_jobs")
         .update({
           attempts,
@@ -97,6 +103,10 @@ export async function GET(request: Request) {
         .eq("id", job.id);
     }
   }
+
+  // Retensi: antrean yang sudah selesai dibersihkan setelah 30 hari agar tabel tidak membengkak.
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  await service.from("push_jobs").delete().not("sent_at", "is", null).lt("sent_at", cutoff);
 
   return Response.json({ ok: true, processed: list.length, sent, failed });
 }

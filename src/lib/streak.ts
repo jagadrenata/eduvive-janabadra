@@ -22,7 +22,7 @@ export function nextStreakMilestone(streak: number): StreakMilestone | null {
 
 export function streakShareText(input: { name: string; partnerName: string; streak: number; milestone?: number | null }): string {
   const target = input.milestone ?? input.streak;
-  return `🔥 Streak ${target} hari di Eduvive Janabadra! ${input.name || "Aku"} dan ${input.partnerName || "partner"} saling menjaga obrolan dan pengingat 12 minggu. #Eduvive #12WeekYear`;
+  return `Streak ${target} hari di Eduvive Janabadra! ${input.name || "Aku"} dan ${input.partnerName || "partner"} saling menjaga obrolan dan pengingat 12 minggu. #Eduvive #12WeekYear`;
 }
 
 /** Kunci localStorage agar animasi perayaan milestone hanya tampil sekali per koneksi. */

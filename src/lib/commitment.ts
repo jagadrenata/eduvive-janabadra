@@ -1,9 +1,8 @@
-/** Aturan murni komitmen taruhan, kotak hijau, dan pematangan visi (PRD F14–F16). */
+/** Aturan murni peta visi, kotak hijau, kunci rencana, dan pematangan visi (PRD F14–F16). */
 import {
   CHECKIN_TARGET_SECONDS,
   MORNING_END,
   MORNING_START,
-  STAKE_WEEKS,
   VISION_MATURATION_HOURS,
   WEEKDAY_LABELS,
 } from "./constants.ts";
@@ -34,29 +33,6 @@ export function pressGreenLevel(minutes: number): 1 | 2 | 3 {
 /** Siklus dianggap sudah dimulai (terkunci) sejak tanggal mulai tiba. */
 export function isPlanLocked(startDate: string | null | undefined, today: string): boolean {
   return Boolean(startDate && today >= startDate);
-}
-
-/**
- * Tambahan taruhan mulai berlaku minggu berikutnya. Null bila sudah tidak ada
- * minggu tersisa (minggu ke-12 atau setelahnya).
- */
-export function stakeTopupEffectiveWeek(week: number): number | null {
-  if (!Number.isFinite(week) || week >= STAKE_WEEKS) return null;
-  return week < 1 ? 1 : Math.floor(week) + 1;
-}
-
-/** Porsi tambahan taruhan untuk satu minggu, dibagi rata ke minggu efektif sampai minggu ke-12. */
-export function topupWeeklyAmount(total: number, effectiveWeek: number, week: number): number {
-  if (!Number.isInteger(total) || total <= 0 || effectiveWeek < 1 || effectiveWeek > STAKE_WEEKS) return 0;
-  if (week < effectiveWeek || week > STAKE_WEEKS) return 0;
-  const remaining = STAKE_WEEKS - effectiveWeek + 1;
-  return Math.floor(total / remaining) + (week - effectiveWeek + 1 <= total % remaining ? 1 : 0);
-}
-
-/** Nilai satu minggu dari taruhan: dibagi rata ke 12 minggu, sisa rupiah masuk minggu awal. */
-export function stakeWeeklyAmount(total: number, week: number): number {
-  if (!Number.isInteger(total) || total <= 0 || week < 1 || week > STAKE_WEEKS) return 0;
-  return Math.floor(total / STAKE_WEEKS) + (week <= total % STAKE_WEEKS ? 1 : 0);
 }
 
 /** Label batas waktu taktik untuk tabel target: "Setiap Hari", "Setiap Minggu", "Setiap Hari Sabtu", dst. */
@@ -100,27 +76,6 @@ export function formatDuration(ms: number): string {
   }
   if (hours > 0) return `${hours} jam ${minutes} menit`;
   return `${minutes} menit`;
-}
-
-/** Penarikan hanya Minggu setelah 08.00 waktu pengguna; maintenance Minggu 05.00–08.00. */
-export function withdrawalWindow(isoWeekday: number, minutes: number): { allowed: boolean; reason: string | null } {
-  if (isoWeekday !== 7) return { allowed: false, reason: "Penarikan hanya bisa dilakukan hari Minggu setelah pukul 08.00." };
-  if (minutes >= MORNING_START && minutes < MORNING_START + 180) {
-    return { allowed: false, reason: "Server maintenance Minggu 05.00–08.00. Coba lagi setelah pukul 08.00." };
-  }
-  if (minutes < MORNING_START + 180) return { allowed: false, reason: "Penarikan hanya bisa dilakukan hari Minggu setelah pukul 08.00." };
-  return { allowed: true, reason: null };
-}
-
-/**
- * Maintenance Minggu 05.00–08.00 waktu pengguna (PRD F15.7): setoran dan
- * penarikan ditolak di server, sedangkan eksekusi taktik tetap berjalan.
- */
-export function depositWindow(isoWeekday: number, minutes: number): { allowed: boolean; reason: string | null } {
-  if (isoWeekday === 7 && minutes >= MORNING_START && minutes < MORNING_START + 180) {
-    return { allowed: false, reason: "Server maintenance Minggu 05.00–08.00. Setoran dan penarikan ditunda sampai pukul 08.00." };
-  }
-  return { allowed: true, reason: null };
 }
 
 /** Parse kolom `time` Postgres ("HH:MM" atau "HH:MM:SS") menjadi menit-dalam-hari. */

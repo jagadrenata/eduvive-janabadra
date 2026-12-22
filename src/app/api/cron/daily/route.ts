@@ -1,5 +1,5 @@
 import { todayIn } from "@/lib/schedule";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -18,16 +18,16 @@ export async function GET(request: Request) {
   if (!authorized(request)) return Response.json({ ok: false, error: "Tidak berwenang." }, { status: 401 });
   const dateParam = new URL(request.url).searchParams.get("date");
   const runDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : todayIn("Asia/Jakarta");
-  const admin = createAdminClient();
+  const service = createServiceClient();
 
-  const { data: coinData, error: coinError } = await admin.rpc("run_evcoin_distribution", { p_run_date: runDate });
+  const { data: coinData, error: coinError } = await service.rpc("run_evcoin_distribution", { p_run_date: runDate });
   if (coinError) {
     const missing = coinError.code === "42883" || coinError.code === "42P01" || coinError.code === "PGRST205";
     if (missing) return Response.json({ ok: true, skipped: true, reason: "Migrasi EV Coin belum dijalankan." });
     return Response.json({ ok: false, error: coinError.message || "Distribusi EV Coin gagal." }, { status: 500 });
   }
 
-  const { data: aiData, error: aiError } = await admin.rpc("run_ai_reminders", { p_date: runDate });
+  const { data: aiData, error: aiError } = await service.rpc("run_ai_reminders", { p_date: runDate });
   if (aiError) {
     const missing = aiError.code === "42883" || aiError.code === "42P01" || aiError.code === "PGRST205";
     if (missing) return Response.json({ ok: true, skipped: true, reason: "Migrasi pengingat AI belum dijalankan.", coin: coinData });

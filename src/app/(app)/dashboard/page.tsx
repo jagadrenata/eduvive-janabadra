@@ -14,7 +14,7 @@ import { compareTacticKeys, parseStartMinutes, tacticSortKey } from "@/lib/commi
 import { loadCheckins, EV_COIN_ENTRY_LABEL, loadEvCoinWallet } from "@/lib/wallet";
 import { loadUserPackage } from "@/lib/package-data";
 import { baseCoinPerTactic, formatEvCoin } from "@/lib/packages";
-import { formatClock, localParts } from "@/lib/time";
+import { currentLocalParts, formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { MetricEditor, VisionDialog } from "./widgets";
 import { MeetingNoteForm, TodayTopTactics, type TodayTactic } from "./commitment-widgets";
@@ -77,7 +77,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const aiEnabled = userPackage.aiScoring;
   const recs = aiEnabled
     ? await loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today })
-    : { insights: [], usual: new Map<string, number>(), now: localParts(Date.now(), profile.timezone).minutes };
+    : { insights: [], usual: new Map<string, number>(), now: currentLocalParts(profile.timezone).minutes };
   const baseCoin = baseCoinPerTactic(userPackage.accumulatedCoin, plan.tactics.length);
   const reviewedWeeks = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
   const pendingReview = inCycle ? pendingReviewWeek(start, today) : null;
