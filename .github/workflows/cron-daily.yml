@@ -1,0 +1,36 @@
+name: Cron harian
+
+on:
+  schedule:
+    # 23:00 UTC = 06:00 WIB (Asia/Jakarta)
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cron-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Panggil /api/cron/daily
+        env:
+          APP_URL: ${{ vars.APP_URL || secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ]; then
+            echo "APP_URL belum diset (repository variable atau secret APP_URL)." >&2
+            exit 1
+          fi
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "Secret CRON_SECRET belum diset." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            --max-time 60 \
+            "${APP_URL%/}/api/cron/daily"

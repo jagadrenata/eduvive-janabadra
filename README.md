@@ -35,7 +35,7 @@ Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS)
    Variabel lain di `.env.example` mengatur:
    - **Midtrans Snap** (`MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`): pembayaran paket Junior/Senior. Daftarkan URL webhook `<NEXT_PUBLIC_APP_URL>/api/midtrans/webhook` di dashboard Midtrans. Pembayaran paket adalah biaya layanan platform, bukan taruhan atau hadiah.
    - **Firebase Cloud Messaging** (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT_*`): notifikasi push untuk web/PWA, Android/iOS, dan desktop. Ambil konfigurasi web app dan VAPID key dari Firebase Console, lalu isi service account server untuk pengiriman latar belakang.
-   - **`CRON_SECRET`**: bearer secret untuk `/api/cron/daily` (rekonsiliasi EV Coin dan pengingat AI paket Senior) serta `/api/cron/push` (pengiriman antrean push). Jadwal Vercel Cron sudah diatur di `vercel.json`; untuk penjadwal lain, panggil endpoint dengan header `Authorization: Bearer <CRON_SECRET>`.
+   - **`CRON_SECRET`**: bearer secret untuk `/api/cron/daily` (rekonsiliasi EV Coin dan pengingat AI paket Senior) serta `/api/cron/push` (pengiriman antrean push). Jadwal cron dijalankan lewat GitHub Actions (`.github/workflows/cron-daily.yml` dan `cron-push.yml`); untuk penjadwal lain, panggil endpoint dengan header `Authorization: Bearer <CRON_SECRET>`.
 
 5. **Jalankan**
 
@@ -74,7 +74,14 @@ Admin hanya melihat agregat dan metadata akun (email, tanggal daftar, status sik
 
 ## Deploy ke Vercel
 
-Import repo, isi semua variabel dari `.env.example` di *Project Settings → Environment Variables* (`SUPABASE_SECRET_KEY`, `DATA_ENCRYPTION_KEY`, `MIDTRANS_SERVER_KEY`, `CRON_SECRET`, dan `FIREBASE_SERVICE_ACCOUNT_*` jangan diberi prefix `NEXT_PUBLIC_`), lalu deploy. Perbarui *Site URL* dan *Redirect URLs* Supabase, webhook Midtrans, serta konfigurasi Firebase ke domain produksi. Vercel akan menjalankan cron harian dan cron push sesuai `vercel.json`.
+Import repo, isi semua variabel dari `.env.example` di *Project Settings → Environment Variables* (`SUPABASE_SECRET_KEY`, `DATA_ENCRYPTION_KEY`, `MIDTRANS_SERVER_KEY`, `CRON_SECRET`, dan `FIREBASE_SERVICE_ACCOUNT_*` jangan diberi prefix `NEXT_PUBLIC_`), lalu deploy. Perbarui *Site URL* dan *Redirect URLs* Supabase, webhook Midtrans, serta konfigurasi Firebase ke domain produksi.
+
+Cron dijalankan oleh GitHub Actions:
+
+- `.github/workflows/cron-daily.yml` memanggil `/api/cron/daily` setiap hari pukul 23:00 UTC (06:00 WIB).
+- `.github/workflows/cron-push.yml` memanggil `/api/cron/push` setiap 5 menit.
+
+Atur di *GitHub repo → Settings → Secrets and variables → Actions*: secret `CRON_SECRET` (nilai sama dengan di Vercel) dan repository variable (atau secret) `APP_URL` berisi domain produksi, misalnya `https://eduvive.app`. Kedua workflow juga bisa dijalankan manual lewat tab *Actions*. Catatan: scheduler GitHub Actions bisa terlambat beberapa menit dan otomatis nonaktif setelah 60 hari tanpa aktivitas repo; buka tab *Actions* untuk mengaktifkannya kembali bila perlu.
 
 ## Struktur
 
