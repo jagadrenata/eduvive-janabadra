@@ -13,6 +13,11 @@ const PROTECTED = [
   "/profil",
   "/mulai",
   "/admin",
+  "/paket",
+  "/tiket",
+  "/notifikasi",
+  "/siklus",
+  "/kalender",
 ];
 const AUTH_PAGES = ["/login", "/register"];
 

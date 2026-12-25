@@ -65,8 +65,18 @@ export const requireUser = cache(async () => {
 
 export const getProfile = cache(async () => {
   const { supabase, userId } = await requireUser();
-  // "*" agar tetap jalan sebelum migrasi avatar_url dijalankan.
-  const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle<{ full_name: string; timezone: string; avatar_url?: string | null }>();
+  type ProfileRow = { full_name: string; timezone: string; avatar_url?: string | null };
+  const full = await supabase
+    .from("profiles")
+    .select("full_name, timezone, avatar_url")
+    .eq("id", userId)
+    .maybeSingle<ProfileRow>();
+  let data = full.data;
+  // 42703 = kolom avatar_url belum ada (migrasi lama): baca kolom inti saja.
+  if (full.error?.code === "42703") {
+    const fallback = await supabase.from("profiles").select("full_name, timezone").eq("id", userId).maybeSingle<{ full_name: string; timezone: string }>();
+    data = fallback.data ? { ...fallback.data, avatar_url: null } : null;
+  }
   return { full_name: data?.full_name ?? "", timezone: data?.timezone ?? "Asia/Jakarta", avatar_url: data?.avatar_url ?? null };
 });
 
@@ -81,6 +91,21 @@ function decryptCycle(row: Cycle): Cycle {
     meeting_schedule: decryptOpt(row.meeting_schedule),
     meeting_link: decryptOpt(row.meeting_link),
   };
+}
+
+/** Siklus terbaru yang pernah dimulai (aktif, review, atau arsip), untuk laporan akhir. */
+export async function getLatestStartedCycle(): Promise<(Cycle & { start_date: string }) | null> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("cycles")
+    .select(CYCLE_COLUMNS)
+    .not("start_date", "is", null)
+    .order("start_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<Cycle>();
+  if (!data?.start_date) return null;
+  return decryptCycle(data) as Cycle & { start_date: string };
 }
 
 /** Siklus aktif, atau draf bila belum ada yang aktif. */
@@ -190,6 +215,26 @@ export async function loadLogs(supabase: Supabase, tacticIds: string[]): Promise
     rows = (await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note").in("tactic_id", tacticIds)).data as Row[] | null;
   }
   return (rows ?? []).map((l) => ({ ...l, completed_at: l.completed_at ?? null, note: decryptOpt(l.note) }));
+}
+
+export type MetricPoint = { value: number; recorded_at: string };
+
+/** Riwayat perubahan metrik per target. Tabel belum ada (migrasi lama) → peta kosong. */
+export async function loadMetricHistory(supabase: Supabase, goalIds: string[]): Promise<Map<string, MetricPoint[]>> {
+  const map = new Map<string, MetricPoint[]>();
+  if (!goalIds.length) return map;
+  const { data, error } = await supabase
+    .from("metric_history")
+    .select("goal_id, value, recorded_at")
+    .in("goal_id", goalIds)
+    .order("recorded_at", { ascending: true });
+  if (error) return map;
+  for (const row of (data ?? []) as { goal_id: string; value: number | string; recorded_at: string }[]) {
+    const list = map.get(row.goal_id) ?? [];
+    list.push({ value: Number(row.value), recorded_at: row.recorded_at });
+    map.set(row.goal_id, list);
+  }
+  return map;
 }
 
 /** Waktu pengguna membuka visi (untuk rekomendasi jam membaca visi). */

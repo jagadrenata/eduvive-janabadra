@@ -47,9 +47,9 @@ export function FreePackageCard({ currentCode }: { currentCode: string }) {
         ))}
       </ul>
       <form action={action}>
-        <Button type="submit" variant="outline" className="w-full" disabled={pending || onPaid}>
+        <Button type="submit" variant="outline" className="w-full" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : onPaid ? <CircleDollarSign aria-hidden /> : <ArrowRight aria-hidden />}
-          {pending ? "Menyimpan…" : onPaid ? "Termasuk di paket berbayar" : "Lanjut dengan paket Free"}
+          {pending ? "Menyimpan…" : onPaid ? "Lanjut dengan paket aktif" : "Lanjut dengan paket Free"}
         </Button>
       </form>
       <FormMessage state={state} />

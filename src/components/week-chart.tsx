@@ -3,7 +3,7 @@ import { TARGET_SCORE, scoreStatus, type WeekScore } from "@/lib/schedule";
 const FILL = { baik: "var(--success)", cukup: "var(--warning)", kurang: "var(--destructive)" } as const;
 
 /** Grafik skor minggu 1–12 dengan garis acuan 85%. Angka selalu tercetak, warna hanya penegas. */
-export function WeekChart({ scores, currentWeek }: { scores: WeekScore[]; currentWeek: number }) {
+export function WeekChart({ scores, currentWeek, titleId = "week-chart-title" }: { scores: WeekScore[]; currentWeek: number; titleId?: string }) {
   const width = 600;
   const height = 220;
   const top = 24;
@@ -16,8 +16,8 @@ export function WeekChart({ scores, currentWeek }: { scores: WeekScore[]; curren
 
   return (
     <figure className="grid gap-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-labelledby="chart-title">
-        <title id="chart-title">{`Skor eksekusi minggu 1 sampai 12 dengan target ${TARGET_SCORE} persen`}</title>
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-labelledby={titleId}>
+        <title id={titleId}>{`Skor eksekusi minggu 1 sampai 12 dengan target ${TARGET_SCORE} persen`}</title>
         {[0, 50, 100].map((v) => (
           <g key={v}>
             <line x1={left} x2={width} y1={y(v)} y2={y(v)} stroke="var(--border)" />

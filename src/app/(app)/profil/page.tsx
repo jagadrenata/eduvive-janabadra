@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Download, Link2, LogOut, Users } from "lucide-react";
+import { CalendarDays, Download, Link2, Users } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { getCurrentCycle, getProfile, requireUser } from "@/lib/data";
-import { logout } from "../../(auth)/actions";
+import { LogoutButton } from "@/components/logout-button";
+import { PwaInstall } from "@/components/pwa-install";
 import { createShareLink, revokeShareLink } from "./actions";
 import { AvatarForm, CopyLink, DeleteAccountForm, ProfileForm } from "./profile-forms";
 
@@ -32,11 +33,7 @@ export default async function ProfilePage() {
   return (
     <div className="grid max-w-3xl gap-5 sm:gap-6">
       <PageHeader eyebrow="Akun" title="Profil" description={email}>
-        <form action={logout}>
-          <Button type="submit" variant="outline" className="max-sm:w-full">
-            <LogOut aria-hidden /> Keluar
-          </Button>
-        </form>
+        <LogoutButton />
       </PageHeader>
 
       <Card title="Foto profil" description="Tampil di navbar dan menu akun.">
@@ -73,6 +70,24 @@ export default async function ProfilePage() {
             <Users className="size-4" aria-hidden /> Tersedia setelah rencanamu aktif.
           </p>
         )}
+      </Card>
+
+      <Card
+        title="Pasang aplikasi & status offline"
+        description="Pasang Eduvive di layar utama agar terbuka cepat seperti aplikasi. Checklist dan catatan tetap bisa diisi saat offline."
+      >
+        <PwaInstall />
+      </Card>
+
+      <Card
+        title="Kalender pengingat (.ics)"
+        description="Impor ke Google Calendar, Apple Calendar, atau Outlook. Berisi jadwal refleksi mingguan, pertemuan PPM, dan jendela penukaran EV Coin hari Minggu."
+      >
+        <Button asChild variant="outline" className="justify-self-start max-sm:w-full">
+          <a href="/kalender" download>
+            <CalendarDays aria-hidden /> Unduh kalender (.ics)
+          </a>
+        </Button>
       </Card>
 
       <Card title="Privasi data" description="Visi, target, taktik, catatan, dan refleksimu dienkripsi AES-256 sebelum disimpan. Admin hanya melihat nama, email, dan status akun.">

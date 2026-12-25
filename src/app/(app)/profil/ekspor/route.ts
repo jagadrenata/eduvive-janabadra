@@ -40,6 +40,7 @@ const TABLES = [
   "vision_links",
   "ownership_answers",
   "goals",
+  "metric_history",
   "tactics",
   "tactic_logs",
   "daily_notes",

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, NotebookPen } from "lucide-react";
+import { ChevronLeft, ChevronRight, NotebookPen, Trophy } from "lucide-react";
 import { PageHeader, ScoreBadge } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -57,8 +57,30 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
           title="Skor eksekusi"
           description={`Skor = taktik selesai ÷ taktik terjadwal × 100. Target buku: 85% setiap minggu.${avg !== null ? ` Rata-rata minggu yang sudah selesai: ${avg}%.` : ""}`}
         />
+        {current > WEEKS ? (
+          <section
+            role="status"
+            className="surface flex flex-col items-start gap-3 rounded-2xl border-primary/25 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            aria-label="Laporan akhir siklus"
+          >
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Trophy className="size-4" aria-hidden />
+              </span>
+              <div className="grid gap-0.5 text-sm">
+                <p className="font-semibold">Dua belas minggu sudah selesai</p>
+                <p className="leading-relaxed text-muted-foreground">
+                  Lihat rata-rata akhir, minggu terbaik, streak, capaian target, dan arsip refleksi. Dari sana kamu bisa memulai siklus berikutnya.
+                </p>
+              </div>
+            </div>
+            <Button asChild size="sm" className="max-sm:w-full">
+              <Link href="/siklus">Buka laporan akhir siklus</Link>
+            </Button>
+          </section>
+        ) : null}
         <section className="surface rounded-2xl p-4 sm:p-5" aria-label="Grafik skor mingguan">
-          <WeekChart scores={scores} currentWeek={current} />
+          <WeekChart scores={scores} currentWeek={current} titleId="score-week-chart" />
         </section>
 
         {/* Mobile: kartu per minggu agar tidak perlu menggeser tabel lebar. */}

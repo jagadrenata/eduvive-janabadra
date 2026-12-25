@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export function VisionDialog({ horizon, visions, preview = false }: { horizon: s
 }
 
 export function MetricEditor({ goalId, current, unit, preview = false }: { goalId: string; current: number | null; unit: string; preview?: boolean }) {
+  const router = useRouter();
   const [value, setValue] = useState(current === null ? "" : String(current));
   const [pending, startTransition] = useTransition();
   return (
@@ -54,9 +56,15 @@ export function MetricEditor({ goalId, current, unit, preview = false }: { goalI
         const parsed = value.trim() === "" ? null : Number(value.replace(",", "."));
         if (parsed !== null && Number.isNaN(parsed)) return toast.error("Masukkan angka.");
         startTransition(async () => {
-          const result = await updateMetric(goalId, parsed);
-          if (result.ok) toast.success("Nilai terbaru tersimpan.");
-          else toast.error(result.error);
+          try {
+            const result = await updateMetric(goalId, parsed);
+            if (result.ok) {
+              toast.success("Nilai terbaru tersimpan.");
+              router.refresh();
+            } else toast.error(result.error);
+          } catch {
+            toast.error("Gagal menyimpan nilai. Periksa koneksi lalu coba lagi.");
+          }
         });
       }}
     >

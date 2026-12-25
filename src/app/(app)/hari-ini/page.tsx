@@ -52,9 +52,14 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
         <EmptyState
           text="Dua belas minggu sudah selesai. Ini minggu ke-13: waktunya meninjau hasil dan menyusun siklus berikutnya."
           action={
-            <Button asChild>
-              <Link href="/skor">Lihat skor 12 minggu</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link href="/siklus">Buka laporan akhir siklus</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/skor">Lihat skor 12 minggu</Link>
+              </Button>
+            </div>
           }
         />
       </div>

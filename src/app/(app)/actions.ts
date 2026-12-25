@@ -45,8 +45,15 @@ export async function updateMetric(goalId: string, value: number | null): Promis
   if (!z.uuid().safeParse(goalId).success || (value !== null && !Number.isFinite(value))) return { ok: false, error: "Nilai tidak valid." };
   const cycle = await requireActiveCycle();
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("goals").update({ metric_current: value }).eq("id", goalId).eq("cycle_id", cycle.id);
-  if (error) return { ok: false, error: "Gagal menyimpan nilai." };
+  const { data: updated, error } = await supabase
+    .from("goals")
+    .update({ metric_current: value })
+    .eq("id", goalId)
+    .eq("cycle_id", cycle.id)
+    .select("id")
+    .maybeSingle();
+  if (error || !updated) return { ok: false, error: "Gagal menyimpan nilai target." };
   revalidatePath("/dashboard");
+  revalidatePath("/siklus");
   return { ok: true };
 }

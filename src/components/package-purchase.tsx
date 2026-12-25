@@ -12,6 +12,7 @@ import { FormMessage } from "@/components/common";
 import { PACKAGE_CATALOG, packageFeatureList, packageRank, type PackageCode, type PackagePaymentState, type PendingPackagePayment } from "@/lib/packages";
 import { cn } from "@/lib/utils";
 import { createPackagePayment, checkPackagePayment } from "@/app/(app)/paket/actions";
+import { completePackageStep } from "@/app/(app)/dashboard/onboarding/actions";
 
 function formatRupiah(value: number) {
   return `Rp${value.toLocaleString("id-ID")}`;
@@ -22,14 +23,18 @@ export function PackagePurchase({
   pendingPayment,
   source,
   freeCard,
+  reselect = false,
 }: {
   currentCode: PackageCode;
   pendingPayment: PendingPackagePayment | null;
   source: "onboarding" | "dompet" | "paket";
   freeCard?: ReactNode;
+  /** Saat masih onboarding, paket aktif/bawahan bisa dipilih ulang untuk melanjutkan. */
+  reselect?: boolean;
 }) {
   const router = useRouter();
   const [state, action, purchasePending] = useActionState<PackagePaymentState, FormData>(createPackagePayment, {});
+  const [continueState, continueAction, continuePending] = useActionState(completePackageStep, {});
   const [checking, startChecking] = useTransition();
   const redirecting = Boolean(state.redirectUrl);
 
@@ -115,7 +120,9 @@ export function PackagePurchase({
           const current = currentCode === def.code;
           const included = packageRank(def.code) < packageRank(currentCode);
           const isPendingThis = pendingPayment?.package_code === def.code;
-          const disabled = purchasePending || redirecting || current || included || Boolean(pendingPayment);
+          const continueWithCurrent = reselect && (current || included);
+          const disabled = purchasePending || continuePending || redirecting || Boolean(pendingPayment) || (!reselect && (current || included));
+          const currentName = PACKAGE_CATALOG[currentCode].name;
           return (
             <article
               key={def.code}
@@ -152,20 +159,32 @@ export function PackagePurchase({
                   </li>
                 ))}
               </ul>
-              <form action={action} className="grid gap-2">
-                <input type="hidden" name="package_code" value={def.code} />
-                <input type="hidden" name="source" value={source} />
+              <form action={continueWithCurrent ? continueAction : action} className="grid gap-2">
+                {!continueWithCurrent ? (
+                  <>
+                    <input type="hidden" name="package_code" value={def.code} />
+                    <input type="hidden" name="source" value={source} />
+                  </>
+                ) : null}
                 <Button type="submit" className="max-sm:w-full" variant={current ? "outline" : "default"} disabled={disabled}>
-                  {purchasePending && !current ? <Loader2 className="animate-spin" aria-hidden /> : current ? <CircleCheck aria-hidden /> : <CreditCard aria-hidden />}
-                  {current
-                    ? "Paket aktif"
-                    : included
-                      ? "Termasuk paket aktif"
-                      : isPendingThis
-                        ? "Menunggu pembayaran"
-                        : pendingPayment
-                          ? "Selesaikan pembayaran lain"
-                          : `Pilih paket ${def.name}`}
+                  {purchasePending || continuePending ? (
+                    <Loader2 className="animate-spin" aria-hidden />
+                  ) : current ? (
+                    <CircleCheck aria-hidden />
+                  ) : (
+                    <CreditCard aria-hidden />
+                  )}
+                  {continueWithCurrent
+                    ? `Lanjut dengan paket ${currentName}`
+                    : current
+                      ? "Paket aktif"
+                      : included
+                        ? "Termasuk paket aktif"
+                        : isPendingThis
+                          ? "Menunggu pembayaran"
+                          : pendingPayment
+                            ? "Selesaikan pembayaran lain"
+                            : `Pilih paket ${def.name}`}
                 </Button>
               </form>
             </article>
@@ -175,6 +194,7 @@ export function PackagePurchase({
 
       {state.error ? <FormMessage state={state} /> : null}
       {state.ok && !state.redirectUrl && state.message ? <FormMessage state={state} /> : null}
+      {continueState.error || continueState.message ? <FormMessage state={continueState} /> : null}
       <p className="text-xs leading-relaxed text-muted-foreground">
         Pembayaran paket sepenuhnya menjadi biaya layanan Eduvive. Tidak ada taruhan atau hadiah berbasis keberuntungan.{" "}
         <Link href="/dashboard?langkah=cara-main" className="underline-offset-4 hover:underline">

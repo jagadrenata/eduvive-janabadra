@@ -70,7 +70,24 @@ Admin hanya melihat agregat dan metadata akun (email, tanggal daftar, status sik
 | `npm run dev` | Server pengembangan |
 | `npm run build` | Build produksi |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | Pemeriksaan tipe (`tsc --noEmit`) |
 | `npm test` | Tes unit logika jadwal dan skor (`src/lib/*.test.ts`, Node 23+) |
+| `npm run test:e2e` | Tes E2E Playwright (publik, webhook, aksesibilitas axe 360px, dan alur akun bila `E2E_EMAIL`/`E2E_PASSWORD` diisi) |
+
+### Tes E2E dan CI
+
+Pasang browser Playwright sekali di mesin lokal (dependensi Playwright tidak disertakan di `package.json` agar `npm ci` tetap ringan):
+
+```bash
+npm install --no-save @playwright/test@1.55.0 @axe-core/playwright@4.10.2
+npx playwright install --with-deps chromium
+npm run build
+npm run test:e2e
+```
+
+`playwright.config.mjs` menjalankan `npm run start` lalu menguji viewport 360 px. Isi `E2E_EMAIL` dan `E2E_PASSWORD` (opsional, jangan commit) untuk menguji onboarding, centang taktik, antrean offline, refleksi, laporan siklus, partner, serta pengukuran LCP `/dashboard` dan `/hari-ini`. Tanpa kredensial, tes alur akun dilewati otomatis dan laporan LCP muncul di log.
+
+Workflow `.github/workflows/ci.yml` menjalankan lint, typecheck, tes unit, build, lalu Playwright (termasuk axe dalam mode terang dan gelap) pada setiap push/PR. Isi secret `E2E_EMAIL` dan `E2E_PASSWORD` di GitHub Actions agar tes akun ikut berjalan di CI.
 
 ## Deploy ke Vercel
 

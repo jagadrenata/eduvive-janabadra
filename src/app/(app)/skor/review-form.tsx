@@ -106,7 +106,7 @@ export function ReviewForm({
               <h3 id="ppm-laporan" className="text-sm font-semibold">
                 1. Laporan individual
               </h3>
-              <p className="text-xs leading-relaxed text-muted-foreground">Hasil 12 week year Anda sampai saat itu</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">Hasil 12 week year kamu sampai saat itu</p>
             </div>
             <ScoreBadge score={toDate} />
           </div>

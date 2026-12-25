@@ -56,7 +56,7 @@ const STEP_COPY: Record<string, { title: string; description: string }> = {
   paket: {
     title: "Pilih paket layananmu",
     description:
-      "Mulai gratis dengan paket Free, atau pilih Junior/Senior untuk membuka accumulated coin EV Coin, partnership, tampilan lebih banyak, mentoring, dan fitur cerdas.",
+      "Mulai gratis dengan paket Free, atau pilih Junior/Senior untuk membuka accumulated coin EV Coin, partnership, tampilan lebih banyak, mentoring, dan fitur cerdas. Selama siklus belum aktif, kamu bisa kembali ke langkah ini dan memilih ulang paket.",
   },
   mulai: {
     title: "Tentukan hari pertama minggu ke-1",
@@ -193,9 +193,10 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
           currentCode={userPackage.code}
           pendingPayment={pendingPayment}
           source="onboarding"
+          reselect
           freeCard={<FreePackageCard currentCode={userPackage.code} />}
         />
-        {userPackage.code !== "free" && cycle.wizard_step >= 7 ? (
+        {cycle.wizard_step >= 7 ? (
           <div className="flex justify-end">
             <PackageContinueButton />
           </div>

@@ -20,6 +20,12 @@ export async function SiteHeader() {
             <Link href="/#fitur" className="transition-colors hover:text-foreground">
               Fitur
             </Link>
+            <Link href="/#paket" className="transition-colors hover:text-foreground">
+              Paket
+            </Link>
+            <Link href="/#faq" className="transition-colors hover:text-foreground">
+              Tanya jawab
+            </Link>
           </nav>
         </div>
         <AuthNav user={user} />

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, CircleCheck, Clock, Coins, ExternalLink, Flame, Handshake, Lock, Network, NotebookPen, Package, Quote } from "lucide-react";
+import { CalendarCheck, CircleCheck, Clock, Coins, ExternalLink, Flame, Handshake, Lock, Network, NotebookPen, Package, Quote, Trophy } from "lucide-react";
 import { PageHeader, ScoreBadge } from "@/components/common";
+import { MetricTrend } from "@/components/metric-trend";
 import { WeekChart } from "@/components/week-chart";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { getPreferencesOptional } from "@/lib/preferences";
-import { getOrCreateDraft, getProfile, loadLogs, loadPlan, requireUser } from "@/lib/data";
+import { getOrCreateDraft, getProfile, loadLogs, loadMetricHistory, loadPlan, requireUser } from "@/lib/data";
 import { WEEKDAY_LABELS, dailyQuote, horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
 import { addDays, cycleWeek, daysLeftInWeek, formatDate, itemsForDate, pendingReviewWeek, reflectionWeekday, shouldShowReviewReminder, todayIn, weekRange, weekStartDate, WEEKS, weekScore } from "@/lib/schedule";
@@ -47,13 +48,25 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   }
 
   const { supabase, userId } = await requireUser();
-  const profile = await getProfile();
+  const [profile, plan] = await Promise.all([getProfile(), loadPlan(supabase, cycle.id)]);
   const today = todayIn(profile.timezone);
   const start = cycle.start_date ?? today;
   const week = cycleWeek(start, today);
 
-  const plan = await loadPlan(supabase, cycle.id);
-  const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
+  const [{ count: viewsThisWeek }, { data: reviews }, evWallet, preferences, checkins, userPackage, logs, metricHistory] = await Promise.all([
+    supabase
+      .from("vision_views")
+      .select("id", { count: "exact", head: true })
+      .eq("cycle_id", cycle.id)
+      .gte("viewed_at", `${weekStartDate(start, today < start ? start : today)}T00:00:00`),
+    supabase.from("weekly_reviews").select("week_no, submitted_at").eq("cycle_id", cycle.id),
+    loadEvCoinWallet(supabase, userId, 20),
+    getPreferencesOptional(),
+    loadCheckins(supabase, userId, start, addDays(start, WEEKS * 7 - 1)),
+    loadUserPackage(supabase, userId),
+    loadLogs(supabase, plan.tactics.map((t) => t.id)),
+    loadMetricHistory(supabase, plan.goals.map((g) => g.id)),
+  ]);
   const scores = allWeekScores(plan.tactics, logs, start, today);
   const inCycle = week >= 1 && week <= WEEKS;
   const thisWeek = inCycle ? scores[week - 1] : null;
@@ -62,18 +75,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const todayDone = todayItems.filter((t) => logs.some((l) => l.tactic_id === t.id && l.log_date === today && l.done)).length;
   const daysLeft = daysLeftInWeek(start, today);
 
-  const { count: viewsThisWeek } = await supabase
-    .from("vision_views")
-    .select("id", { count: "exact", head: true })
-    .eq("cycle_id", cycle.id)
-    .gte("viewed_at", `${weekStartDate(start, today < start ? start : today)}T00:00:00`);
-  const [{ data: reviews }, evWallet, preferences, checkins, userPackage] = await Promise.all([
-    supabase.from("weekly_reviews").select("week_no, submitted_at").eq("cycle_id", cycle.id),
-    loadEvCoinWallet(supabase, userId, 20),
-    getPreferencesOptional(),
-    loadCheckins(supabase, userId, start, addDays(start, WEEKS * 7 - 1)),
-    loadUserPackage(supabase, userId),
-  ]);
   const aiEnabled = userPackage.aiScoring;
   const recs = aiEnabled
     ? await loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today })
@@ -157,6 +158,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <Button asChild className="max-sm:flex-1">
               <Link href="/hari-ini">
                 <CalendarCheck aria-hidden /> Isi checklist hari ini
+              </Link>
+            </Button>
+          ) : week > WEEKS ? (
+            <Button asChild className="max-sm:flex-1">
+              <Link href="/siklus">
+                <Trophy aria-hidden /> Laporan akhir siklus
               </Link>
             </Button>
           ) : null}
@@ -386,7 +393,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             Detail skor
           </Link>
         </div>
-        <WeekChart scores={scores} currentWeek={week} />
+        <WeekChart scores={scores} currentWeek={week} titleId="dashboard-week-chart" />
       </section>
 
       <section className="grid content-start gap-3" aria-labelledby="target">
@@ -407,6 +414,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             const hasMetric = g.metric_target !== null;
             const span = hasMetric ? (g.metric_target ?? 0) - (g.metric_start ?? 0) : 0;
             const progress = hasMetric && span !== 0 ? Math.max(0, Math.min(100, (((g.metric_current ?? g.metric_start ?? 0) - (g.metric_start ?? 0)) / span) * 100)) : null;
+            const history = (metricHistory.get(g.id) ?? []).slice(-20);
+            const trendPoints = [
+              ...(g.metric_start !== null ? [{ value: g.metric_start, label: "Nilai awal" }] : []),
+              ...history.map((p) => ({
+                value: p.value,
+                label: new Date(p.recorded_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: profile.timezone }),
+              })),
+            ];
             return (
               <li key={g.id} className="surface grid content-start gap-3 rounded-2xl p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -427,6 +442,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                       </div>
                       {progress !== null ? <Progress value={progress} aria-label={`Kemajuan ${g.title}`} /> : null}
                     </div>
+                    <MetricTrend points={trendPoints} unit={g.metric_unit} target={g.metric_target} title={g.title} />
                     <MetricEditor goalId={g.id} current={g.metric_current} unit={g.metric_unit ?? ""} preview={false} />
                   </div>
                 ) : null}

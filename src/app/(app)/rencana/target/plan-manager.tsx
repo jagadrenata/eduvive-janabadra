@@ -1,16 +1,16 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Coins, ListChecks, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
+import { Coins, ListChecks, Loader2, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { FormMessage } from "@/components/common";
-import { SubmitButton } from "@/components/form-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { ActionState } from "@/components/common";
+import { FormMessage } from "@/components/common";
 import { tacticScheduleLabel } from "@/lib/commitment";
 import { WEEKDAY_SHORT } from "@/lib/constants";
 import type { Goal, Tactic, Vision } from "@/lib/data";
@@ -58,9 +58,6 @@ export function PlanManager({
   const [tacticFormForGoal, setTacticFormForGoal] = useState<string | null>(null);
   const [editingTactic, setEditingTactic] = useState<Tactic | null>(null);
   const [pending, startTransition] = useTransition();
-
-  const [goalState, goalAction] = useActionState(upsertGoal, {});
-  const [tacticState, tacticAction] = useActionState(upsertTactic, {});
 
   const visibleTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextWeekStart);
 
@@ -133,22 +130,17 @@ export function PlanManager({
           key={editingGoal?.id ?? "new-goal"}
           visions={visions}
           initial={editingGoal}
-          state={goalState}
-          action={async (fd) => {
-            await goalAction(fd);
+          onSaved={() => {
             setGoalFormOpen(false);
             setEditingGoal(null);
+            router.refresh();
           }}
           onCancel={() => {
             setGoalFormOpen(false);
             setEditingGoal(null);
           }}
         />
-      ) : (
-        <FormMessage state={goalState} />
-      )}
-
-      <FormMessage state={tacticState} />
+      ) : null}
 
       <div className="grid gap-4">
         {goals.map((g) => {
@@ -290,10 +282,10 @@ export function PlanManager({
                   key={editingTactic?.id ?? `new-tactic-${g.id}`}
                   goalId={g.id}
                   initial={editingTactic?.goal_id === g.id ? editingTactic : null}
-                  action={async (fd) => {
-                    await tacticAction(fd);
+                  onSaved={() => {
                     setTacticFormForGoal(null);
                     setEditingTactic(null);
+                    router.refresh();
                   }}
                   onCancel={() => {
                     setTacticFormForGoal(null);
@@ -325,18 +317,36 @@ export function PlanManager({
 function GoalEditorForm({
   visions,
   initial,
-  state,
-  action,
+  onSaved,
   onCancel,
 }: {
   visions: Vision[];
   initial: Goal | null;
-  state: { error?: string; ok?: boolean; message?: string };
-  action: (fd: FormData) => Promise<void>;
+  onSaved: () => void;
   onCancel: () => void;
 }) {
+  const [pending, startTransition] = useTransition();
+  const [state, setState] = useState<ActionState>({});
   return (
-    <form action={action} className="surface grid gap-4 rounded-2xl border-primary/25 p-4 sm:p-5">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (!form.reportValidity()) return;
+        const fd = new FormData(form);
+        setState({});
+        startTransition(async () => {
+          const result = await upsertGoal({}, fd);
+          if (result.ok) {
+            toast.success(result.message ?? "Target tersimpan.");
+            onSaved();
+          } else {
+            setState(result);
+          }
+        });
+      }}
+      className="surface grid gap-4 rounded-2xl border-primary/25 p-4 sm:p-5"
+    >
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <div className="flex items-start justify-between gap-2">
         <h3 className="section-title text-lg text-pretty">{initial ? `Edit target: ${initial.title}` : "Tambah target baru"}</h3>
@@ -393,7 +403,10 @@ function GoalEditorForm({
       </div>
       <FormMessage state={state} />
       <div className="flex gap-2">
-        <SubmitButton pendingText="Menyimpan…" className="max-sm:w-full">{initial ? "Simpan perubahan" : "Tambah target"}</SubmitButton>
+        <Button type="submit" disabled={pending} className="max-sm:w-full">
+          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          {pending ? "Menyimpan…" : initial ? "Simpan perubahan" : "Tambah target"}
+        </Button>
       </div>
     </form>
   );
@@ -402,19 +415,39 @@ function GoalEditorForm({
 function TacticEditorForm({
   goalId,
   initial,
-  action,
+  onSaved,
   onCancel,
 }: {
   goalId: string;
   initial: Tactic | null;
-  action: (fd: FormData) => Promise<void>;
+  onSaved: () => void;
   onCancel: () => void;
 }) {
   const [schedule, setSchedule] = useState<ScheduleType>(initial?.schedule_type ?? "daily");
   const [evidence, setEvidence] = useState<EvidenceType>(initial?.evidence_type ?? "check");
+  const [pending, startTransition] = useTransition();
+  const [state, setState] = useState<ActionState>({});
 
   return (
-    <form action={action} className="grid gap-4 rounded-xl border border-border bg-muted/30 p-4">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (!form.reportValidity()) return;
+        const fd = new FormData(form);
+        setState({});
+        startTransition(async () => {
+          const result = await upsertTactic({}, fd);
+          if (result.ok) {
+            toast.success(result.message ?? "Taktik tersimpan.");
+            onSaved();
+          } else {
+            setState(result);
+          }
+        });
+      }}
+      className="grid gap-4 rounded-xl border border-border bg-muted/30 p-4"
+    >
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" name="goal_id" value={goalId} />
       <div className="flex items-center justify-between gap-2">
@@ -543,8 +576,12 @@ function TacticEditorForm({
           ) : null}
         </div>
       </fieldset>
+      <FormMessage state={state} />
       <div className="flex gap-2">
-        <SubmitButton pendingText="Menyimpan…" className="max-sm:w-full">{initial ? "Simpan perubahan" : "Tambah taktik"}</SubmitButton>
+        <Button type="submit" disabled={pending} className="max-sm:w-full">
+          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          {pending ? "Menyimpan…" : initial ? "Simpan perubahan" : "Tambah taktik"}
+        </Button>
       </div>
     </form>
   );

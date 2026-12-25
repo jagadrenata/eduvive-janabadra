@@ -84,7 +84,7 @@ export default async function PartnerReport({ params }: PageProps<"/laporan/[tok
             Rata-rata: <ScoreBadge score={average(scores)} />
           </p>
         </div>
-        <WeekChart scores={scores} currentWeek={current} />
+        <WeekChart scores={scores} currentWeek={current} titleId="report-week-chart" />
       </section>
 
       <section className="grid gap-4" aria-labelledby="refleksi">

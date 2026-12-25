@@ -86,13 +86,23 @@ export function PwaManager() {
     window.addEventListener("offline", onOffline);
     window.addEventListener("eduvive:queue", onQueue);
     window.addEventListener("eduvive:synced", onSynced);
-    const initial = window.setTimeout(() => void refresh(), 0);
+    const onFocus = () => {
+      void refresh();
+      void flushOfflineQueue();
+    };
+    window.addEventListener("focus", onFocus);
+    const initial = window.setTimeout(() => {
+      void refresh();
+      // Sinkronkan antrean yang tersisa saat aplikasi dibuka kembali dalam keadaan online.
+      void flushOfflineQueue();
+    }, 0);
     const timer = window.setInterval(() => void refresh(), 15_000);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("eduvive:queue", onQueue);
       window.removeEventListener("eduvive:synced", onSynced);
+      window.removeEventListener("focus", onFocus);
       window.clearTimeout(initial);
       window.clearInterval(timer);
     };

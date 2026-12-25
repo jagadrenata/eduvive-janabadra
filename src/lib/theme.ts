@@ -10,6 +10,14 @@ export const MODE_VALUES = ["system", "light", "dark"] as const;
 export const ORNAMENT_VALUES = ["off", "grid", "dots", "garis"] as const;
 
 export type ThemeValue = (typeof THEME_VALUES)[number];
+
+/** Warna tema untuk manifest PWA dan `<meta name="theme-color">`. */
+export const THEME_HEX: Record<ThemeValue, string> = {
+  merah: "#dc2626",
+  hijau: "#15803d",
+  biru: "#2563eb",
+  oranye: "#ea580c",
+};
 export type ModeValue = (typeof MODE_VALUES)[number];
 export type OrnamentValue = (typeof ORNAMENT_VALUES)[number];
 

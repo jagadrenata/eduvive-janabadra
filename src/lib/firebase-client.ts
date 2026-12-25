@@ -20,9 +20,11 @@ export function isFirebaseMessagingConfigured(): boolean {
 
 /** URL service worker dengan konfigurasi publik Firebase agar pesan background tetap masuk. */
 export function firebaseServiceWorkerUrl(): string {
-  if (!isFirebaseMessagingConfigured()) return "/sw.js";
-  const config = JSON.stringify(firebaseConfig);
-  return `/sw.js?fb=${encodeURIComponent(btoa(config))}`;
+  const base = isFirebaseMessagingConfigured()
+    ? `/sw.js?fb=${encodeURIComponent(btoa(JSON.stringify(firebaseConfig)))}`
+    : "/sw.js";
+  const version = process.env.NEXT_PUBLIC_BUILD_ID;
+  return version ? `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}` : base;
 }
 
 export async function subscribeForegroundPush(handler: (payload: { title: string; body: string; href: string }) => void): Promise<() => void> {

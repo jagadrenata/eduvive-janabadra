@@ -5,6 +5,7 @@ import { PwaManager } from "@/components/pwa";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TAGLINE } from "@/lib/constants";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { getPreferencesOptional } from "@/lib/preferences";
 import { MODE_COOKIE, ORNAMENT_COOKIE, THEME_COOKIE, parseMode, parseOrnament, parseTheme } from "@/lib/theme";
 import "./globals.css";
@@ -18,12 +19,38 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const META_TITLE = `Eduvive — ${TAGLINE}`;
+
 export const metadata: Metadata = {
-  title: { default: `Eduvive — ${TAGLINE}`, template: "%s · Eduvive" },
-  description: `${TAGLINE} Susun visi, target, dan taktik 12 minggu, lalu ukur eksekusimu setiap minggu dengan metode The 12 Week Year.`,
-  applicationName: "Eduvive",
+  metadataBase: new URL(SITE_URL),
+  title: { default: META_TITLE, template: "%s · Eduvive" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Eduvive", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon-192.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: "/",
+    siteName: SITE_NAME,
+    title: META_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Eduvive — persingkat target tahunanmu menjadi 12 minggu" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: META_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ["/og-image.png"],
+  },
 };
 
 export const viewport: Viewport = {
@@ -54,6 +81,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        {/* Tangkap ajakan pasang PWA sebelum hidrasi agar tidak hilang. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__evInstallPrompt=e;window.dispatchEvent(new Event("eduvive:installprompt"));});',
+          }}
+        />
         <PwaManager />
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster position="top-center" />

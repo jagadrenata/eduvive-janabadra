@@ -22,3 +22,40 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - UI copy is Indonesian. Primary color is red (shadcn tokens in `src/app/globals.css`); no gradients, no sparkle icons, icons from lucide-react only.
 - Every free-text column marked `[enc]` in `supabase/migrations` is encrypted with `src/lib/crypto.ts` before it is written and decrypted after it is read. Never write plaintext to those columns.
 - `createAdminClient()` (service role) is only for the Auth Admin API and the partner report. Admin pages read data through the `admin_*` SQL functions, never content tables.
+
+
+## Skill Usage Policy
+
+Skills directory: `.agents/skills/`
+
+Before performing a task:
+- Identify relevant skills.
+- Read the corresponding SKILL.md files.
+- Follow their instructions and workflows.
+- Combine multiple skills when necessary.
+
+### UI/UX Rules
+
+UI/UX work MUST use relevant skills from `.agents/skills/`.
+
+Relevant skills include:
+- apple-design
+- mobile-native
+- modern-web-guidance
+- pick-ui-library
+- learn-taste
+- emil-design-eng
+- animate
+- animation-performance
+- animation-vocabulary
+- choreograph
+- gestures
+- improve-animations
+- review-animations
+- fix-layout-shift
+- break-ui
+- prototype
+- ui-research
+
+These are examples, not an exhaustive list.
+Discover and use other relevant skills when appropriate.

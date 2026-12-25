@@ -41,13 +41,17 @@ export function DailyModal({ data }: { data: DailyModalData }) {
     if (!dismissed && !dialog.open) dialog.showModal();
   }, [storageKey]);
 
-  function finish() {
+  function persistDismiss() {
     try {
       window.localStorage.setItem(storageKey, "1");
     } catch {
       // localStorage tidak tersedia (mode privat): tetap tutup modal.
     }
-    dialogRef.current?.close();
+  }
+
+  function finish() {
+    persistDismiss();
+    if (dialogRef.current?.open) dialogRef.current.close();
   }
 
   function handleOk() {
@@ -75,8 +79,14 @@ export function DailyModal({ data }: { data: DailyModalData }) {
       data-sheet="sheet"
       aria-labelledby="daily-modal-title"
       aria-describedby="daily-modal-desc"
+      onCancel={(event) => {
+        // Escape dan tombol tutur juga dianggap sudah membaca modal hari ini.
+        event.preventDefault();
+        finish();
+      }}
+      onClose={persistDismiss}
       onClick={(event) => {
-        if (event.target === dialogRef.current) dialogRef.current?.close();
+        if (event.target === dialogRef.current) finish();
       }}
       className="fixed inset-x-0 bottom-0 z-40 m-0 mt-auto w-full max-w-none rounded-t-3xl border border-border bg-popover p-0 text-popover-foreground shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px] sm:m-auto sm:max-w-lg sm:rounded-2xl"
     >
@@ -146,7 +156,7 @@ export function DailyModal({ data }: { data: DailyModalData }) {
               Kotak hijau hari ini sudah terisi.
             </p>
           ) : null}
-          <Button type="button" size="lg" onClick={handleOk} disabled={pending} className="min-w-24">
+          <Button type="button" size="lg" onClick={handleOk} disabled={pending} autoFocus className="min-w-24">
             {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
             {pending ? "Mengisi…" : "OK"}
           </Button>

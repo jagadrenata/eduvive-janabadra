@@ -3,6 +3,7 @@ import { DailyModal, type DailyModalData } from "@/components/daily-modal";
 import { NotificationBell } from "@/components/notification-bell";
 import { PushRegistration } from "@/components/push-registration";
 import { AppFooter } from "@/components/site-chrome";
+import { ServiceWorkerUser } from "@/components/sw-user";
 import { UserMenu } from "@/components/user-menu";
 import { getCurrentCycle, getProfile, loadLogs, loadPlan, requireUser } from "@/lib/data";
 import { getPreferencesOptional } from "@/lib/preferences";
@@ -60,6 +61,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         Lewati ke konten
       </a>
       {daily ? <DailyModal data={daily} /> : null}
+      <ServiceWorkerUser userId={userId} />
       <PushRegistration />
       {/* Sidebar menempel di viewport; isinya bisa digulir sendiri bila tinggi layar kurang. */}
       <aside className="hidden border-r border-sidebar-border bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-6 lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:px-3.5 lg:py-5">

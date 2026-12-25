@@ -18,11 +18,16 @@ export const getSessionUser = cache(async (): Promise<SessionUser> => {
   const email = (claims.email as string | undefined) ?? "";
   const metaName = ((claims.user_metadata as { full_name?: string } | undefined)?.full_name ?? "").trim();
   // Nama dan foto terbaru ada di profiles (bisa diubah di halaman Profil).
-  const { data: profile } = await supabase
+  const full = await supabase
     .from("profiles")
-    .select("*")
+    .select("full_name, avatar_url")
     .eq("id", claims.sub)
     .maybeSingle<{ full_name: string; avatar_url?: string | null }>();
+  let profile = full.data;
+  if (full.error?.code === "42703") {
+    const fallback = await supabase.from("profiles").select("full_name").eq("id", claims.sub).maybeSingle<{ full_name: string }>();
+    profile = fallback.data ? { ...fallback.data, avatar_url: null } : null;
+  }
   const name = profile?.full_name?.trim() || metaName || email;
   return { name, email, avatarUrl: profile?.avatar_url ?? null };
 });

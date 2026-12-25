@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
 import { logout } from "@/app/(auth)/actions";
+import { clearPrivateServiceWorkerCache } from "@/lib/sw-cache";
 import { cn } from "@/lib/utils";
 
 export type MenuUser = { name: string; email: string; avatarUrl: string | null; avatarPreset?: string | null };
@@ -86,6 +87,7 @@ export function UserMenu({ user, variant = "icon", className }: { user: MenuUser
           onSelect={(e) => {
             e.preventDefault(); // biarkan menu terbuka sampai redirect agar status "Keluar…" terlihat
             startTransition(async () => {
+              clearPrivateServiceWorkerCache();
               await logout();
             });
           }}

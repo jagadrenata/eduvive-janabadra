@@ -13,7 +13,7 @@ import type { EvidenceType } from "@/lib/schedule";
 import { formatClock, localParts, parseClock, toTimeInput } from "@/lib/time";
 import { Input } from "@/components/ui/input";
 import { useOnline } from "@/components/online";
-import { enqueueOffline, newClientId } from "@/lib/offline-queue";
+import { enqueueOffline, newClientId, type QueuedMutation } from "@/lib/offline-queue";
 import { saveDailyNote, setCompletionTime, setLog } from "./actions";
 
 export type ChecklistItem = {
@@ -76,6 +76,18 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
     });
   }
 
+  async function enqueueFromAction(id: string, mutation: QueuedMutation) {
+    try {
+      await enqueueOffline(mutation);
+      markQueued(id);
+      toast.info("Tersimpan offline. Perubahan menunggu sinkron.", { id: "checklist-save" });
+      return true;
+    } catch {
+      toast.error("Gagal menyimpan offline. Coba lagi saat koneksi stabil.");
+      return false;
+    }
+  }
+
   const doneCount = items.filter((i) => logs[i.id]?.done).length;
   const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0;
   const groups = Array.from(new Set(items.map((i) => i.goal)));
@@ -95,23 +107,33 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
       return { ...l, [item.id]: next };
     });
     const clientId = newClientId();
+    const mutation: QueuedMutation = { kind: "log", payload: { tactic_id: item.id, date, ...payload, client_id: clientId } };
     if (!online) {
       // Mode offline (PRD F18.3-F18.4): simpan di antrean IndexedDB dengan client_id unik.
-      markQueued(item.id);
       startTransition(async () => {
-        await enqueueOffline({ kind: "log", payload: { tactic_id: item.id, date, ...payload, client_id: clientId } });
+        await enqueueFromAction(item.id, mutation);
       });
-      toast.info("Tersimpan offline. Perubahan menunggu sinkron.");
       return;
     }
     startTransition(async () => {
-      const result = await setLog({ tactic_id: item.id, date, ...payload, client_id: clientId });
-      if (!result.ok) {
-        setLogs((l) => ({ ...l, [item.id]: previous ?? EMPTY }));
-        toast.error(result.error);
-      } else {
-        clearQueued(item.id);
-        setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), done: result.done, count: result.count, completedMinutes: result.completedMinutes } }));
+      try {
+        const result = await setLog({ tactic_id: item.id, date, ...payload, client_id: clientId });
+        if (!result.ok) {
+          // Status online di browser bisa basi: bila jaringan putus, antrekan tanpa membuang perubahan.
+          if (typeof navigator !== "undefined" && !navigator.onLine) {
+            await enqueueFromAction(item.id, mutation);
+            return;
+          }
+          setLogs((l) => ({ ...l, [item.id]: previous ?? EMPTY }));
+          toast.error(result.error);
+        } else {
+          clearQueued(item.id);
+          setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), done: result.done, count: result.count, completedMinutes: result.completedMinutes } }));
+          toast.success("Progres tersimpan.", { id: "checklist-save" });
+        }
+      } catch {
+        // Server action gagal karena jaringan: simpan ke antrean dan pertahankan tampilan optimistis.
+        await enqueueFromAction(item.id, mutation);
       }
     });
   }
@@ -122,7 +144,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
         <div className="flex items-end justify-between gap-3">
           <div className="grid gap-1">
             <p className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">Kemajuan hari ini</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
               <strong className="text-2xl font-bold tracking-[-0.03em] text-foreground tabular">{doneCount}</strong> dari{" "}
               <span className="font-medium text-foreground tabular">{items.length}</span> taktik selesai
             </p>
@@ -192,6 +214,7 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                         </p>
                         {item.due_label ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.due_label}</p> : null}
                         <TimeLine
+                          id={item.id}
                           done={log.done}
                           completedMinutes={log.completedMinutes}
                           usual={item.usual}
@@ -200,29 +223,38 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           title={item.title}
                           preview={preview}
                           onSave={async (time) => {
-                            if (!online) {
+                            const applyLocal = () =>
+                              setLogs((l) => ({
+                                ...l,
+                                [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: time === null ? null : parseClock(time) },
+                              }));
+                            const saveOffline = async () => {
                               try {
                                 await enqueueOffline({ kind: "time", payload: { tacticId: item.id, date, time, client_id: newClientId() } });
                               } catch {
                                 toast.error("Jam selesai gagal disimpan offline.");
                                 return false;
                               }
-                              setLogs((l) => ({
-                                ...l,
-                                [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: time === null ? null : parseClock(time) },
-                              }));
+                              applyLocal();
                               markQueued(item.id);
                               toast.info("Jam selesai disimpan offline. Akan disinkronkan saat online.");
                               return true;
+                            };
+                            if (!online) return saveOffline();
+                            try {
+                              const result = await setCompletionTime(item.id, date, time);
+                              if (!result.ok) {
+                                if (typeof navigator !== "undefined" && !navigator.onLine) return saveOffline();
+                                toast.error(result.error);
+                                return false;
+                              }
+                              clearQueued(item.id);
+                              setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: result.completedMinutes } }));
+                              toast.success("Jam selesai tersimpan.", { id: "checklist-save" });
+                              return true;
+                            } catch {
+                              return saveOffline();
                             }
-                            const result = await setCompletionTime(item.id, date, time);
-                            if (!result.ok) {
-                              toast.error(result.error);
-                              return false;
-                            }
-                            clearQueued(item.id);
-                            setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), completedMinutes: result.completedMinutes } }));
-                            return true;
                           }}
                         />
                         {item.evidence_type !== "check" ? (
@@ -288,7 +320,8 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
 }
 
 /** Baris jam di bawah judul taktik: jam selesai (bisa diubah) atau jam biasanya. */
-function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, preview, onSave }: {
+function TimeLine({ id, done, completedMinutes, usual, startMinutes, late, title, preview, onSave }: {
+  id: string;
   preview: boolean;
   done: boolean;
   completedMinutes: number | null;
@@ -333,10 +366,10 @@ function TimeLine({ done, completedMinutes, usual, startMinutes, late, title, pr
           });
         }}
       >
-        <label className="sr-only" htmlFor={`time-${title}`}>
+        <label className="sr-only" htmlFor={`time-${id}`}>
           Jam selesai {title}
         </label>
-        <Input id={`time-${title}`} type="time" className="h-10 w-32 md:h-9" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
+        <Input id={`time-${id}`} type="time" className="h-10 w-32 md:h-9" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
         <Button type="submit" size="sm" className="h-10 md:h-8" disabled={pending}>
           Simpan
         </Button>
@@ -421,17 +454,32 @@ function DailyNote({ date, initial, preview }: { date: string; initial: string; 
         onClick={() =>
           startTransition(async () => {
             if (preview) return;
+            const saveOffline = async () => {
+              try {
+                await enqueueOffline({ kind: "dailyNote", payload: { date, note: value, client_id: newClientId() } });
+                setSaved(value);
+                toast.info("Catatan disimpan offline. Akan disinkronkan saat online.");
+              } catch {
+                toast.error("Catatan gagal disimpan offline.");
+              }
+            };
             if (!online) {
-              await enqueueOffline({ kind: "dailyNote", payload: { date, note: value, client_id: newClientId() } });
-              setSaved(value);
-              toast.info("Catatan disimpan offline. Akan disinkronkan saat online.");
+              await saveOffline();
               return;
             }
-            const result = await saveDailyNote(date, value);
-            if (result.ok) {
-              setSaved(value);
-              toast.success("Catatan tersimpan.");
-            } else toast.error(result.error);
+            try {
+              const result = await saveDailyNote(date, value);
+              if (result.ok) {
+                setSaved(value);
+                toast.success("Catatan tersimpan.");
+              } else if (typeof navigator !== "undefined" && !navigator.onLine) {
+                await saveOffline();
+              } else {
+                toast.error(result.error);
+              }
+            } catch {
+              await saveOffline();
+            }
           })
         }
       >
