@@ -34,6 +34,7 @@ Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres, Auth, RLS)
 
    Variabel lain di `.env.example` mengatur:
    - **Midtrans Snap** (`MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`): pembayaran paket Junior/Senior. Daftarkan URL webhook `<NEXT_PUBLIC_APP_URL>/api/midtrans/webhook` di dashboard Midtrans. Pembayaran paket adalah biaya layanan platform, bukan taruhan atau hadiah.
+   - **QRIS statis cadangan** (`NEXT_PUBLIC_QRIS_IMAGE_URL`): bila Midtrans belum dikonfigurasi atau gagal membuat transaksi, pengguna membayar lewat gambar QRIS statis lalu mengunggah screenshot bukti pembayaran. Ganti `public/qris-static.svg` atau isi `NEXT_PUBLIC_QRIS_IMAGE_URL` dengan gambar QRIS merchant resmi. Admin menyetujui atau menolak bukti di halaman **Admin → Keuangan**; persetujuan mengaktifkan paket otomatis. Bukti disimpan di bucket privat `payment-proofs`.
    - **Firebase Cloud Messaging** (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT_*`): notifikasi push untuk web/PWA, Android/iOS, dan desktop. Ambil konfigurasi web app dan VAPID key dari Firebase Console, lalu isi service account server untuk pengiriman latar belakang.
    - **`CRON_SECRET`**: bearer secret untuk `/api/cron/daily` (rekonsiliasi EV Coin dan pengingat AI paket Senior) serta `/api/cron/push` (pengiriman antrean push). Jadwal cron dijalankan lewat GitHub Actions (`.github/workflows/cron-daily.yml` dan `cron-push.yml`); untuk penjadwal lain, panggil endpoint dengan header `Authorization: Bearer <CRON_SECRET>`.
 

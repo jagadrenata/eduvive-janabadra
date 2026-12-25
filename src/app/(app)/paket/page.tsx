@@ -18,7 +18,7 @@ export default async function PackagePage({ searchParams }: { searchParams: Prom
   const userPackage = await loadUserPackage(supabase, userId);
   const pendingRes = await supabase
     .from("package_payments")
-    .select("id, package_code, amount, midtrans_order_id, redirect_url, created_at")
+    .select("id, package_code, amount, midtrans_order_id, redirect_url, payment_method, proof_path, proof_name, qris_submitted_at, created_at")
     .eq("user_id", userId)
     .eq("status", "pending")
     .order("created_at", { ascending: false })
@@ -49,6 +49,7 @@ export default async function PackagePage({ searchParams }: { searchParams: Prom
       ) : null}
 
       <PackagePurchase
+        userId={userId}
         currentCode={userPackage.code}
         pendingPayment={pendingPayment}
         source="paket"

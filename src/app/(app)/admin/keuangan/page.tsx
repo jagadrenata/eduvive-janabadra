@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Banknote, CircleDollarSign, Coins, CreditCard, Gift, Landmark, Package, Users } from "lucide-react";
+import { Banknote, CircleDollarSign, Coins, CreditCard, ExternalLink, Gift, Landmark, Package, QrCode, Users } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireUser } from "@/lib/data";
 import { PACKAGE_CATALOG, formatEvCoin } from "@/lib/packages";
 import { rupiah } from "@/lib/wallet";
 import { AdjustEvCoinForm, GrantPackageForm, RunDistributionButton, WithdrawalActions } from "./finance-actions";
+import { QrisReviewActions } from "./qris-review-actions";
 
 // Membaca data keuangan per permintaan; boleh menunggu server.
 export const instant = false;
@@ -47,7 +48,13 @@ type PackagePaymentRow = {
   package_code: "free" | "junior" | "senior";
   amount: number;
   status: "pending" | "paid" | "expired" | "cancelled";
+  payment_method: "midtrans" | "qris_static";
   midtrans_order_id: string | null;
+  proof_path: string | null;
+  proof_name: string | null;
+  qris_submitted_at: string | null;
+  review_note: string | null;
+  reviewed_at: string | null;
   paid_at: string | null;
   created_at: string;
 };
@@ -65,6 +72,17 @@ const PAYMENT_STATUS: Record<PackagePaymentRow["status"], string> = {
   expired: "Kedaluwarsa",
   cancelled: "Dibatalkan",
 };
+
+function paymentStatusLabel(p: PackagePaymentRow) {
+  if (p.status === "pending" && p.payment_method === "qris_static") {
+    return p.proof_path ? "Menunggu verifikasi QRIS" : "Menunggu bukti QRIS";
+  }
+  return PAYMENT_STATUS[p.status] ?? p.status;
+}
+
+function paymentMethodLabel(p: PackagePaymentRow) {
+  return p.payment_method === "qris_static" ? "QRIS statis" : "Midtrans";
+}
 
 function when(iso: string | null | undefined) {
   if (!iso) return "–";
@@ -95,6 +113,18 @@ export default async function AdminFinancePage() {
   const queue = (queueRes.data ?? []) as WithdrawalRow[];
   const payments = (paymentsRes.data ?? []) as PackagePaymentRow[];
   const pendingQueue = queue.filter((w) => w.status === "requested" || w.status === "processing").length;
+  const qrisQueue = payments.filter((p) => p.payment_method === "qris_static" && p.status === "pending");
+
+  const proofUrls = new Map<string, string>();
+  await Promise.all(
+    payments
+      .filter((p) => p.payment_method === "qris_static" && p.proof_path)
+      .slice(0, 60)
+      .map(async (p) => {
+        const { data: signed } = await supabase.storage.from("payment-proofs").createSignedUrl(p.proof_path!, 3600);
+        if (signed?.signedUrl) proofUrls.set(p.id, signed.signedUrl);
+      }),
+  );
 
   return (
     <div className="grid gap-7">
@@ -142,7 +172,7 @@ export default async function AdminFinancePage() {
           <Stat
             label="Pembayaran paket"
             value={overview.package_payments_paid}
-            hint={`${overview.package_payments_pending} transaksi masih menunggu Midtrans`}
+            hint={`${overview.package_payments_pending} transaksi menunggu pembayaran atau verifikasi`}
             icon={CreditCard}
           />
           <Stat
@@ -263,6 +293,77 @@ export default async function AdminFinancePage() {
         )}
       </section>
 
+      <section className="grid gap-3" aria-labelledby="verifikasi-qris">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="verifikasi-qris" className="section-title flex items-center gap-2 text-lg">
+            <QrCode className="size-4 text-primary" aria-hidden /> Verifikasi pembayaran QRIS statis ({qrisQueue.length} menunggu)
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Cocokkan nominal dan mutasi rekening sebelum menyetujui. Persetujuan langsung mengaktifkan paket pengguna.
+          </p>
+        </div>
+        {qrisQueue.length ? (
+          <ul className="grid gap-3 xl:grid-cols-2">
+            {qrisQueue.map((p) => {
+              const proofUrl = proofUrls.get(p.id);
+              const submitted = Boolean(p.proof_path && p.qris_submitted_at);
+              return (
+                <li key={p.id} className="surface grid content-start gap-3 rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="grid min-w-0 gap-0.5">
+                      <p className="font-semibold tabular">{rupiah(p.amount)}</p>
+                      <p className="text-xs text-muted-foreground">Paket {PACKAGE_CATALOG[p.package_code]?.name ?? p.package_code}</p>
+                      <p className="text-xs break-all text-muted-foreground">{p.email}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
+                      {submitted ? "Siap direview" : "Belum ada bukti"}
+                    </span>
+                  </div>
+                  <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Dibuat</dt>
+                      <dd className="text-right">{when(p.created_at)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Bukti dikirim</dt>
+                      <dd className="text-right">{when(p.qris_submitted_at)}</dd>
+                    </div>
+                  </dl>
+                  {proofUrl ? (
+                    <a href={proofUrl} target="_blank" rel="noreferrer" className="grid gap-1.5 rounded-xl border border-border bg-muted/20 p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={proofUrl}
+                        alt={`Bukti pembayaran QRIS ${p.email} sebesar ${rupiah(p.amount)}`}
+                        className="max-h-72 w-full rounded-lg object-contain"
+                      />
+                      <span className="inline-flex items-center gap-1.5 px-1 text-xs font-medium text-primary underline-offset-4 hover:underline">
+                        <ExternalLink className="size-3.5" aria-hidden /> Buka bukti ukuran penuh{p.proof_name ? ` · ${p.proof_name}` : ""}
+                      </span>
+                    </a>
+                  ) : submitted ? (
+                    <p className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+                      Bukti tersimpan, tetapi tautan pratinjau gagal dibuat. Muat ulang halaman atau buka bucket payment-proofs.
+                    </p>
+                  ) : (
+                    <p className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+                      Pengguna belum mengunggah screenshot bukti pembayaran. Tombol setujui aktif setelah bukti masuk.
+                    </p>
+                  )}
+                  <div className="border-t border-border/70 pt-3">
+                    <QrisReviewActions id={p.id} canApprove={submitted} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+            Tidak ada pembayaran QRIS statis yang menunggu verifikasi.
+          </p>
+        )}
+      </section>
+
       <GrantPackageForm />
       <AdjustEvCoinForm />
 
@@ -271,7 +372,7 @@ export default async function AdminFinancePage() {
           Pembayaran paket terbaru
         </h2>
         <p className="text-xs text-muted-foreground">
-          Semua pembayaran paket merupakan biaya layanan platform untuk fasilitas Eduvive. Paket aktif setelah Midtrans terverifikasi.
+          Semua pembayaran paket merupakan biaya layanan platform untuk fasilitas Eduvive. Paket aktif setelah Midtrans terverifikasi atau bukti QRIS disetujui admin.
         </p>
         {payments.length ? (
           <>
@@ -285,10 +386,14 @@ export default async function AdminFinancePage() {
                       <p className="text-xs break-all text-muted-foreground">{p.email}</p>
                     </div>
                     <span className="shrink-0 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[11px] font-semibold">
-                      {PAYMENT_STATUS[p.status] ?? p.status}
+                      {paymentStatusLabel(p)}
                     </span>
                   </div>
                   <dl className="grid gap-1.5 border-t border-border/70 pt-2.5 text-xs">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Metode</dt>
+                      <dd className="text-right">{paymentMethodLabel(p)}</dd>
+                    </div>
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">Dibuat</dt>
                       <dd className="text-right">{when(p.created_at)}</dd>
@@ -297,7 +402,22 @@ export default async function AdminFinancePage() {
                       <dt className="text-muted-foreground">Dibayar</dt>
                       <dd className="text-right">{when(p.paid_at)}</dd>
                     </div>
-                    {p.midtrans_order_id ? (
+                    {p.review_note ? (
+                      <div className="grid gap-0.5">
+                        <dt className="text-muted-foreground">Catatan review</dt>
+                        <dd className="leading-relaxed break-words">{p.review_note}</dd>
+                      </div>
+                    ) : null}
+                    {p.payment_method === "qris_static" && proofUrls.get(p.id) ? (
+                      <div className="grid gap-0.5">
+                        <dt className="text-muted-foreground">Bukti QRIS</dt>
+                        <dd>
+                          <a href={proofUrls.get(p.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">
+                            <ExternalLink className="size-3.5" aria-hidden /> Lihat bukti
+                          </a>
+                        </dd>
+                      </div>
+                    ) : p.midtrans_order_id ? (
                       <div className="grid gap-0.5">
                         <dt className="text-muted-foreground">Order Midtrans</dt>
                         <dd className="font-mono break-all">{p.midtrans_order_id}</dd>
@@ -313,9 +433,10 @@ export default async function AdminFinancePage() {
                   <TableRow>
                     <TableHead scope="col">Pengguna</TableHead>
                     <TableHead scope="col">Paket</TableHead>
+                    <TableHead scope="col">Metode</TableHead>
                     <TableHead scope="col" className="text-right">Nominal</TableHead>
                     <TableHead scope="col">Status</TableHead>
-                    <TableHead scope="col">Order Midtrans</TableHead>
+                    <TableHead scope="col">Referensi / bukti</TableHead>
                     <TableHead scope="col">Dibuat</TableHead>
                     <TableHead scope="col">Dibayar</TableHead>
                   </TableRow>
@@ -325,9 +446,27 @@ export default async function AdminFinancePage() {
                     <TableRow key={p.id}>
                       <TableCell className="text-xs">{p.email}</TableCell>
                       <TableCell>{PACKAGE_CATALOG[p.package_code]?.name ?? p.package_code}</TableCell>
+                      <TableCell className="text-xs">{paymentMethodLabel(p)}</TableCell>
                       <TableCell className="text-right tabular">{rupiah(p.amount)}</TableCell>
-                      <TableCell>{PAYMENT_STATUS[p.status] ?? p.status}</TableCell>
-                      <TableCell className="max-w-60 font-mono text-xs break-all text-muted-foreground">{p.midtrans_order_id ?? "–"}</TableCell>
+                      <TableCell>
+                        <span className="text-sm">{paymentStatusLabel(p)}</span>
+                        {p.review_note ? <p className="max-w-48 text-xs break-words text-muted-foreground">{p.review_note}</p> : null}
+                      </TableCell>
+                      <TableCell className="max-w-60 text-xs break-all text-muted-foreground">
+                        {p.payment_method === "qris_static" ? (
+                          proofUrls.get(p.id) ? (
+                            <a href={proofUrls.get(p.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">
+                              <ExternalLink className="size-3.5" aria-hidden /> {p.proof_name || "Lihat bukti"}
+                            </a>
+                          ) : p.proof_path ? (
+                            p.proof_name || "Bukti tersimpan"
+                          ) : (
+                            "–"
+                          )
+                        ) : (
+                          <span className="font-mono">{p.midtrans_order_id ?? "–"}</span>
+                        )}
+                      </TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{when(p.created_at)}</TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{when(p.paid_at)}</TableCell>
                     </TableRow>

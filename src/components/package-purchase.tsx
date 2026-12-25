@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/common";
+import { QrisPaymentPanel } from "@/components/qris-payment-panel";
 import { PACKAGE_CATALOG, packageFeatureList, packageRank, type PackageCode, type PackagePaymentState, type PendingPackagePayment } from "@/lib/packages";
 import { cn } from "@/lib/utils";
 import { createPackagePayment, checkPackagePayment } from "@/app/(app)/paket/actions";
@@ -23,12 +24,14 @@ export function PackagePurchase({
   pendingPayment,
   source,
   freeCard,
+  userId,
   reselect = false,
 }: {
   currentCode: PackageCode;
   pendingPayment: PendingPackagePayment | null;
   source: "onboarding" | "dompet" | "paket";
   freeCard?: ReactNode;
+  userId: string;
   /** Saat masih onboarding, paket aktif/bawahan bisa dipilih ulang untuk melanjutkan. */
   reselect?: boolean;
 }) {
@@ -41,6 +44,12 @@ export function PackagePurchase({
   useEffect(() => {
     if (state.redirectUrl) window.location.assign(state.redirectUrl);
   }, [state.redirectUrl]);
+
+  useEffect(() => {
+    if (!state.createdQris) return;
+    if (state.message) toast.success(state.message);
+    router.refresh();
+  }, [state, router]);
 
   const pendingDef = pendingPayment ? PACKAGE_CATALOG[pendingPayment.package_code] : null;
 
@@ -61,6 +70,7 @@ export function PackagePurchase({
 
   useEffect(() => {
     if (!pendingPayment) return;
+    if (pendingPayment.payment_method === "qris_static" && !pendingPayment.qris_submitted_at) return;
     const timer = window.setInterval(() => {
       void checkPackagePayment().then((result) => {
         if (result.settled) {
@@ -80,38 +90,42 @@ export function PackagePurchase({
   return (
     <div className="grid gap-5">
       {pendingPayment && pendingDef ? (
-        <section className="surface grid gap-3 rounded-2xl border-primary/30 p-4 sm:p-5" aria-labelledby="pembayaran-paket-menunggu">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="grid gap-1">
-              <h2 id="pembayaran-paket-menunggu" className="flex items-center gap-2 font-semibold">
-                <Clock className="size-4 text-primary" aria-hidden /> Pembayaran paket {pendingDef.name} menunggu
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Selesaikan pembayaran {formatRupiah(pendingPayment.amount)} di Midtrans. Paket aktif otomatis setelah pembayaran terverifikasi.
-              </p>
+        pendingPayment.payment_method === "qris_static" ? (
+          <QrisPaymentPanel payment={pendingPayment} userId={userId} />
+        ) : (
+          <section className="surface grid gap-3 rounded-2xl border-primary/30 p-4 sm:p-5" aria-labelledby="pembayaran-paket-menunggu">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="grid gap-1">
+                <h2 id="pembayaran-paket-menunggu" className="flex items-center gap-2 font-semibold">
+                  <Clock className="size-4 text-primary" aria-hidden /> Pembayaran paket {pendingDef.name} menunggu
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Selesaikan pembayaran {formatRupiah(pendingPayment.amount)} di Midtrans. Paket aktif otomatis setelah pembayaran terverifikasi.
+                </p>
+              </div>
+              <Badge variant="outline" className="tabular">{formatRupiah(pendingPayment.amount)}</Badge>
             </div>
-            <Badge variant="outline" className="tabular">{formatRupiah(pendingPayment.amount)}</Badge>
-          </div>
-          <dl className="grid gap-1 text-xs text-muted-foreground">
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt>Order ID</dt>
-              <dd className="font-mono break-all">{pendingPayment.midtrans_order_id ?? "–"}</dd>
-            </div>
-          </dl>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            {pendingPayment.redirect_url ? (
-              <Button asChild className="max-sm:w-full">
-                <a href={pendingPayment.redirect_url}>
-                  <ExternalLink aria-hidden /> Buka halaman pembayaran
-                </a>
+            <dl className="grid gap-1 text-xs text-muted-foreground">
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>Order ID</dt>
+                <dd className="font-mono break-all">{pendingPayment.midtrans_order_id ?? "–"}</dd>
+              </div>
+            </dl>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {pendingPayment.redirect_url ? (
+                <Button asChild className="max-sm:w-full">
+                  <a href={pendingPayment.redirect_url}>
+                    <ExternalLink aria-hidden /> Buka halaman pembayaran
+                  </a>
+                </Button>
+              ) : null}
+              <Button type="button" variant="outline" className="max-sm:w-full" disabled={checking} onClick={checkNow}>
+                {checking ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
+                {checking ? "Memeriksa…" : "Cek status sekarang"}
               </Button>
-            ) : null}
-            <Button type="button" variant="outline" className="max-sm:w-full" disabled={checking} onClick={checkNow}>
-              {checking ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
-              {checking ? "Memeriksa…" : "Cek status sekarang"}
-            </Button>
-          </div>
-        </section>
+            </div>
+          </section>
+        )
       ) : null}
 
       <div className="grid gap-3 md:grid-cols-3">
@@ -181,7 +195,9 @@ export function PackagePurchase({
                       : included
                         ? "Termasuk paket aktif"
                         : isPendingThis
-                          ? "Menunggu pembayaran"
+                          ? pendingPayment?.payment_method === "qris_static"
+                            ? "Menunggu verifikasi QRIS"
+                            : "Menunggu pembayaran"
                           : pendingPayment
                             ? "Selesaikan pembayaran lain"
                             : `Pilih paket ${def.name}`}
@@ -193,7 +209,7 @@ export function PackagePurchase({
       </div>
 
       {state.error ? <FormMessage state={state} /> : null}
-      {state.ok && !state.redirectUrl && state.message ? <FormMessage state={state} /> : null}
+      {state.ok && !state.redirectUrl && !state.createdQris && state.message ? <FormMessage state={state} /> : null}
       {continueState.error || continueState.message ? <FormMessage state={continueState} /> : null}
       <p className="text-xs leading-relaxed text-muted-foreground">
         Pembayaran paket sepenuhnya menjadi biaya layanan Eduvive. Tidak ada taruhan atau hadiah berbasis keberuntungan.{" "}

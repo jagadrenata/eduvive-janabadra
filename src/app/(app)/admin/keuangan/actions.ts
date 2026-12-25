@@ -13,6 +13,52 @@ const processSchema = z.object({
   ref: z.string().trim().max(160).optional().default(""),
 });
 
+const reviewPaymentSchema = z.object({
+  paymentId: z.uuid("Pembayaran tidak valid."),
+  approve: z.boolean(),
+  reason: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional().default(""),
+});
+
+/** Setujui atau tolak bukti pembayaran QRIS statis; RPC mengaktifkan paket dan menulis audit log. */
+export async function reviewPackagePaymentAction(input: z.input<typeof reviewPaymentSchema>): Promise<ActionState> {
+  const parsed = reviewPaymentSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { supabase, isAdmin } = await requireUser();
+  if (!isAdmin) return { error: "Hanya admin." };
+  const { paymentId, approve, reason } = parsed.data;
+  if (!approve && reason.length < 3) return { error: "Tulis alasan penolakan minimal 3 karakter." };
+
+  const { data, error } = await supabase.rpc("admin_review_package_payment", {
+    p_payment_id: paymentId,
+    p_approve: approve,
+    p_reason: reason || null,
+  });
+  if (error) {
+    if (error.code === "PGRST202") {
+      return { error: "Fitur verifikasi QRIS belum tersedia. Jalankan migrasi terbaru di Supabase." };
+    }
+    return { error: error.message || (approve ? "Pembayaran QRIS gagal disetujui." : "Pembayaran QRIS gagal ditolak.") };
+  }
+
+  revalidatePath("/admin/keuangan");
+  revalidatePath("/paket");
+  revalidatePath("/dompet");
+  revalidatePath("/dashboard");
+  revalidatePath("/", "layout");
+
+  const result = (data ?? {}) as { status?: string; package_code?: string; preserved?: boolean; already?: boolean };
+  if (approve) {
+    if (result.already) return { ok: true, message: "Pembayaran QRIS sudah disetujui sebelumnya." };
+    return {
+      ok: true,
+      message: result.preserved
+        ? `Pembayaran QRIS disetujui. Paket aktif pengguna tetap ${result.package_code ?? "yang lebih tinggi"}.`
+        : `Pembayaran QRIS disetujui. Paket ${result.package_code ?? ""} diaktifkan untuk pengguna.`,
+    };
+  }
+  return { ok: true, message: "Bukti pembayaran QRIS ditolak dan pengguna sudah diberi notifikasi." };
+}
+
 /** Proses antrean penukaran EV Coin satu per satu. Audit log ditulis di RPC process_evcoin_withdrawal. */
 export async function processEvCoinWithdrawalAction(input: z.input<typeof processSchema>): Promise<ActionState> {
   const parsed = processSchema.safeParse(input);

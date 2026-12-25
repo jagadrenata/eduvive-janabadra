@@ -49,7 +49,7 @@ export default async function WalletPage({ searchParams }: PageProps<"/dompet">)
 
   const pendingPaymentRes = await supabase
     .from("package_payments")
-    .select("id, package_code, amount, midtrans_order_id, redirect_url, created_at")
+    .select("id, package_code, amount, midtrans_order_id, redirect_url, payment_method, proof_path, proof_name, qris_submitted_at, created_at")
     .eq("user_id", userId)
     .eq("status", "pending")
     .order("created_at", { ascending: false })
@@ -135,14 +135,14 @@ export default async function WalletPage({ searchParams }: PageProps<"/dompet">)
               Pilih atau upgrade paket layanan
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Paket Junior dan Senior membuka partnership, mentoring, pengaturan tampilan, dan fitur AI. Pembayaran diproses Midtrans.
+              Paket Junior dan Senior membuka partnership, mentoring, pengaturan tampilan, dan fitur AI. Pembayaran diproses Midtrans, dengan QRIS statis sebagai cadangan bila Midtrans belum tersedia.
             </p>
           </div>
           <Badge variant="outline" className="shrink-0">
             Paket saat ini: {userPackage.name}
           </Badge>
         </div>
-        <PackagePurchase currentCode={userPackage.code} pendingPayment={pendingPayment} source="dompet" />
+        <PackagePurchase userId={userId} currentCode={userPackage.code} pendingPayment={pendingPayment} source="dompet" />
       </section>
 
       <details className="surface group rounded-2xl p-4 sm:p-5">

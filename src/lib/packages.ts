@@ -142,7 +142,10 @@ export type PackagePaymentState = {
   redirectUrl?: string;
   settled?: boolean;
   expired?: boolean;
+  createdQris?: boolean;
 };
+
+export type PaymentMethod = "midtrans" | "qris_static";
 
 export type PendingPackagePayment = {
   id: string;
@@ -150,6 +153,10 @@ export type PendingPackagePayment = {
   amount: number;
   midtrans_order_id: string | null;
   redirect_url: string | null;
+  payment_method: PaymentMethod;
+  proof_path: string | null;
+  proof_name: string | null;
+  qris_submitted_at: string | null;
   created_at?: string;
 };
 
