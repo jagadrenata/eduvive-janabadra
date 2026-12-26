@@ -516,6 +516,20 @@ revoke execute on function public.guard_plan_lock() from public, anon, authentic
 -- Bersihkan sisa sistem taruhan/dompet rupiah dan finance_run lama
 -- ---------------------------------------------------------------------------
 
+-- Tabel dihapus lebih dulu agar trigger (mis. wallet_ledger_apply -> apply_wallet_ledger)
+-- ikut ter-cascade sebelum fungsi-fungsinya dihapus.
+drop table if exists
+  public.stake_topups,
+  public.forfeitures,
+  public.payouts,
+  public.stake_allocations,
+  public.finance_runs,
+  public.withdrawals,
+  public.stakes,
+  public.wallet_ledger,
+  public.wallets
+  cascade;
+
 drop function if exists public.run_finance(date);
 drop function if exists public.settle_stake_topup(text, integer);
 drop function if exists public.attach_stake_topup_snap(uuid, text, text);
@@ -532,17 +546,5 @@ drop function if exists public.participants_count();
 drop function if exists public.apply_wallet_ledger();
 drop function if exists public.settle_stake(text, integer);
 drop function if exists public.week_items(uuid, integer);
-
-drop table if exists
-  public.stake_topups,
-  public.forfeitures,
-  public.payouts,
-  public.stake_allocations,
-  public.finance_runs,
-  public.withdrawals,
-  public.stakes,
-  public.wallet_ledger,
-  public.wallets
-  cascade;
 
 alter table public.cycles drop column if exists stake_required;
