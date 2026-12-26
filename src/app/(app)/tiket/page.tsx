@@ -32,6 +32,8 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   let initialSubject = "";
   let initialPriority: TicketPriority = "sedang";
   let contextLabel: string | undefined;
+  let relatedKind: "target" | "taktik" | undefined;
+  let relatedId: string | undefined;
 
   const relatedMatch = /^(target|taktik):([0-9a-fA-F-]{36})$/.exec(terkait);
   if (relatedMatch) {
@@ -45,6 +47,8 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           initialSubject = `Permintaan ubah target: ${goal.title}`.slice(0, 200);
           initialPriority = "tinggi";
           contextLabel = `Target "${goal.title}"`;
+          relatedKind = "target";
+          relatedId = goal.id;
         }
       } else {
         const tactic = plan.tactics.find((t) => t.id === id);
@@ -52,6 +56,8 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           initialSubject = `Permintaan ubah taktik: ${tactic.title}`.slice(0, 200);
           initialPriority = "tinggi";
           contextLabel = `Taktik "${tactic.title}"`;
+          relatedKind = "taktik";
+          relatedId = tactic.id;
         }
       }
     }
@@ -86,6 +92,8 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           initialSubject={initialSubject}
           initialPriority={initialPriority}
           contextLabel={contextLabel}
+          relatedKind={relatedKind}
+          relatedId={relatedId}
         />
       </section>
 

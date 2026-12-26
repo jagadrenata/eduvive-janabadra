@@ -227,7 +227,7 @@ export function AdjustEvCoinForm() {
           <Coins className="size-4 text-primary" aria-hidden /> Koreksi saldo EV Coin beralasan
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Koreksi menambah atau mengurangi saldo EV Coin lewat satu baris ledger <code>adjustment</code>, tanpa mengubah baris lain, dan selalu masuk audit log.
+          Koreksi menambah atau mengurangi saldo dompet EV Coin lewat satu baris ledger <code>adjustment</code>, tanpa mengubah baris lain atau pool accumulated coin paket, dan selalu masuk audit log.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">

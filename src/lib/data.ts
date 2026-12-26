@@ -27,6 +27,7 @@ export type Cycle = {
   vision_free_text?: string | null;
   meeting_schedule?: string | null;
   meeting_link?: string | null;
+  plan_edit_until?: string | null;
 };
 
 export type Vision = { id: string; area: string; long_term_text: string; twelve_week_text: string; sort_order: number };
@@ -49,7 +50,7 @@ export type Tactic = TacticRule & { goal_id: string; title: string; sort_order: 
 export type Plan = { visions: Vision[]; goals: Goal[]; tactics: Tactic[]; answers: Record<number, string> };
 
 const CYCLE_COLUMNS =
-  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, rules_read_at, accountability_actions, partner_name, partner_email, commitment_name, vision_started_at, vision_fixed_at, vision_free_text, meeting_schedule, meeting_link";
+  "id, status, wizard_step, long_term_horizon, long_term_until, start_date, vision_review_frequency, commitment_signed_at, rules_read_at, accountability_actions, partner_name, partner_email, commitment_name, vision_started_at, vision_fixed_at, vision_free_text, meeting_schedule, meeting_link, plan_edit_until";
 
 /** Pengguna yang login (JWT diverifikasi), atau redirect ke /login. */
 export const requireUser = cache(async () => {

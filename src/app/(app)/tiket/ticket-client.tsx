@@ -29,11 +29,15 @@ export function TicketCreateForm({
   initialSubject = "",
   initialPriority = "sedang",
   contextLabel,
+  relatedKind,
+  relatedId,
 }: {
   userId: string;
   initialSubject?: string;
   initialPriority?: TicketPriority;
   contextLabel?: string;
+  relatedKind?: "target" | "taktik";
+  relatedId?: string;
 }) {
   const router = useRouter();
   const [subject, setSubject] = useState(initialSubject);
@@ -58,7 +62,7 @@ export function TicketCreateForm({
         attachmentPath = uploaded.path;
         attachmentName = uploaded.name;
       }
-      const result = await createTicket({ subject, priority, body, attachmentPath, attachmentName });
+      const result = await createTicket({ subject, priority, body, attachmentPath, attachmentName, relatedKind, relatedId });
       if (!result.ok || !result.ticketId) {
         if (attachmentPath) await removeTicketAttachment(attachmentPath);
         setError(result.error ?? "Tiket gagal dikirim. Coba lagi.");

@@ -35,6 +35,22 @@ export function isPlanLocked(startDate: string | null | undefined, today: string
   return Boolean(startDate && today >= startDate);
 }
 
+/** Admin bisa membuka edit rencana sementara (mis. lewat persetujuan tiket). */
+export function isPlanEditGrantActive(planEditUntil: string | null | undefined, nowMs: number = Date.now()): boolean {
+  if (!planEditUntil) return false;
+  const until = new Date(planEditUntil).getTime();
+  return Number.isFinite(until) && until > nowMs;
+}
+
+export function isPlanEditable(
+  startDate: string | null | undefined,
+  today: string,
+  planEditUntil?: string | null,
+  nowMs: number = Date.now(),
+): boolean {
+  return !isPlanLocked(startDate, today) || isPlanEditGrantActive(planEditUntil, nowMs);
+}
+
 /** Label batas waktu taktik untuk tabel target: "Setiap Hari", "Setiap Minggu", "Setiap Hari Sabtu", dst. */
 export function tacticScheduleLabel(t: {
   schedule_type: "daily" | "weekdays" | "due_week";

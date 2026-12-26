@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clock, Minus, Pencil, Plus } from "lucide-react";
+import { Check, Clock, Coins, Minus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,13 +32,15 @@ export type ChecklistItem = {
 type LogState = { done: boolean; count: number; note: string; completedMinutes: number | null };
 const EMPTY: LogState = { done: false, count: 0, note: "", completedMinutes: null };
 
-export function Checklist({ date, items, initialLogs, initialNote, isToday, timezone, nowMinutes, preview = false }: {
+export function Checklist({ date, items, initialLogs, initialNote, isToday, timezone, nowMinutes, preview = false, baseCoin = 0 }: {
   date: string;
   items: ChecklistItem[];
   initialLogs: Record<string, LogState>;
   initialNote: string;
   isToday: boolean;
   timezone: string;
+  /** Base coin per taktik yang selesai, dihitung dari sisa pool ÷ sisa kemunculan terjadwal. */
+  baseCoin?: number;
   /** Jam server saat halaman dirender, untuk menandai taktik yang lewat dari jam biasanya. */
   nowMinutes: number;
   /** Pratinjau belum berbayar: semua kontrol dinonaktifkan dan tidak ada log yang ditulis. */
@@ -129,6 +131,8 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
         } else {
           clearQueued(item.id);
           setLogs((l) => ({ ...l, [item.id]: { ...(l[item.id] ?? EMPTY), done: result.done, count: result.count, completedMinutes: result.completedMinutes } }));
+          // Ambil ulang base coin terbaru dari server setelah status selesai berubah.
+          if (result.done !== Boolean(previous?.done)) router.refresh();
           toast.success("Progres tersimpan.", { id: "checklist-save" });
         }
       } catch {
@@ -213,6 +217,18 @@ export function Checklist({ date, items, initialLogs, initialNote, isToday, time
                           ) : null}
                         </p>
                         {item.due_label ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.due_label}</p> : null}
+                        {baseCoin > 0 ? (
+                          <p className="mt-1 flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                            <Coins className="size-3 shrink-0 text-primary" aria-hidden />
+                            <span>
+                              Base coin{" "}
+                              <strong className="font-semibold text-foreground tabular">
+                                +{baseCoin.toLocaleString("id-ID")} EV Coin
+                              </strong>{" "}
+                              saat selesai
+                            </span>
+                          </p>
+                        ) : null}
                         <TimeLine
                           id={item.id}
                           done={log.done}

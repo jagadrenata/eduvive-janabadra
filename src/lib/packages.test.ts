@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   PACKAGE_CATALOG,
   appearanceLimitReason,
+  baseCoinFromPool,
   baseCoinPerTactic,
   countAppearanceCustomizations,
   evCoinToRupiah,
@@ -18,6 +19,7 @@ import {
   streakCelebrationKey,
   streakShareText,
 } from "./streak.ts";
+import { remainingScheduledOccurrences, tacticScheduledOccurrences, totalScheduledOccurrences } from "./schedule.ts";
 
 test("katalog paket sesuai ketentuan", () => {
   assert.equal(PACKAGE_CATALOG.free.price, 0);
@@ -37,12 +39,18 @@ test("katalog paket sesuai ketentuan", () => {
   assert.ok(packageFeatureList(PACKAGE_CATALOG.senior).some((f) => f.includes("6 pengaturan tampilan")));
 });
 
-test("base coin dibagi rata ke taktik yang dibuat", () => {
+test("base coin dibagi ke sisa kemunculan taktik terjadwal", () => {
   assert.equal(baseCoinPerTactic(90_000, 12), 7_500);
   assert.equal(baseCoinPerTactic(90_000, 7), 12_857);
   assert.equal(baseCoinPerTactic(180_000, 0), 0);
   assert.equal(baseCoinPerTactic(0, 5), 0);
   assert.equal(baseCoinPerTactic(-1, 5), 0);
+  assert.equal(baseCoinFromPool(45_000, 6), 7_500);
+  assert.equal(baseCoinFromPool(0, 6), 0);
+  assert.equal(baseCoinFromPool(30_000, 0), 0);
+  assert.equal(baseCoinFromPool(5, 10), 1);
+  assert.equal(baseCoinFromPool(1, 10), 1);
+  assert.equal(baseCoinFromPool(-100, 10), 0);
 });
 
 test("penukaran EV Coin hanya Minggu 08.00–24.00", () => {
@@ -74,4 +82,55 @@ test("milestone streak dan teks berbagi", () => {
   assert.equal(nextStreakMilestone(100), null);
   assert.match(streakShareText({ name: "Rani", partnerName: "Budi", streak: 7 }), /Streak 7 hari/);
   assert.equal(streakCelebrationKey("abc", 7), "eduvive:streak-celebrated:abc:7");
+});
+
+test("jumlah kemunculan taktik mengikuti jadwal aktif dan due week", () => {
+  const base = {
+    id: "t",
+    weekdays: null,
+    due_week: null,
+    evidence_type: "check" as const,
+    count_target: null,
+    active_from: null,
+    active_until: null,
+  };
+  assert.equal(tacticScheduledOccurrences({ ...base, schedule_type: "daily" }, "2026-01-05"), 84);
+  assert.equal(tacticScheduledOccurrences({ ...base, schedule_type: "weekdays", weekdays: [1, 3] }, "2026-01-05"), 24);
+  assert.equal(tacticScheduledOccurrences({ ...base, schedule_type: "due_week", due_week: 4 }, "2026-01-05"), 1);
+  assert.equal(
+    tacticScheduledOccurrences(
+      { ...base, schedule_type: "daily", active_from: "2026-01-12", active_until: "2026-01-18" },
+      "2026-01-05",
+    ),
+    7,
+  );
+  const tactics = [
+    { ...base, id: "a", schedule_type: "daily" as const },
+    { ...base, id: "b", schedule_type: "due_week" as const, due_week: 12 },
+  ];
+  assert.equal(totalScheduledOccurrences(tactics, "2026-01-05"), 85);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", 5), 80);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", 85), 0);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", 200), 0);
+});
+
+test("total base coin saat semua kemunculan selesai sama dengan accumulated coin", () => {
+  for (const [base, occurrences] of [
+    [90_000, 84],
+    [180_000, 37],
+    [5, 10],
+    [1, 84],
+  ] as const) {
+    let pool = base;
+    let remaining = occurrences;
+    let earned = 0;
+    while (remaining > 0) {
+      const amount = baseCoinFromPool(pool, remaining);
+      earned += amount;
+      pool -= amount;
+      remaining -= 1;
+    }
+    assert.equal(earned, base, `base ${base} x ${occurrences}`);
+    assert.equal(pool, 0);
+  }
 });

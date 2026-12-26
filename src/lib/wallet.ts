@@ -96,3 +96,28 @@ export const EV_COIN_WITHDRAWAL_STATUS: Record<EvCoinWithdrawal["status"], strin
   paid: "Selesai ditukar",
   rejected: "Ditolak",
 };
+
+export type EvCoinRewardSummary = { awardedCoin: number; awardedOccurrences: number };
+
+/** Total reward taktik yang sudah diberikan pada satu siklus (dasar sisa pool base coin). */
+export async function loadEvCoinRewardSummary(
+  supabase: Supabase,
+  userId: string,
+  cycleId: string,
+): Promise<EvCoinRewardSummary> {
+  const { data, error } = await supabase
+    .from("ev_coin_ledger")
+    .select("amount, tactic_id")
+    .eq("user_id", userId)
+    .eq("cycle_id", cycleId)
+    .eq("entry_type", "tactic_reward");
+  if (error || !data) return { awardedCoin: 0, awardedOccurrences: 0 };
+  let awardedCoin = 0;
+  let awardedOccurrences = 0;
+  for (const row of data as { amount: number; tactic_id: string | null }[]) {
+    const amount = Number(row.amount) || 0;
+    if (amount > 0) awardedCoin += amount;
+    if (row.tactic_id) awardedOccurrences += 1;
+  }
+  return { awardedCoin, awardedOccurrences };
+}

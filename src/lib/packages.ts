@@ -74,13 +74,23 @@ export function packageRank(code: string | null | undefined): number {
 }
 
 /**
- * Base coin satu taktik = accumulated coin paket pengguna ÷ jumlah taktik
- * yang dibuat pengguna dalam siklus berjalan. Dibulatkan ke bawah.
+ * Base coin satu kemunculan taktik = sisa accumulated coin dibagi sisa
+ * kemunculan taktik terjadwal sepanjang siklus (taktik yang sudah selesai
+ * diabaikan). Dibulatkan ke bawah agar totalnya tidak melebihi accumulated coin.
  */
-export function baseCoinPerTactic(accumulatedCoin: number, tacticCount: number): number {
-  if (!Number.isFinite(accumulatedCoin) || accumulatedCoin <= 0) return 0;
-  if (!Number.isFinite(tacticCount) || tacticCount <= 0) return 0;
-  return Math.floor(Math.max(0, accumulatedCoin) / Math.floor(tacticCount));
+export function baseCoinFromPool(remainingPool: number, remainingOccurrences: number): number {
+  if (!Number.isFinite(remainingPool) || !Number.isFinite(remainingOccurrences)) return 0;
+  const pool = Math.floor(Math.max(0, remainingPool));
+  const occurrences = Math.floor(remainingOccurrences);
+  if (pool <= 0 || occurrences <= 0) return 0;
+  // Sama dengan SQL: minimal 1 EV Coin selama pool masih positif, agar total
+  // yang terkumpul tetap bisa mencapai accumulated coin walau pembagian habis.
+  return Math.min(pool, Math.max(1, Math.floor(pool / occurrences)));
+}
+
+/** Bentuk ringkas bila seluruh accumulated coin masih menjadi pool (belum ada reward). */
+export function baseCoinPerTactic(accumulatedCoin: number, remainingOccurrences: number): number {
+  return baseCoinFromPool(accumulatedCoin, remainingOccurrences);
 }
 
 /** Penukaran EV Coin hanya hari Minggu pukul 08.00–24.00 waktu setempat. */

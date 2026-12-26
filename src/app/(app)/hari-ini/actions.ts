@@ -127,6 +127,9 @@ export async function setLog(input: z.input<typeof logSchema>): Promise<LogResul
 
     await supabase.from("profiles").update({ last_active_at: new Date().toISOString() }).eq("id", userId);
     revalidatePath("/dashboard");
+    revalidatePath("/hari-ini");
+    revalidatePath("/rencana/target");
+    revalidatePath("/dompet");
     return { ok: true, done, count, completedMinutes };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Gagal menyimpan." };

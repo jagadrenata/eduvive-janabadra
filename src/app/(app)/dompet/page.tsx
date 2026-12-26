@@ -5,14 +5,15 @@ import { PageHeader } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PackagePurchase } from "@/components/package-purchase";
-import { getCurrentCycle, getProfile, requireUser } from "@/lib/data";
+import { getCurrentCycle, getProfile, loadPlan, requireUser } from "@/lib/data";
 import { loadUserPackage } from "@/lib/package-data";
-import { baseCoinPerTactic, evCoinWithdrawalWindow, formatEvCoin, type PendingPackagePayment } from "@/lib/packages";
-import { isoWeekday } from "@/lib/schedule";
+import { baseCoinFromPool, evCoinWithdrawalWindow, formatEvCoin, type PendingPackagePayment } from "@/lib/packages";
+import { isoWeekday, remainingScheduledOccurrences } from "@/lib/schedule";
 import { currentLocalParts } from "@/lib/time";
 import {
   EV_COIN_ENTRY_LABEL,
   EV_COIN_WITHDRAWAL_STATUS,
+  loadEvCoinRewardSummary,
   loadEvCoinWallet,
   loadEvCoinWithdrawals,
   rupiah,
@@ -25,7 +26,7 @@ export const metadata: Metadata = { title: "Dompet EV Coin" };
 
 const TERMS = [
   "EV Coin diterbitkan dan dikendalikan sepenuhnya oleh platform Eduvive.",
-  "Base coin satu taktik = accumulated coin paketmu ÷ jumlah taktik yang kamu buat. Menyelesaikan taktik memberi base coin; taktik yang tidak dieksekusi tidak memberi base coin.",
+  "Base coin satu taktik = sisa accumulated coin dibagi sisa kemunculan taktik terjadwal sepanjang siklus (taktik yang sudah selesai diabaikan). Menyelesaikan taktik memberi base coin; taktik yang tidak dieksekusi tidak memberi base coin, dan total earned saat semua taktik dieksekusi sama dengan accumulated coin.",
   "Pembayaran paket sepenuhnya menjadi biaya layanan platform untuk fasilitas Eduvive, bukan taruhan, perjudian, atau hadiah berbasis keberuntungan.",
   "Penukaran EV Coin menjadi rupiah hanya bisa diminta hari Minggu pukul 08.00–24.00 waktu setempat, dengan kurs 1 EV Coin = Rp1.",
   "Admin dapat memberi koreksi atau bonus EV Coin dengan alasan yang tercatat di audit log.",
@@ -57,15 +58,18 @@ export default async function WalletPage({ searchParams }: PageProps<"/dompet">)
     .maybeSingle<PendingPackagePayment>();
   const pendingPayment = pendingPaymentRes.data ?? null;
 
-  let tacticCount = 0;
-  if (cycle?.status === "active") {
-    const { count } = await supabase
-      .from("tactics")
-      .select("id", { count: "exact", head: true })
-      .eq("cycle_id", cycle.id);
-    tacticCount = count ?? 0;
+  let remainingOccurrences = 0;
+  let awardedCoin = 0;
+  if (cycle?.status === "active" && cycle.start_date) {
+    const [plan, rewardSummary] = await Promise.all([
+      loadPlan(supabase, cycle.id),
+      loadEvCoinRewardSummary(supabase, userId, cycle.id),
+    ]);
+    remainingOccurrences = remainingScheduledOccurrences(plan.tactics, cycle.start_date, rewardSummary.awardedOccurrences);
+    awardedCoin = rewardSummary.awardedCoin;
   }
-  const baseCoin = baseCoinPerTactic(userPackage.accumulatedCoin, tacticCount);
+  const remainingPool = Math.max(0, userPackage.accumulatedCoin - awardedCoin);
+  const baseCoin = baseCoinFromPool(remainingPool, remainingOccurrences);
 
   const local = currentLocalParts(profile.timezone);
   const windowCheck = evCoinWithdrawalWindow(isoWeekday(local.date), local.minutes);
@@ -116,7 +120,13 @@ export default async function WalletPage({ searchParams }: PageProps<"/dompet">)
           <p className="text-2xl font-bold tracking-[-0.03em] sm:text-[1.65rem]">{userPackage.name}</p>
           <p className="text-xs leading-snug text-muted-foreground">
             Accumulated coin {userPackage.accumulatedCoin.toLocaleString("id-ID")} EV Coin
-            {tacticCount > 0 ? ` · base coin ${baseCoin.toLocaleString("id-ID")} per taktik` : " · berlaku mulai siklus aktif"}
+            {remainingOccurrences > 0 && remainingPool > 0
+              ? ` · base coin ${baseCoin.toLocaleString("id-ID")} per taktik (${remainingOccurrences} kemunculan tersisa)`
+              : userPackage.accumulatedCoin > 0 && cycle?.status === "active"
+                ? " · seluruh accumulated coin sudah dibagikan pada siklus ini"
+                : remainingOccurrences > 0
+                  ? " · paket ini belum memiliki accumulated coin"
+                  : " · berlaku mulai siklus aktif"}
           </p>
         </div>
         <div className="surface grid content-start gap-1.5 rounded-2xl border-primary/25 p-4">

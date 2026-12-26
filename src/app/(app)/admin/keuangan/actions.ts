@@ -44,6 +44,9 @@ export async function reviewPackagePaymentAction(input: z.input<typeof reviewPay
   revalidatePath("/paket");
   revalidatePath("/dompet");
   revalidatePath("/dashboard");
+  revalidatePath("/rencana/target");
+  revalidatePath("/hari-ini");
+  revalidatePath("/cetak");
   revalidatePath("/", "layout");
 
   const result = (data ?? {}) as { status?: string; package_code?: string; preserved?: boolean; already?: boolean };
@@ -141,6 +144,9 @@ export async function grantPackageAction(input: z.input<typeof grantSchema>): Pr
   revalidatePath("/dompet");
   revalidatePath("/paket");
   revalidatePath("/dashboard");
+  revalidatePath("/rencana/target");
+  revalidatePath("/hari-ini");
+  revalidatePath("/cetak");
   revalidatePath("/", "layout");
   return {
     ok: true,
@@ -177,6 +183,9 @@ export async function adjustEvCoinAction(input: z.input<typeof adjustSchema>): P
   revalidatePath("/admin/keuangan");
   revalidatePath("/dompet");
   revalidatePath("/dashboard");
+  revalidatePath("/rencana/target");
+  revalidatePath("/hari-ini");
+  revalidatePath("/cetak");
   return {
     ok: true,
     message: `Saldo EV Coin ${resolved.user.email || resolved.user.id} dikoreksi ${parsed.data.amount.toLocaleString("id-ID")} EV Coin. Alasan tercatat di audit log.`,

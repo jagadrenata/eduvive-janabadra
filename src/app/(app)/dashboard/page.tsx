@@ -10,11 +10,11 @@ import { getPreferencesOptional } from "@/lib/preferences";
 import { getOrCreateDraft, getProfile, loadLogs, loadMetricHistory, loadPlan, requireUser } from "@/lib/data";
 import { WEEKDAY_LABELS, dailyQuote, horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
-import { addDays, cycleWeek, daysLeftInWeek, formatDate, itemsForDate, pendingReviewWeek, reflectionWeekday, shouldShowReviewReminder, todayIn, weekRange, weekStartDate, WEEKS, weekScore } from "@/lib/schedule";
+import { addDays, cycleWeek, daysLeftInWeek, formatDate, itemsForDate, pendingReviewWeek, reflectionWeekday, remainingScheduledOccurrences, shouldShowReviewReminder, todayIn, weekRange, weekStartDate, WEEKS, weekScore } from "@/lib/schedule";
 import { compareTacticKeys, parseStartMinutes, tacticSortKey } from "@/lib/commitment";
-import { loadCheckins, EV_COIN_ENTRY_LABEL, loadEvCoinWallet } from "@/lib/wallet";
+import { loadCheckins, EV_COIN_ENTRY_LABEL, loadEvCoinRewardSummary, loadEvCoinWallet } from "@/lib/wallet";
 import { loadUserPackage } from "@/lib/package-data";
-import { baseCoinPerTactic, formatEvCoin } from "@/lib/packages";
+import { baseCoinFromPool, formatEvCoin } from "@/lib/packages";
 import { currentLocalParts, formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { MetricEditor, VisionDialog } from "./widgets";
@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const start = cycle.start_date ?? today;
   const week = cycleWeek(start, today);
 
-  const [{ count: viewsThisWeek }, { data: reviews }, evWallet, preferences, checkins, userPackage, logs, metricHistory] = await Promise.all([
+  const [{ count: viewsThisWeek }, { data: reviews }, evWallet, preferences, checkins, userPackage, logs, metricHistory, rewardSummary] = await Promise.all([
     supabase
       .from("vision_views")
       .select("id", { count: "exact", head: true })
@@ -66,6 +66,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     loadUserPackage(supabase, userId),
     loadLogs(supabase, plan.tactics.map((t) => t.id)),
     loadMetricHistory(supabase, plan.goals.map((g) => g.id)),
+    loadEvCoinRewardSummary(supabase, userId, cycle.id),
   ]);
   const scores = allWeekScores(plan.tactics, logs, start, today);
   const inCycle = week >= 1 && week <= WEEKS;
@@ -79,7 +80,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const recs = aiEnabled
     ? await loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today })
     : { insights: [], usual: new Map<string, number>(), now: currentLocalParts(profile.timezone).minutes };
-  const baseCoin = baseCoinPerTactic(userPackage.accumulatedCoin, plan.tactics.length);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, rewardSummary.awardedOccurrences);
+  const remainingPool = Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin);
+  const baseCoin = baseCoinFromPool(remainingPool, remainingOccurrences);
   const reviewedWeeks = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
   const pendingReview = inCycle ? pendingReviewWeek(start, today) : null;
   const needsReview = typeof pendingReview === "number" && pendingReview >= 1 && !reviewedWeeks.has(pendingReview);
@@ -511,7 +514,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <span aria-hidden>·</span>
               <span>Accumulated {userPackage.accumulatedCoin.toLocaleString("id-ID")} EV Coin</span>
               <span aria-hidden>·</span>
-              <span>Base coin {baseCoin.toLocaleString("id-ID")} per taktik ({plan.tactics.length} taktik)</span>
+              <span>Base coin {baseCoin.toLocaleString("id-ID")} per taktik ({remainingOccurrences} kemunculan tersisa)</span>
             </p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">

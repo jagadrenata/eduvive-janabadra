@@ -225,6 +225,10 @@ export async function checkPackagePayment(): Promise<PackagePaymentState> {
     revalidatePath("/", "layout");
     revalidatePath("/paket");
     revalidatePath("/dompet");
+    revalidatePath("/dashboard");
+    revalidatePath("/rencana/target");
+    revalidatePath("/hari-ini");
+    revalidatePath("/cetak");
     const settledInfo = (settled ?? {}) as { package_code?: string; preserved?: boolean };
     const def = getPackageDef(payment.package_code);
     const activeDef = getPackageDef(typeof settledInfo.package_code === "string" ? settledInfo.package_code : payment.package_code);

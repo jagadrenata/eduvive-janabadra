@@ -36,7 +36,8 @@ export function PlanManager({
   baseCoin,
   accumulatedCoin,
   packageName,
-  tacticCount,
+  remainingOccurrences,
+  remainingPool,
   nextWeekLoad,
   locked,
 }: {
@@ -48,7 +49,8 @@ export function PlanManager({
   baseCoin: number;
   accumulatedCoin: number;
   packageName: string;
-  tacticCount: number;
+  remainingOccurrences: number;
+  remainingPool: number;
   nextWeekLoad: number;
   locked: boolean;
 }) {
@@ -92,11 +94,16 @@ export function PlanManager({
       <div className="surface flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span className="flex items-start gap-2 leading-relaxed">
           <Coins className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          {accumulatedCoin > 0 && tacticCount > 0 ? (
+          {accumulatedCoin > 0 && remainingPool > 0 && remainingOccurrences > 0 ? (
             <span>
-              Base coin per taktik: <strong className="text-primary tabular">{baseCoin.toLocaleString("id-ID")} EV Coin</strong> (
-              {accumulatedCoin.toLocaleString("id-ID")} accumulated coin ÷ {tacticCount} taktik paket {packageName}). Bertambah saat taktik selesai.
+              Base coin per taktik: <strong className="text-primary tabular">{baseCoin.toLocaleString("id-ID")} EV Coin</strong> (sisa pool{" "}
+              {remainingPool.toLocaleString("id-ID")} EV Coin ÷ {remainingOccurrences} kemunculan taktik terjadwal yang belum selesai; paket {packageName}).
+              Dihitung ulang setiap taktik selesai atau rencana berubah.
             </span>
+          ) : accumulatedCoin > 0 && remainingPool <= 0 ? (
+            <span>Seluruh accumulated coin paket {packageName} sudah diberikan sebagai base coin pada siklus ini.</span>
+          ) : accumulatedCoin > 0 ? (
+            <span>Semua kemunculan taktik terjadwal di siklus ini sudah selesai dan mendapat base coin.</span>
           ) : (
             <span>
               Paket {packageName} belum memiliki accumulated coin. Upgrade ke Junior atau Senior di halaman Paket layanan untuk mulai mengumpulkan EV Coin.

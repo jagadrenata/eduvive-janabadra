@@ -7,6 +7,7 @@ import { decryptOpt } from "@/lib/crypto";
 import { getProfile, requireUser } from "@/lib/data";
 import { ticketPriorityLabel, ticketStatusLabel } from "@/lib/tickets";
 import { AdminTicketReplyForm } from "../reply-form";
+import { AdminPlanChangeReviewForm } from "../plan-change-form";
 
 export const instant = false;
 
@@ -21,6 +22,9 @@ type AdminTicketDetail = {
     status: string;
     created_at: string;
     updated_at: string;
+    related_kind: "target" | "taktik" | null;
+    related_id: string | null;
+    plan_change_status: "approved" | "rejected" | null;
   };
   messages: {
     id: string;
@@ -79,6 +83,27 @@ export default async function AdminTicketDetailPage({ params }: PageProps<"/admi
           description={`${ticket.email} · Prioritas ${ticketPriorityLabel(ticket.priority)} · Status ${ticketStatusLabel(ticket.status)} · Dibuat ${formatWhen(ticket.created_at, profile.timezone)}`}
         />
       </div>
+
+      {detail.ticket.related_kind ? (
+        <section className="grid gap-3" aria-labelledby="perubahan-rencana-admin">
+          <h2 id="perubahan-rencana-admin" className="section-title text-lg">
+            Permintaan perubahan rencana
+          </h2>
+          <p className="rounded-2xl border border-border bg-muted/30 p-3.5 text-sm leading-relaxed">
+            Terkait {detail.ticket.related_kind === "target" ? "target" : "taktik"}{" "}
+            <span className="font-mono text-xs break-all">{detail.ticket.related_id}</span>. Status tinjauan:{" "}
+            <strong>
+              {detail.ticket.plan_change_status === "approved"
+                ? "disetujui (edit rencana dibuka 24 jam)"
+                : detail.ticket.plan_change_status === "rejected"
+                  ? "ditolak"
+                  : "belum ditinjau"}
+            </strong>
+            .
+          </p>
+          {detail.ticket.plan_change_status === null ? <AdminPlanChangeReviewForm ticketId={ticket.id} /> : null}
+        </section>
+      ) : null}
 
       <section className="grid gap-3" aria-labelledby="percakapan-admin">
         <h2 id="percakapan-admin" className="section-title text-lg">

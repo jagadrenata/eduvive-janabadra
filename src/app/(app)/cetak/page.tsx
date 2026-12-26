@@ -4,9 +4,12 @@ import { CloudOff, Printer } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser, type Tactic } from "@/lib/data";
-import { TARGET_SCORE } from "@/lib/schedule";
+import { TARGET_SCORE, remainingScheduledOccurrences } from "@/lib/schedule";
 import { WEEKDAY_LABELS, horizonLabel } from "@/lib/constants";
 import { allWeekScores } from "@/lib/progress";
+import { loadUserPackage } from "@/lib/package-data";
+import { baseCoinFromPool } from "@/lib/packages";
+import { loadEvCoinRewardSummary } from "@/lib/wallet";
 import { cycleWeek, formatDate, isActiveOn, isRecurringOn, todayIn, weekRange, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { PrintButton } from "./print-button";
@@ -24,7 +27,7 @@ function evidenceLabel(t: Tactic) {
 
 export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
   const cycle = await requirePageCycle();
-  const { supabase, email } = await requireUser();
+  const { supabase, userId, email } = await requireUser();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
   const start = cycle.start_date ?? today;
@@ -37,9 +40,16 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
   const week = allWeeks ? currentWeek : Number.isInteger(parsedWeek) && parsedWeek >= 1 && parsedWeek <= WEEKS ? parsedWeek : currentWeek;
   const bw = (Array.isArray(sp.bw) ? sp.bw[0] : sp.bw) === "1";
 
-  const plan = await loadPlan(supabase, cycle.id);
+  const [plan, userPackage, rewardSummary] = await Promise.all([
+    loadPlan(supabase, cycle.id),
+    loadUserPackage(supabase, userId),
+    loadEvCoinRewardSummary(supabase, userId, cycle.id),
+  ]);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
   const scores = allWeekScores(plan.tactics, logs, start, today);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, rewardSummary.awardedOccurrences);
+  const remainingPool = Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin);
+  const baseCoin = baseCoinFromPool(remainingPool, remainingOccurrences);
 
   const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
   const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
@@ -121,6 +131,10 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
                     Nama: {profile.full_name || email} · Siklus mulai {formatDate(start, true)} · Visi{" "}
                     {horizonLabel(cycle.long_term_horizon, cycle.long_term_until)}
                   </p>
+                  <p className="print-meta">
+                    Base coin per taktik selesai: {baseCoin.toLocaleString("id-ID")} EV Coin (sisa pool{" "}
+                    {remainingPool.toLocaleString("id-ID")} EV Coin ÷ {remainingOccurrences} kemunculan terjadwal)
+                  </p>
                 </div>
                 <div className="print-score-box">
                   <p className="print-kicker">Skor minggu</p>
@@ -172,6 +186,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
                                   <span className="print-meta">
                                     {" "}
                                     · {goalTitle.get(t.goal_id) ?? "Target"} · {evidenceLabel(t)}
+                                    {baseCoin > 0 ? ` · +${baseCoin.toLocaleString("id-ID")} EV Coin` : ""}
                                   </span>
                                 </td>
                                 <td className="print-evidence">
@@ -219,6 +234,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
                               <span className="print-meta">
                                 {" "}
                                 · {goalTitle.get(t.goal_id) ?? "Target"} · {evidenceLabel(t)}
+                                {baseCoin > 0 ? ` · +${baseCoin.toLocaleString("id-ID")} EV Coin` : ""}
                               </span>
                             </td>
                             <td className="print-evidence">

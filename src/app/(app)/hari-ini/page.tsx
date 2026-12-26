@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
 import { decryptOpt } from "@/lib/crypto";
 import { WEEKDAY_SHORT } from "@/lib/constants";
-import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, todayIn, WEEKS } from "@/lib/schedule";
+import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, remainingScheduledOccurrences, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
 import { loadUserPackage } from "@/lib/package-data";
+import { baseCoinFromPool } from "@/lib/packages";
+import { loadEvCoinRewardSummary } from "@/lib/wallet";
 import { currentLocalParts, formatClock, localParts } from "@/lib/time";
 import { parseStartMinutes } from "@/lib/commitment";
 import { RecommendationItem } from "@/components/recommendations";
@@ -72,10 +74,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
 
   const plan = await loadPlan(supabase, cycle.id);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
-  const [{ data: noteRow }, userPackage] = await Promise.all([
+  const [{ data: noteRow }, userPackage, rewardSummary] = await Promise.all([
     supabase.from("daily_notes").select("note").eq("cycle_id", cycle.id).eq("note_date", date).maybeSingle(),
     loadUserPackage(supabase, userId),
+    loadEvCoinRewardSummary(supabase, userId, cycle.id),
   ]);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, rewardSummary.awardedOccurrences);
+  const baseCoin = baseCoinFromPool(Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin), remainingOccurrences);
   const aiEnabled = userPackage.aiScoring;
   const recs = aiEnabled
     ? await loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today })
@@ -216,6 +221,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
           timezone={profile.timezone}
           nowMinutes={nowMinutes}
           preview={isPreview}
+          baseCoin={baseCoin}
         />
       ) : (
         <EmptyState text="Tidak ada taktik yang terjadwal di tanggal ini." />

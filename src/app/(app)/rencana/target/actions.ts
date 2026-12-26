@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { isPlanLocked } from "@/lib/commitment";
+import { isPlanEditable } from "@/lib/commitment";
 import { encrypt } from "@/lib/crypto";
 import { getCurrentCycle, getProfile, requireUser, type Cycle, type Supabase } from "@/lib/data";
 import { addDays, cycleWeek, formatDate, nextWeekStart, todayIn, weekStartDate, WEEKS } from "@/lib/schedule";
@@ -13,7 +13,7 @@ const LOCKED_MESSAGE = "Siklus sudah dimulai. Target dan taktik tidak bisa diuba
 async function assertPlanUnlocked(cycle: Cycle): Promise<string | null> {
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  return isPlanLocked(cycle.start_date, today) ? LOCKED_MESSAGE : null;
+  return isPlanEditable(cycle.start_date, today, cycle.plan_edit_until) ? null : LOCKED_MESSAGE;
 }
 
 const text = (max = 4000) => z.string().trim().max(max);
@@ -148,7 +148,7 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
   if (!cycle) return { error: "Belum ada rencana." };
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  if (isPlanLocked(cycle.start_date, today)) return { error: LOCKED_MESSAGE };
+  if (!isPlanEditable(cycle.start_date, today, cycle.plan_edit_until)) return { error: LOCKED_MESSAGE };
   const { supabase } = await requireUser();
   const start = cycle.start_date;
   const week = start ? cycleWeek(start, today) : 0;
@@ -226,7 +226,7 @@ export async function deleteTactic(tacticId: string): Promise<{ ok: true; schedu
   if (!cycle) return { ok: false, error: "Belum ada rencana." };
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  if (isPlanLocked(cycle.start_date, today)) return { ok: false, error: LOCKED_MESSAGE };
+  if (!isPlanEditable(cycle.start_date, today, cycle.plan_edit_until)) return { ok: false, error: LOCKED_MESSAGE };
   const { supabase } = await requireUser();
   const start = cycle.start_date;
   const week = start ? cycleWeek(start, today) : 0;

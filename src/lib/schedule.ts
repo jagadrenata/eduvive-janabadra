@@ -262,3 +262,46 @@ export function formatDate(date: string, withYear = false): string {
   const [y, m, d] = date.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ""}`;
 }
+
+
+/** Jumlah kemunculan terjadwal satu taktik sepanjang 12 minggu siklus. */
+export function tacticScheduledOccurrences(t: TacticRule, startDate: string): number {
+  const cycleEnd = addDays(startDate, WEEKS * 7 - 1);
+  if (t.schedule_type === "due_week") {
+    if (t.due_week === null || t.due_week < 1 || t.due_week > WEEKS) return 0;
+    const weekStart = addDays(startDate, (t.due_week - 1) * 7);
+    const weekEnd = addDays(weekStart, 6);
+    const overlaps =
+      (!t.active_from || t.active_from <= weekEnd) && (!t.active_until || t.active_until >= weekStart);
+    return overlaps ? 1 : 0;
+  }
+
+  const from = t.active_from && t.active_from > startDate ? t.active_from : startDate;
+  const to = t.active_until && t.active_until < cycleEnd ? t.active_until : cycleEnd;
+  if (from > to) return 0;
+  if (t.schedule_type === "daily") return diffDays(from, to) + 1;
+
+  const days = new Set(t.weekdays ?? []);
+  if (!days.size) return 0;
+  let count = 0;
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    if (days.has(isoWeekday(date))) count += 1;
+  }
+  return count;
+}
+
+/** Total kemunculan seluruh taktik terjadwal dalam satu siklus 12 minggu. */
+export function totalScheduledOccurrences(tactics: TacticRule[], startDate: string): number {
+  return tactics.reduce((sum, t) => sum + tacticScheduledOccurrences(t, startDate), 0);
+}
+
+/** Sisa kemunculan terjadwal yang belum menghasilkan base coin. */
+export function remainingScheduledOccurrences(
+  tactics: TacticRule[],
+  startDate: string,
+  rewardedOccurrences: number,
+): number {
+  const total = totalScheduledOccurrences(tactics, startDate);
+  const rewarded = Number.isFinite(rewardedOccurrences) ? Math.max(0, Math.floor(rewardedOccurrences)) : 0;
+  return Math.max(0, total - rewarded);
+}

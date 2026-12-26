@@ -13,6 +13,8 @@ const createSchema = z.object({
   body: z.string().trim().min(10, "Jelaskan alasan atau kendalamu minimal 10 karakter.").max(4000, "Pesan terlalu panjang."),
   attachmentPath: z.string().trim().max(300).optional().nullable(),
   attachmentName: z.string().trim().max(200).optional().nullable(),
+  relatedKind: z.enum(["target", "taktik"]).optional(),
+  relatedId: z.uuid().optional(),
 });
 
 const replySchema = z.object({
@@ -42,6 +44,8 @@ export async function createTicket(input: {
   body: string;
   attachmentPath?: string | null;
   attachmentName?: string | null;
+  relatedKind?: "target" | "taktik";
+  relatedId?: string;
 }): Promise<TicketActionResult> {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -55,6 +59,8 @@ export async function createTicket(input: {
     p_body: encrypt(parsed.data.body),
     p_attachment_path: attachment.path,
     p_attachment_name: attachment.name,
+    p_related_kind: parsed.data.relatedKind ?? null,
+    p_related_id: parsed.data.relatedId ?? null,
   });
   if (error || !data) return { error: dbError(error?.message, "Tiket gagal dikirim. Coba lagi.") };
 

@@ -5,6 +5,7 @@ import {
   formatDuration,
   greenLevel,
   isMorningWindow,
+  isPlanEditable,
   isPlanLocked,
   maturationStatus,
   parseStartMinutes,
@@ -43,6 +44,8 @@ test("kunci rencana setelah siklus dimulai", () => {
   assert.equal(isPlanLocked("2026-12-14", "2026-12-14"), true);
   assert.equal(isPlanLocked("2026-12-14", "2027-01-05"), true);
   assert.equal(isPlanLocked(null, "2026-12-14"), false);
+  assert.equal(isPlanEditable("2026-12-14", "2026-12-14", "2099-01-01T00:00:00Z", Date.parse("2026-12-14T00:00:00Z")), true);
+  assert.equal(isPlanEditable("2026-12-14", "2026-12-14", "2026-12-13T00:00:00Z", Date.parse("2026-12-14T00:00:00Z")), false);
 });
 
 test("label batas waktu taktik dalam tabel", () => {
