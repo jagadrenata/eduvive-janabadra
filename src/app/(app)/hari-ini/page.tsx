@@ -9,6 +9,8 @@ import { WEEKDAY_SHORT } from "@/lib/constants";
 import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, remainingScheduledOccurrences, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
+import { actorNameMap, loadPlanDetails } from "@/lib/completion-data";
+import { loadAcceptedPartners } from "@/lib/partners";
 import { loadUserPackage } from "@/lib/package-data";
 import { baseCoinFromPool } from "@/lib/packages";
 import { loadEvCoinRewardSummary } from "@/lib/wallet";
@@ -93,18 +95,29 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
 
   const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
   const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
-  const items: ChecklistItem[] = itemsForDate(plan.tactics, logs, start, date)
-    .sort((a, b) => (goalOrder.get(a.goal_id) ?? 0) - (goalOrder.get(b.goal_id) ?? 0) || a.sort_order - b.sort_order)
-    .map((t) => ({
-      id: t.id,
-      title: t.title,
-      goal: goalTitle.get(t.goal_id) ?? "Target",
-      evidence_type: t.evidence_type,
-      count_target: t.count_target,
-      due_label: t.schedule_type === "due_week" ? `Tenggat: akhir minggu ke-${t.due_week}` : null,
-      usual: usual.get(t.id) ?? null,
-      startMinutes: parseStartMinutes(t.start_time),
-    }));
+  const scheduled = itemsForDate(plan.tactics, logs, start, date).sort(
+    (a, b) => (goalOrder.get(a.goal_id) ?? 0) - (goalOrder.get(b.goal_id) ?? 0) || a.sort_order - b.sort_order,
+  );
+  const scheduledIds = scheduled.map((t) => t.id);
+  const partners = await loadAcceptedPartners(supabase);
+  const details = await loadPlanDetails(supabase, scheduledIds, date, actorNameMap(userId, partners));
+  const items: ChecklistItem[] = scheduled.map((t) => ({
+    id: t.id,
+    title: t.title,
+    goal: goalTitle.get(t.goal_id) ?? "Target",
+    evidence_type: t.evidence_type,
+    count_target: t.count_target,
+    due_label: t.schedule_type === "due_week" ? `Tenggat: akhir minggu ke-${t.due_week}` : null,
+    usual: usual.get(t.id) ?? null,
+    startMinutes: parseStartMinutes(t.start_time),
+    completion_method: t.completion_method,
+    evidence_question: t.evidence_question,
+    approver_id: t.approver_id,
+    subtasks: details.subtasksByTactic[t.id] ?? [],
+    files: details.filesByTactic[t.id] ?? [],
+    activities: details.activitiesByTactic[t.id] ?? [],
+    approval: details.approvalsByTactic[t.id] ?? null,
+  }));
 
   const habitTop =
     currentWeek >= 2
@@ -120,7 +133,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
       .filter((l) => l.log_date === date)
       .map((l) => [
         l.tactic_id,
-        { done: l.done, count: l.count, note: l.note, completedMinutes: l.completed_at ? localParts(l.completed_at, profile.timezone).minutes : null },
+        {
+          done: l.done,
+          count: l.count,
+          note: l.note,
+          completedMinutes: l.completed_at ? localParts(l.completed_at, profile.timezone).minutes : null,
+          workflowStatus: l.workflow_status,
+        },
       ]),
   );
 
@@ -222,6 +241,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
           nowMinutes={nowMinutes}
           preview={isPreview}
           baseCoin={baseCoin}
+          partners={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
+          userId={userId}
         />
       ) : (
         <EmptyState text="Tidak ada taktik yang terjadwal di tanggal ini." />

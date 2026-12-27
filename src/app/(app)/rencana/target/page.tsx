@@ -4,8 +4,11 @@ import { Eye, Info, Printer, ShieldAlert, Ticket } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { isPlanEditGrantActive, isPlanEditable, isPlanLocked } from "@/lib/commitment";
+import { loadSubtasksByTactic } from "@/lib/completion-data";
 import { getProfile, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
 import { loadUserPackage } from "@/lib/package-data";
+import { loadAcceptedPartners } from "@/lib/partners";
+import { serializePlanText } from "@/lib/plan-text";
 import { baseCoinFromPool } from "@/lib/packages";
 import { addDays, cycleWeek, formatDate, nextWeekStart, remainingScheduledOccurrences, todayIn, weekRange, weeklyLoad } from "@/lib/schedule";
 import { loadEvCoinRewardSummary } from "@/lib/wallet";
@@ -22,6 +25,21 @@ export default async function PlanTargetsPage() {
     loadUserPackage(supabase, userId),
     loadEvCoinRewardSummary(supabase, userId, cycle.id),
   ]);
+  const tacticIds = plan.tactics.map((tactic) => tactic.id);
+  const [subtasksByTactic, partners] = await Promise.all([
+    loadSubtasksByTactic(supabase, tacticIds),
+    loadAcceptedPartners(supabase),
+  ]);
+  const partnerNames = Object.fromEntries(partners.map((partner) => [partner.id, partner.name]));
+  const initialPlanText = serializePlanText({
+    visions: plan.visions,
+    goals: plan.goals,
+    tactics: plan.tactics.map((tactic) => ({
+      ...tactic,
+      subtasks: (subtasksByTactic[tactic.id] ?? []).map((title) => ({ title })),
+    })),
+    partnerNames,
+  });
   const today = todayIn(profile.timezone);
   const start = cycle.start_date;
   const week = start ? cycleWeek(start, today) : 0;
@@ -31,6 +49,10 @@ export default async function PlanTargetsPage() {
   const nextWeekEnd = addDays(nextWeek, 6);
   const nextWeekRange = start ? weekRange(start, Math.min(12, Math.max(1, week + 1))) : null;
   const isPreview = cycle.status !== "active";
+  const textModeAllowed = !locked && (!start || today < start);
+  const textModeReason = locked
+    ? "Mode teks tidak tersedia karena rencana sudah dikunci. Gunakan mode daftar atau kirim tiket perubahan."
+    : "Mode teks hanya bisa dipakai sebelum siklus dimulai agar riwayat tidak tertimpa.";
 
   const nextWeekTactics = plan.tactics.filter((t) => {
     if (t.active_from && t.active_from > (nextWeekRange?.end ?? nextWeekEnd)) return false;
@@ -117,6 +139,11 @@ export default async function PlanTargetsPage() {
         remainingPool={remainingPool}
         nextWeekLoad={nextWeekLoad}
         locked={locked}
+        subtasksByTactic={subtasksByTactic}
+        partners={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
+        initialPlanText={initialPlanText}
+        textModeAllowed={textModeAllowed}
+        textModeReason={textModeReason}
       />
     </div>
   );

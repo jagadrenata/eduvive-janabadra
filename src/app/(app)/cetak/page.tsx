@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser, type Tactic } from "@/lib/data";
 import { TARGET_SCORE, remainingScheduledOccurrences } from "@/lib/schedule";
 import { WEEKDAY_LABELS, horizonLabel } from "@/lib/constants";
+import { completionMethodShort, usesManualEvidence } from "@/lib/completion";
 import { allWeekScores } from "@/lib/progress";
 import { loadUserPackage } from "@/lib/package-data";
 import { baseCoinFromPool } from "@/lib/packages";
@@ -20,6 +21,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Cetak lembar eksekusi" };
 
 function evidenceLabel(t: Tactic) {
+  if (!usesManualEvidence(t.completion_method)) return `Metode ${completionMethodShort(t.completion_method)}`;
   if (t.evidence_type === "count") return `Hitungan ${t.count_target ?? 1} kali`;
   if (t.evidence_type === "note") return "Bukti / catatan";
   return "Centang bila selesai";

@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { decrypt, decryptOpt } from "@/lib/crypto";
 import type { EvidenceType, LogEntry, ScheduleType, TacticRule } from "@/lib/schedule";
+import { DEFAULT_COMPLETION_METHOD, type CompletionMethod, type WorkflowStatus } from "@/lib/completion";
 
 export type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -45,7 +46,15 @@ export type Goal = {
   sort_order: number;
 };
 
-export type Tactic = TacticRule & { goal_id: string; title: string; sort_order: number; start_time?: string | null };
+export type Tactic = TacticRule & {
+  goal_id: string;
+  title: string;
+  sort_order: number;
+  start_time?: string | null;
+  completion_method: CompletionMethod;
+  evidence_question: string;
+  approver_id: string | null;
+};
 
 export type Plan = { visions: Vision[]; goals: Goal[]; tactics: Tactic[]; answers: Record<number, string> };
 
@@ -164,10 +173,28 @@ export const getOrCreateDraft = cache(async (): Promise<Cycle> => {
   throw new Error("Gagal membuat draf rencana.");
 });
 
-type RawTactic = Omit<Tactic, "title"> & { title: string };
+type RawTacticRow = {
+  id: string;
+  goal_id: string;
+  title: string;
+  schedule_type: string;
+  weekdays: number[] | null;
+  due_week: number | null;
+  start_time?: string | null;
+  evidence_type: string;
+  count_target: number | null;
+  active_from: string | null;
+  active_until: string | null;
+  sort_order: number;
+  completion_method?: string | null;
+  evidence_question?: string | null;
+  approver_id?: string | null;
+};
 
 export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Plan> {
-  const [visions, goals, tactics, answers] = await Promise.all([
+  const baseTacticColumns =
+    "id, goal_id, title, schedule_type, weekdays, due_week, start_time, evidence_type, count_target, active_from, active_until, sort_order";
+  const [visions, goals, tacticsFull, tacticsFallback, answers] = await Promise.all([
     supabase.from("visions").select("id, area, long_term_text, twelve_week_text, sort_order").eq("cycle_id", cycleId).order("sort_order"),
     supabase
       .from("goals")
@@ -176,11 +203,15 @@ export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Pla
       .order("sort_order"),
     supabase
       .from("tactics")
-      .select("id, goal_id, title, schedule_type, weekdays, due_week, start_time, evidence_type, count_target, active_from, active_until, sort_order")
+      .select(`${baseTacticColumns}, completion_method, evidence_question, approver_id`)
       .eq("cycle_id", cycleId)
       .order("sort_order"),
+    supabase.from("tactics").select(baseTacticColumns).eq("cycle_id", cycleId).order("sort_order"),
     supabase.from("ownership_answers").select("question_no, answer").eq("cycle_id", cycleId),
   ]);
+
+  // 42703 = kolom metode penyelesaian belum ada (migrasi belum dijalankan): pakai nilai boolean lama.
+  const tacticsRes = tacticsFull.error?.code === "42703" ? tacticsFallback : tacticsFull;
 
   return {
     visions: (visions.data ?? []).map((v) => ({
@@ -194,28 +225,61 @@ export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Pla
       why_important: decryptOpt(g.why_important),
       what_changes: decryptOpt(g.what_changes),
     })),
-    tactics: ((tactics.data ?? []) as RawTactic[]).map((t) => ({
-      ...t,
-      schedule_type: t.schedule_type as ScheduleType,
-      evidence_type: t.evidence_type as EvidenceType,
+    tactics: ((tacticsRes.data ?? []) as RawTacticRow[]).map((t) => ({
+      id: t.id,
+      goal_id: t.goal_id,
       title: decrypt(t.title),
+      schedule_type: t.schedule_type as ScheduleType,
+      weekdays: t.weekdays,
+      due_week: t.due_week,
+      start_time: t.start_time ?? null,
+      evidence_type: t.evidence_type as EvidenceType,
+      count_target: t.count_target,
+      active_from: t.active_from,
+      active_until: t.active_until,
+      sort_order: t.sort_order,
+      completion_method: (t.completion_method ?? DEFAULT_COMPLETION_METHOD) as CompletionMethod,
+      evidence_question: decryptOpt(t.evidence_question),
+      approver_id: t.approver_id ?? null,
     })),
     answers: Object.fromEntries((answers.data ?? []).map((a) => [a.question_no, decryptOpt(a.answer)])),
   };
 }
 
-export type LogWithNote = LogEntry & { note: string; completed_at: string | null };
+export type LogWithNote = LogEntry & {
+  note: string;
+  completed_at: string | null;
+  workflow_status: WorkflowStatus | null;
+};
 
 export async function loadLogs(supabase: Supabase, tacticIds: string[]): Promise<LogWithNote[]> {
   if (!tacticIds.length) return [];
-  type Row = { tactic_id: string; log_date: string; done: boolean; count: number; note: string | null; completed_at?: string | null };
-  const full = await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note, completed_at").in("tactic_id", tacticIds);
+  type Row = {
+    tactic_id: string;
+    log_date: string;
+    done: boolean;
+    count: number;
+    note: string | null;
+    completed_at?: string | null;
+    workflow_status?: string | null;
+  };
+  const full = await supabase
+    .from("tactic_logs")
+    .select("tactic_id, log_date, done, count, note, completed_at, workflow_status")
+    .in("tactic_id", tacticIds);
   let rows = full.data as Row[] | null;
-  // 42703 = kolom belum ada (migrasi completion_time belum dijalankan): tetap jalan tanpa jam selesai.
+  // 42703 = kolom baru belum ada (migrasi belum dijalankan): fallback ke kolom inti.
   if (full.error?.code === "42703") {
-    rows = (await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note").in("tactic_id", tacticIds)).data as Row[] | null;
+    rows = (
+      await supabase.from("tactic_logs").select("tactic_id, log_date, done, count, note").in("tactic_id", tacticIds)
+    ).data as Row[] | null;
   }
-  return (rows ?? []).map((l) => ({ ...l, completed_at: l.completed_at ?? null, note: decryptOpt(l.note) }));
+  return (rows ?? []).map((l) => ({
+    ...l,
+    completed_at: l.completed_at ?? null,
+    note: decryptOpt(l.note),
+    workflow_status: (l.workflow_status ?? null) as WorkflowStatus | null,
+  }));
 }
 
 export type MetricPoint = { value: number; recorded_at: string };

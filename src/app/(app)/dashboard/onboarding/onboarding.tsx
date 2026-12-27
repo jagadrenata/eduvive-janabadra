@@ -6,6 +6,8 @@ import { TAGLINE, WIZARD_STEPS } from "@/lib/constants";
 import { getProfile, loadPlan, requireUser, type Cycle } from "@/lib/data";
 import { loadUserPackage } from "@/lib/package-data";
 import type { PendingPackagePayment } from "@/lib/packages";
+import { loadAcceptedPartners } from "@/lib/partners";
+import { loadSubtasksByTactic } from "@/lib/completion-data";
 import { isValidStartDate, recommendedStartDate, startDateRange, todayIn, weeklyLoad } from "@/lib/schedule";
 import { loadVisionMap } from "@/lib/vision-map-data";
 import { GoalsForm, type GoalDraft, type TacticDraft } from "./goals-form";
@@ -125,6 +127,10 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
       metric_target: str(g.metric_target),
       metric_unit: g.metric_unit ?? "",
     }));
+    const [subtasksByTactic, partners] = await Promise.all([
+      loadSubtasksByTactic(supabase, plan.tactics.map((t) => t.id)),
+      loadAcceptedPartners(supabase),
+    ]);
     const initialTactics: TacticDraft[] = plan.tactics.map((t) => ({
       id: t.id,
       goal_id: t.goal_id,
@@ -134,6 +140,10 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
       due_week: t.due_week,
       evidence_type: t.evidence_type,
       count_target: t.count_target,
+      completion_method: t.completion_method,
+      evidence_question: t.evidence_question ?? "",
+      subtasks: (subtasksByTactic[t.id] ?? []).join("\n"),
+      approver_id: t.approver_id ?? "",
     }));
     content = (
       <>
@@ -141,7 +151,12 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
           <p>{STEP_COPY.target.description}</p>
         </StepIntro>
         {plan.visions.length ? (
-          <GoalsForm initial={initialGoals} initialTactics={initialTactics} visions={plan.visions} />
+          <GoalsForm
+            initial={initialGoals}
+            initialTactics={initialTactics}
+            visions={plan.visions}
+            partners={partners.map((partner: { id: string; name: string }) => ({ id: partner.id, name: partner.name }))}
+          />
         ) : (
           <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">
             Tambahkan minimal satu visi 12 minggu di langkah <Link href="/dashboard?langkah=visi" className="text-primary underline-offset-4 hover:underline">Visi</Link> sebelum menyusun target.

@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { encrypt, encryptOpt } from "@/lib/crypto";
+import { COMPLETION_METHODS, parseSubtaskLines, validateSubtaskTitles, type CompletionMethod } from "@/lib/completion";
+import { clearCycleSubtasks, insertSubtaskRows } from "@/lib/completion-server";
+import { loadAcceptedPartners } from "@/lib/partners";
 import { getOrCreateDraft, requireUser, type Supabase } from "@/lib/data";
 import { COMMITMENT_PROMISES, REQUIRED_OWNERSHIP } from "@/lib/constants";
 import { isValidStartDate, startDateRange, todayIn } from "@/lib/schedule";
@@ -154,24 +157,68 @@ const goalsSchema = z.object({
     .min(1, "Buat minimal satu target."),
 });
 
+const completionMethodSchema = z.enum(
+  COMPLETION_METHODS as unknown as [CompletionMethod, ...CompletionMethod[]],
+  "Pilih metode penyelesaian.",
+);
+
+const tacticItemSchema = z
+  .object({
+    id: z.uuid(),
+    goal_id: z.uuid(),
+    title: text(200),
+    schedule_type: z.enum(["daily", "weekdays", "due_week"]),
+    weekdays: z.array(z.number().int().min(1).max(7)),
+    due_week: z.number().int().min(1).max(12).nullable(),
+    evidence_type: z.enum(["check", "count", "note"]),
+    count_target: z.number().int().min(1).max(50).nullable(),
+    completion_method: completionMethodSchema.default("boolean"),
+    evidence_question: text(300).optional().default(""),
+    subtasks: text(8000).optional().default(""),
+    approver_id: z.union([z.uuid(), z.literal("")]).optional().default(""),
+  })
+  .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari untuk taktik mingguan.")
+  .refine((t) => t.schedule_type !== "due_week" || t.due_week !== null, "Pilih minggu tenggat untuk taktik bertenggat.")
+  .refine((t) => t.evidence_type !== "count" || t.count_target !== null, "Isi jumlah target untuk taktik hitungan.")
+  .refine(
+    (t) => t.completion_method !== "subtask" || validateSubtaskTitles(parseSubtaskLines(t.subtasks)) === null,
+    "Judul subtask tidak valid.",
+  )
+  .refine((t) => t.completion_method !== "subtask" || parseSubtaskLines(t.subtasks).length > 0, "Tulis minimal satu subtask untuk metode subtask/checklist.");
+
 const tacticsSchema = z.object({
-  tactics: z.array(
-    z
-      .object({
-        id: z.uuid(),
-        goal_id: z.uuid(),
-        title: text(200),
-        schedule_type: z.enum(["daily", "weekdays", "due_week"]),
-        weekdays: z.array(z.number().int().min(1).max(7)),
-        due_week: z.number().int().min(1).max(12).nullable(),
-        evidence_type: z.enum(["check", "count", "note"]),
-        count_target: z.number().int().min(1).max(50).nullable(),
-      })
-      .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari untuk taktik mingguan.")
-      .refine((t) => t.schedule_type !== "due_week" || t.due_week !== null, "Pilih minggu tenggat untuk taktik bertenggat.")
-      .refine((t) => t.evidence_type !== "count" || t.count_target !== null, "Isi jumlah target untuk taktik hitungan."),
-  ),
+  tactics: z.array(tacticItemSchema),
 });
+
+async function persistSubtasks(
+  supabase: Supabase,
+  cycleId: string,
+  tactics: { id: string; completion_method: CompletionMethod; subtasks: string }[],
+): Promise<{ error?: string }> {
+  const cleared = await clearCycleSubtasks(supabase, cycleId);
+  if (cleared.error) return cleared;
+  for (const tactic of tactics) {
+    if (tactic.completion_method !== "subtask") continue;
+    const titles = parseSubtaskLines(tactic.subtasks);
+    if (!titles.length) continue;
+    const inserted = await insertSubtaskRows(supabase, { cycleId, tacticId: tactic.id, titles });
+    if (inserted.error) return inserted;
+  }
+  return {};
+}
+
+async function resolveApprover(
+  supabase: Supabase,
+  method: CompletionMethod,
+  approverId: string,
+): Promise<{ approverId?: string | null; error?: string }> {
+  if (method !== "approval" || !approverId) return { approverId: null };
+  const partners = await loadAcceptedPartners(supabase);
+  if (!partners.some((partner) => partner.id === approverId)) {
+    return { error: "Verifikator harus partner yang sudah menerima koneksi." };
+  }
+  return { approverId };
+}
 
 const goalsAndTacticsSchema = z.object({
   goals: goalsSchema.shape.goals,
@@ -211,6 +258,12 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
   const { error: goalUpsertError } = await supabase.from("goals").upsert(goalRows);
   if (goalUpsertError) return { error: "Target gagal disimpan. Coba lagi." };
 
+  const resolved: { approverId: string | null }[] = [];
+  for (const t of data.tactics) {
+    const approver = await resolveApprover(supabase, t.completion_method, t.approver_id);
+    if (approver.error) return { error: approver.error };
+    resolved.push({ approverId: approver.approverId ?? null });
+  }
   const tacticRows = data.tactics.map((t, i) => ({
     id: t.id,
     goal_id: t.goal_id,
@@ -221,6 +274,9 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
     due_week: t.schedule_type === "due_week" ? t.due_week : null,
     evidence_type: t.evidence_type,
     count_target: t.evidence_type === "count" ? t.count_target : null,
+    completion_method: t.completion_method,
+    evidence_question: t.completion_method === "photo_evidence" ? encryptOpt(t.evidence_question) : null,
+    approver_id: t.completion_method === "approval" ? resolved[i].approverId : null,
     sort_order: i,
   }));
   const { error: tacticUpsertError } = await supabase.from("tactics").upsert(tacticRows);
@@ -228,6 +284,8 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
 
   await pruneRows(supabase, "tactics", cycle.id, tacticRows.map((r) => r.id));
   await pruneRows(supabase, "goals", cycle.id, goalRows.map((r) => r.id));
+  const subtaskResult = await persistSubtasks(supabase, cycle.id, data.tactics);
+  if (subtaskResult.error) return { error: subtaskResult.error };
   await advance(supabase, cycle.id, cycle.wizard_step, 4);
   return finish(formData, "/dashboard?langkah=komitmen");
 }
@@ -281,6 +339,12 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
   }
   if (data.tactics.some((t) => !goalIds.includes(t.goal_id))) return { error: "Ada taktik untuk target yang sudah dihapus." };
 
+  const resolved: { approverId: string | null }[] = [];
+  for (const t of data.tactics) {
+    const approver = await resolveApprover(supabase, t.completion_method, t.approver_id);
+    if (approver.error) return { error: approver.error };
+    resolved.push({ approverId: approver.approverId ?? null });
+  }
   const rows = data.tactics.map((t, i) => ({
     id: t.id,
     goal_id: t.goal_id,
@@ -291,11 +355,16 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
     due_week: t.schedule_type === "due_week" ? t.due_week : null,
     evidence_type: t.evidence_type,
     count_target: t.evidence_type === "count" ? t.count_target : null,
+    completion_method: t.completion_method,
+    evidence_question: t.completion_method === "photo_evidence" ? encryptOpt(t.evidence_question) : null,
+    approver_id: t.completion_method === "approval" ? resolved[i].approverId : null,
     sort_order: i,
   }));
   const { error: upsertError } = await supabase.from("tactics").upsert(rows);
   if (upsertError) return { error: "Taktik gagal disimpan. Coba lagi." };
   await pruneRows(supabase, "tactics", cycle.id, rows.map((r) => r.id));
+  const subtaskResult = await persistSubtasks(supabase, cycle.id, data.tactics);
+  if (subtaskResult.error) return { error: subtaskResult.error };
   await advance(supabase, cycle.id, cycle.wizard_step, 4);
   return finish(formData, "/dashboard?langkah=komitmen");
 }

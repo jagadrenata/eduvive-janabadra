@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { CompletionGuide } from "@/components/completion-guide";
 import { WEEKDAY_LABELS, WEEKDAY_SHORT } from "@/lib/constants";
+import {
+  COMPLETION_METHOD_META,
+  COMPLETION_METHODS,
+  usesManualEvidence,
+  type CompletionMethod,
+} from "@/lib/completion";
 import type { Vision } from "@/lib/data";
 import { weeklyLoad, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -33,6 +40,10 @@ export type TacticDraft = {
   due_week: number | null;
   evidence_type: EvidenceType;
   count_target: number | null;
+  completion_method: CompletionMethod;
+  evidence_question: string;
+  subtasks: string;
+  approver_id: string;
 };
 
 const SCHEDULES: { value: ScheduleType; label: string }[] = [
@@ -58,16 +69,22 @@ const blankTactic = (goalId: string): TacticDraft => ({
   due_week: null,
   evidence_type: "check",
   count_target: null,
+  completion_method: "boolean",
+  evidence_question: "",
+  subtasks: "",
+  approver_id: "",
 });
 
 export function GoalsForm({
   initial,
   initialTactics,
   visions,
+  partners = [],
 }: {
   initial: GoalDraft[];
   initialTactics: TacticDraft[];
   visions: Pick<Vision, "id" | "area" | "twelve_week_text">[];
+  partners?: { id: string; name: string }[];
 }) {
   const blankGoal = (visionId = visions[0]?.id ?? ""): GoalDraft => ({
     id: newId(),
@@ -117,7 +134,11 @@ export function GoalsForm({
       metric_start: toNumber(g.metric_start),
       metric_target: toNumber(g.metric_target),
     })),
-    tactics,
+    tactics: tactics.map((t) => ({
+      ...t,
+      evidence_type: usesManualEvidence(t.completion_method) ? t.evidence_type : ("check" as EvidenceType),
+      count_target: usesManualEvidence(t.completion_method) && t.evidence_type === "count" ? t.count_target : null,
+    })),
   };
 
   return (
@@ -134,6 +155,8 @@ export function GoalsForm({
           </span>
         ) : null}
       </div>
+
+      <CompletionGuide headingLevel="h2" />
 
       {goals.length > 3 ? (
         <p role="status" className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
@@ -324,46 +347,119 @@ export function GoalsForm({
                         ) : null}
                       </fieldset>
 
-                      <fieldset className="grid gap-2">
-                        <legend className="mb-1 text-sm font-medium">Bukti eksekusi</legend>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {EVIDENCE.map((ev) => (
-                            <label
-                              key={ev.value}
-                              title={ev.hint}
-                              className={cn(
-                                "flex min-h-11 cursor-pointer items-center rounded-xl border px-3.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40 md:min-h-10",
-                                t.evidence_type === ev.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
-                              )}
-                            >
-                              <input
-                                type="radio"
-                                className="sr-only"
-                                name={`evidence-${t.id}`}
-                                checked={t.evidence_type === ev.value}
-                                onChange={() => updateTactic(t.id, { evidence_type: ev.value, count_target: ev.value === "count" ? (t.count_target ?? 5) : null })}
-                              />
-                              {ev.label}
-                            </label>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={`method-${t.id}`}>Metode penyelesaian</Label>
+                        <select
+                          id={`method-${t.id}`}
+                          className={fieldClass}
+                          value={t.completion_method}
+                          onChange={(e) => updateTactic(t.id, { completion_method: e.target.value as CompletionMethod })}
+                        >
+                          {COMPLETION_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {COMPLETION_METHOD_META[m].label}
+                            </option>
                           ))}
-                          {t.evidence_type === "count" ? (
-                            <span className="flex items-center gap-2 text-sm">
-                              <Label htmlFor={`count-${t.id}`}>Target</Label>
-                              <Input
-                                id={`count-${t.id}`}
-                                type="number"
-                                min={1}
-                                max={50}
-                                className="w-20"
-                                value={t.count_target ?? ""}
-                                onChange={(e) => updateTactic(t.id, { count_target: e.target.value ? Number(e.target.value) : null })}
-                                required
-                              />
-                              kali
-                            </span>
-                          ) : null}
+                        </select>
+                        <p className="text-xs leading-relaxed text-muted-foreground">{COMPLETION_METHOD_META[t.completion_method].hint}</p>
+                      </div>
+
+                      {t.completion_method === "subtask" ? (
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`subtasks-${t.id}`}>Daftar subtask</Label>
+                          <Textarea
+                            id={`subtasks-${t.id}`}
+                            rows={3}
+                            value={t.subtasks}
+                            onChange={(e) => updateTactic(t.id, { subtasks: e.target.value })}
+                            placeholder={"Satu subtask per baris.\nContoh: Kumpulkan bahan bacaan"}
+                            required
+                          />
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            Progres dihitung dari subtask; satu taktik tetap satu taktik dan satu base coin.
+                          </p>
                         </div>
-                      </fieldset>
+                      ) : null}
+
+                      {t.completion_method === "photo_evidence" ? (
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`question-${t.id}`}>Pertanyaan bukti (opsional)</Label>
+                          <Input
+                            id={`question-${t.id}`}
+                            value={t.evidence_question}
+                            maxLength={300}
+                            onChange={(e) => updateTactic(t.id, { evidence_question: e.target.value })}
+                            placeholder="Contoh: Tugas yang dikerjakan?"
+                          />
+                        </div>
+                      ) : null}
+
+                      {t.completion_method === "approval" ? (
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`approver-${t.id}`}>Verifikator (partner)</Label>
+                          <select
+                            id={`approver-${t.id}`}
+                            className={fieldClass}
+                            value={t.approver_id}
+                            onChange={(e) => updateTactic(t.id, { approver_id: e.target.value })}
+                          >
+                            <option value="">Pilih saat mengajukan</option>
+                            {partners.map((partner) => (
+                              <option key={partner.id} value={partner.id}>
+                                {partner.name}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {partners.length
+                              ? "Taktik resmi selesai setelah verifikator menyetujuinya."
+                              : "Hubungkan partner di halaman Partner & PPM untuk memilih verifikator."}
+                          </p>
+                        </div>
+                      ) : null}
+
+                      {usesManualEvidence(t.completion_method) ? (
+                        <fieldset className="grid gap-2">
+                          <legend className="mb-1 text-sm font-medium">Bukti eksekusi</legend>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {EVIDENCE.map((ev) => (
+                              <label
+                                key={ev.value}
+                                title={ev.hint}
+                                className={cn(
+                                  "flex min-h-11 cursor-pointer items-center rounded-xl border px-3.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40 md:min-h-10",
+                                  t.evidence_type === ev.value ? "border-primary bg-primary/5 font-medium" : "hover:bg-muted",
+                                )}
+                              >
+                                <input
+                                  type="radio"
+                                  className="sr-only"
+                                  name={`evidence-${t.id}`}
+                                  checked={t.evidence_type === ev.value}
+                                  onChange={() => updateTactic(t.id, { evidence_type: ev.value, count_target: ev.value === "count" ? (t.count_target ?? 5) : null })}
+                                />
+                                {ev.label}
+                              </label>
+                            ))}
+                            {t.evidence_type === "count" ? (
+                              <span className="flex items-center gap-2 text-sm">
+                                <Label htmlFor={`count-${t.id}`}>Target</Label>
+                                <Input
+                                  id={`count-${t.id}`}
+                                  type="number"
+                                  min={1}
+                                  max={50}
+                                  className="w-20"
+                                  value={t.count_target ?? ""}
+                                  onChange={(e) => updateTactic(t.id, { count_target: e.target.value ? Number(e.target.value) : null })}
+                                  required
+                                />
+                                kali
+                              </span>
+                            ) : null}
+                          </div>
+                        </fieldset>
+                      ) : null}
                     </li>
                   ))}
                 </ol>

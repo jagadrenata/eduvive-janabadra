@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Coins, ListChecks, Loader2, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
+import { Coins, FileText, Info, ListChecks, Loader2, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,19 +11,30 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionState } from "@/components/common";
 import { FormMessage } from "@/components/common";
+import { CompletionGuide } from "@/components/completion-guide";
 import { tacticScheduleLabel } from "@/lib/commitment";
+import {
+  COMPLETION_METHOD_META,
+  COMPLETION_METHODS,
+  completionMethodShort,
+  subtaskTitlesToText,
+  usesManualEvidence,
+  type CompletionMethod,
+} from "@/lib/completion";
 import { WEEKDAY_SHORT } from "@/lib/constants";
 import type { Goal, Tactic, Vision } from "@/lib/data";
 import { WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { deleteGoal, deleteTactic, upsertGoal, upsertTactic } from "./actions";
+import { PlanTextEditor } from "./plan-text-editor";
 
 const fieldClass =
   "h-11 w-full rounded-lg border border-input bg-card px-3 text-base shadow-[0_1px_2px_color-mix(in_oklch,var(--foreground)_4%,transparent)] transition-[border-color,box-shadow] outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 md:h-10 md:text-sm";
 
 function scheduleLabel(t: Tactic) {
   const when = tacticScheduleLabel(t);
-  const evidence = t.evidence_type === "count" ? ` · hitungan ${t.count_target} kali` : t.evidence_type === "note" ? " · dengan catatan" : "";
+  const manual = usesManualEvidence(t.completion_method);
+  const evidence = manual && t.evidence_type === "count" ? ` · hitungan ${t.count_target} kali` : manual && t.evidence_type === "note" ? " · dengan catatan" : "";
   return when + evidence;
 }
 
@@ -40,6 +51,11 @@ export function PlanManager({
   remainingPool,
   nextWeekLoad,
   locked,
+  subtasksByTactic,
+  partners,
+  initialPlanText,
+  textModeAllowed,
+  textModeReason,
 }: {
   visions: Vision[];
   goals: Goal[];
@@ -53,8 +69,14 @@ export function PlanManager({
   remainingPool: number;
   nextWeekLoad: number;
   locked: boolean;
+  subtasksByTactic: Record<string, string[]>;
+  partners: { id: string; name: string }[];
+  initialPlanText: string;
+  textModeAllowed: boolean;
+  textModeReason?: string;
 }) {
   const router = useRouter();
+  const [mode, setMode] = useState<"list" | "text">("list");
   const [goalFormOpen, setGoalFormOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [tacticFormForGoal, setTacticFormForGoal] = useState<string | null>(null);
@@ -91,6 +113,49 @@ export function PlanManager({
 
   return (
     <div className="grid gap-6">
+      <div
+        role="tablist"
+        aria-label="Mode penyusunan target dan taktik"
+        className="flex w-full gap-1 rounded-xl border border-border bg-card p-1 sm:w-auto sm:justify-self-start"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "list"}
+          onClick={() => setMode("list")}
+          className={cn(
+            "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-10 sm:flex-none",
+            mode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <ListChecks className="size-4" aria-hidden /> Mode daftar
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "text"}
+          onClick={() => setMode("text")}
+          className={cn(
+            "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-10 sm:flex-none",
+            mode === "text" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <FileText className="size-4" aria-hidden /> Mode teks
+        </button>
+      </div>
+
+      {mode === "text" ? (
+        textModeAllowed ? (
+          <PlanTextEditor initialText={initialPlanText} />
+        ) : (
+          <p role="status" className="flex items-start gap-2 rounded-2xl border border-warning/50 bg-warning/10 p-3.5 text-sm leading-relaxed">
+            <Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            <span>{textModeReason ?? "Mode teks tidak tersedia saat ini."}</span>
+          </p>
+        )
+      ) : (
+        <>
+      <CompletionGuide headingLevel="h2" />
       <div className="surface flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span className="flex items-start gap-2 leading-relaxed">
           <Coins className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
@@ -203,6 +268,14 @@ export function PlanManager({
                             <ListChecks className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                             {scheduleLabel(t)}
                           </p>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            Metode: <span className="font-medium text-foreground">{completionMethodShort(t.completion_method)}</span>
+                            {t.completion_method === "subtask"
+                              ? ` · ${subtasksByTactic[t.id]?.length ?? 0} subtask`
+                              : t.completion_method === "approval" && t.approver_id
+                                ? ` · verifikator ${partners.find((p) => p.id === t.approver_id)?.name ?? "partner"}`
+                                : ""}
+                          </p>
                         </div>
                         {!locked ? (
                           <div className="flex shrink-0 gap-0.5">
@@ -289,6 +362,8 @@ export function PlanManager({
                   key={editingTactic?.id ?? `new-tactic-${g.id}`}
                   goalId={g.id}
                   initial={editingTactic?.goal_id === g.id ? editingTactic : null}
+                  initialSubtasks={editingTactic?.goal_id === g.id ? subtasksByTactic[editingTactic.id] ?? [] : []}
+                  partners={partners}
                   onSaved={() => {
                     setTacticFormForGoal(null);
                     setEditingTactic(null);
@@ -317,6 +392,8 @@ export function PlanManager({
           );
         })}
       </div>
+        </>
+      )}
     </div>
   );
 }
@@ -422,16 +499,21 @@ function GoalEditorForm({
 function TacticEditorForm({
   goalId,
   initial,
+  initialSubtasks,
+  partners,
   onSaved,
   onCancel,
 }: {
   goalId: string;
   initial: Tactic | null;
+  initialSubtasks: string[];
+  partners: { id: string; name: string }[];
   onSaved: () => void;
   onCancel: () => void;
 }) {
   const [schedule, setSchedule] = useState<ScheduleType>(initial?.schedule_type ?? "daily");
   const [evidence, setEvidence] = useState<EvidenceType>(initial?.evidence_type ?? "check");
+  const [method, setMethod] = useState<CompletionMethod>(initial?.completion_method ?? "boolean");
   const [pending, startTransition] = useTransition();
   const [state, setState] = useState<ActionState>({});
 
@@ -537,6 +619,70 @@ function TacticEditorForm({
           </div>
         ) : null}
       </fieldset>
+      <fieldset className="grid gap-1.5">
+        <Label htmlFor={`tactic-method-${goalId}`}>Metode penyelesaian</Label>
+        <select
+          id={`tactic-method-${goalId}`}
+          name="completion_method"
+          className={fieldClass}
+          value={method}
+          onChange={(event) => setMethod(event.target.value as CompletionMethod)}
+        >
+          {COMPLETION_METHODS.map((m) => (
+            <option key={m} value={m}>
+              {COMPLETION_METHOD_META[m].label}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs leading-relaxed text-muted-foreground">{COMPLETION_METHOD_META[method].hint}</p>
+      </fieldset>
+      {method === "subtask" ? (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`tactic-subtasks-${goalId}`}>Daftar subtask</Label>
+          <Textarea
+            id={`tactic-subtasks-${goalId}`}
+            name="subtasks"
+            rows={4}
+            defaultValue={subtaskTitlesToText(initialSubtasks)}
+            placeholder={"Satu subtask per baris.\nContoh: Kumpulkan bahan bacaan"}
+            required
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Satu subtask per baris (atau pisahkan dengan titik koma). Progres dihitung dari subtask; base coin tetap 1 taktik.
+          </p>
+        </div>
+      ) : null}
+      {method === "photo_evidence" ? (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`tactic-question-${goalId}`}>Pertanyaan bukti (opsional)</Label>
+          <Input
+            id={`tactic-question-${goalId}`}
+            name="evidence_question"
+            defaultValue={initial?.evidence_question ?? ""}
+            maxLength={300}
+            placeholder="Contoh: Tugas yang dikerjakan?"
+          />
+        </div>
+      ) : null}
+      {method === "approval" ? (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`tactic-approver-${goalId}`}>Verifikator (partner)</Label>
+          <select id={`tactic-approver-${goalId}`} name="approver_id" className={fieldClass} defaultValue={initial?.approver_id ?? ""}>
+            <option value="">Pilih saat mengajukan</option>
+            {partners.map((partner) => (
+              <option key={partner.id} value={partner.id}>
+                {partner.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {partners.length
+              ? "Taktik resmi selesai setelah verifikator menyetujuinya di halaman Persetujuan."
+              : "Belum ada partner terhubung. Hubungkan partner di halaman Partner & PPM, atau pilih verifikator saat mengajukan di Hari ini."}
+          </p>
+        </div>
+      ) : null}
+      {usesManualEvidence(method) ? (
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">Bukti eksekusi</legend>
         <div className="flex flex-wrap items-center gap-2">
@@ -583,6 +729,9 @@ function TacticEditorForm({
           ) : null}
         </div>
       </fieldset>
+      ) : (
+        <input type="hidden" name="evidence_type" value="check" />
+      )}
       <FormMessage state={state} />
       <div className="flex gap-2">
         <Button type="submit" disabled={pending} className="max-sm:w-full">
