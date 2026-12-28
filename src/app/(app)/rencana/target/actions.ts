@@ -9,7 +9,7 @@ import { replaceSubtaskRows } from "@/lib/completion-server";
 import { getCurrentCycle, getProfile, requireUser, type Cycle, type Supabase } from "@/lib/data";
 import { loadAcceptedPartners } from "@/lib/partners";
 import { persistPlanText } from "@/lib/plan-text-server";
-import { addDays, cycleWeek, formatDate, nextWeekStart, todayIn, weekStartDate, WEEKS } from "@/lib/schedule";
+import { addDays, cycleWeek, formatDate, nextWeekStart, periodDateRange, todayIn, weekStartDate, WEEKS } from "@/lib/schedule";
 import type { ActionState } from "@/components/common";
 
 const LOCKED_MESSAGE = "Siklus sudah dimulai. Target dan taktik tidak bisa diubah atau dihapus; kirim tiket dengan alasan yang kuat untuk meminta perubahan.";
@@ -166,6 +166,8 @@ const tacticSchema = z
     schedule_type: z.enum(["daily", "weekdays", "due_week"], "Pilih batas waktu."),
     weekdays: z.array(z.coerce.number().int().min(1).max(7)).default([]),
     due_week: z.coerce.number().int().min(1).max(WEEKS).optional(),
+    period_start_week: z.coerce.number().int().min(1, "Minggu awal periode minimal 1.").max(WEEKS).optional(),
+    period_end_week: z.coerce.number().int().min(1, "Minggu akhir periode minimal 1.").max(WEEKS).optional(),
     evidence_type: z.enum(["check", "count", "note"], "Pilih bukti eksekusi."),
     count_target: z.coerce.number().int().min(1, "Target hitungan minimal 1.").max(50, "Target hitungan maksimal 50.").optional(),
     completion_method: completionMethodSchema.default("boolean"),
@@ -175,12 +177,18 @@ const tacticSchema = z
   })
   .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari.")
   .refine((t) => t.schedule_type !== "due_week" || t.due_week !== undefined, "Pilih minggu tenggat.")
+  .refine(
+    (t) => (t.period_start_week ?? 1) <= (t.period_end_week ?? 12),
+    "Minggu awal periode tidak boleh setelah minggu akhir periode.",
+  )
   .refine((t) => t.evidence_type !== "count" || t.count_target !== undefined, "Isi jumlah target untuk taktik hitungan.");
 
 function completionColumnMessage(code?: string) {
   return code === "42703" || code === "PGRST204"
-    ? "Fitur metode penyelesaian belum aktif di database. Jalankan migrasi terbaru di Supabase."
-    : null;
+    ? "Fitur metode penyelesaian atau periode taktik belum aktif di database. Jalankan migrasi terbaru di Supabase."
+    : code === "23514"
+      ? "Periode taktik tidak valid. Pastikan minggu awal tidak melewati minggu akhir."
+      : null;
 }
 
 export async function upsertTactic(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -229,6 +237,31 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
     approverId = data.approver_id;
   }
 
+  const recurring = data.schedule_type !== "due_week";
+  const selectedStartWeek = data.period_start_week ?? 1;
+  const selectedEndWeek = data.period_end_week ?? 12;
+
+  function resolvePeriod(floorDate: string | null):
+    | { startWeek: number; endWeek: number; activeFrom: string | null; activeUntil: string | null }
+    | { error: string } {
+    if (!start) {
+      return { startWeek: selectedStartWeek, endWeek: selectedEndWeek, activeFrom: null, activeUntil: null };
+    }
+    const dates = periodDateRange(start, selectedStartWeek, selectedEndWeek);
+    const activeFrom = floorDate && dates.start < floorDate ? floorDate : dates.start;
+    const activeUntil = dates.end;
+    const effectiveStartWeek = cycleWeek(start, activeFrom);
+    if (effectiveStartWeek > WEEKS) {
+      return { error: "Siklus 12 minggu sudah selesai. Perubahan taktik tidak bisa dijadwalkan lagi." };
+    }
+    if (activeUntil < activeFrom) {
+      return {
+        error: `Minggu akhir periode (minggu ke-${selectedEndWeek}) harus sama atau setelah minggu mulai berlaku (minggu ke-${effectiveStartWeek}).`,
+      };
+    }
+    return { startWeek: effectiveStartWeek, endWeek: selectedEndWeek, activeFrom, activeUntil };
+  }
+
   const payload = {
     goal_id: data.goal_id,
     title: encrypt(data.title),
@@ -260,12 +293,26 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
         .eq("cycle_id", cycle.id);
       if (closeError) return { error: "Taktik gagal diperbarui. Coba lagi." };
 
+      const versionFields = recurring
+        ? (() => {
+            const period = resolvePeriod(nextWeek);
+            if ("error" in period) return period;
+            return {
+              period_start_week: period.startWeek,
+              period_end_week: period.endWeek,
+              active_from: period.activeFrom,
+              active_until: period.activeUntil,
+            };
+          })()
+        : { period_start_week: null, period_end_week: null, active_from: nextWeek };
+      if ("error" in versionFields && typeof versionFields.error === "string") return { error: versionFields.error };
+
       const { data: inserted, error: insertError } = await supabase
         .from("tactics")
         .insert({
           ...payload,
+          ...versionFields,
           cycle_id: cycle.id,
-          active_from: nextWeek,
           sort_order: existing.sort_order,
         })
         .select("id")
@@ -280,7 +327,24 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
       });
       if (subtaskResult.error) return { error: subtaskResult.error };
     } else {
-      const { error: updateError } = await supabase.from("tactics").update(payload).eq("id", existing.id).eq("cycle_id", cycle.id);
+      let updateFields: Record<string, unknown> = {};
+      if (recurring) {
+        const period = resolvePeriod(start && week >= 1 ? nextWeek : null);
+        if ("error" in period) return { error: period.error };
+        updateFields = {
+          period_start_week: period.startWeek,
+          period_end_week: period.endWeek,
+          active_from: period.activeFrom,
+          active_until: period.activeUntil,
+        };
+      } else {
+        updateFields = { period_start_week: null, period_end_week: null };
+      }
+      const { error: updateError } = await supabase
+        .from("tactics")
+        .update({ ...payload, ...updateFields })
+        .eq("id", existing.id)
+        .eq("cycle_id", cycle.id);
       if (updateError) {
         return { error: completionColumnMessage(updateError.code) ?? "Taktik gagal diperbarui. Coba lagi." };
       }
@@ -295,12 +359,30 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
     return { ok: true, message: week >= 1 ? `Taktik diperbarui. Perubahan berlaku mulai ${nextWeekLabel}.` : "Taktik diperbarui." };
   }
 
+  let insertFields: Record<string, unknown>;
+  if (recurring) {
+    const period = resolvePeriod(start && week >= 1 ? nextWeek : null);
+    if ("error" in period) return { error: period.error };
+    insertFields = {
+      period_start_week: period.startWeek,
+      period_end_week: period.endWeek,
+      active_from: period.activeFrom,
+      active_until: period.activeUntil,
+    };
+  } else {
+    insertFields = {
+      period_start_week: null,
+      period_end_week: null,
+      active_from: week >= 1 ? nextWeek : null,
+    };
+  }
+
   const { data: inserted, error: insertError } = await supabase
     .from("tactics")
     .insert({
       ...payload,
+      ...insertFields,
       cycle_id: cycle.id,
-      active_from: week >= 1 ? nextWeek : null,
       sort_order: await nextSortOrder(supabase, "tactics", cycle.id),
     })
     .select("id")

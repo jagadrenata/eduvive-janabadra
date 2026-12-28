@@ -4,17 +4,22 @@ import { test } from "node:test";
 import {
   cycleWeek,
   daysLeftInWeek,
+  averageWeeklyLoad,
   daysUntilReflection,
   editableDates,
+  isValidPeriodWeeks,
   isValidStartDate,
   isoWeekday,
   itemsForDate,
   nextWeekStart,
   pendingReviewWeek,
+  periodDateRange,
   recommendedStartDate,
   scoreStatus,
   shouldShowReviewReminder,
   startDateRange,
+  tacticPeriodWeeks,
+  tacticScheduledOccurrences,
   weekRange,
   weekScore,
   type LogEntry,
@@ -113,6 +118,44 @@ test("rentang aktif taktik dihormati", () => {
   const late = rule("l", { active_from: "2027-01-07" });
   assert.equal(weekScore([late], [], START, 1).planned, 4);
   assert.equal(itemsForDate([late], [], START, "2027-01-05").length, 0);
+});
+
+test("periode minggu taktik membatasi tanggal aktif dan beban rata-rata", () => {
+  assert.equal(isValidPeriodWeeks(1, 12), true);
+  assert.equal(isValidPeriodWeeks(3, 2), false);
+  assert.equal(isValidPeriodWeeks(0, 4), false);
+  assert.deepEqual(periodDateRange(START, 2, 4), { start: "2027-01-11", end: "2027-01-31" });
+  assert.equal(cycleWeek(START, periodDateRange(START, 2, 4).start), 2);
+  assert.equal(cycleWeek(START, periodDateRange(START, 2, 4).end), 4);
+
+  assert.deepEqual(tacticPeriodWeeks({ active_from: null, active_until: null }, START), { startWeek: 1, endWeek: 12 });
+  assert.deepEqual(tacticPeriodWeeks({ active_from: "2027-01-18", active_until: "2027-02-07", period_start_week: null, period_end_week: null }, START), {
+    startWeek: 3,
+    endWeek: 5,
+  });
+  assert.deepEqual(tacticPeriodWeeks({ active_from: null, active_until: null, period_start_week: 2, period_end_week: 6 }, null), {
+    startWeek: 2,
+    endWeek: 6,
+  });
+
+  const daily = rule("d", {
+    active_from: periodDateRange(START, 1, 4).start,
+    active_until: periodDateRange(START, 1, 4).end,
+    period_start_week: 1,
+    period_end_week: 4,
+  });
+  assert.equal(tacticScheduledOccurrences(daily, START), 28);
+  assert.equal(averageWeeklyLoad([daily]), 2.3);
+  const mixedWeekdays = rule("m", {
+    schedule_type: "weekdays",
+    weekdays: [1, 3, 5],
+    active_from: periodDateRange(START, 2, 2).start,
+    active_until: periodDateRange(START, 2, 2).end,
+    period_start_week: 2,
+    period_end_week: 2,
+  });
+  assert.equal(tacticScheduledOccurrences(mixedWeekdays, START), 3);
+  assert.equal(averageWeeklyLoad([daily, mixedWeekdays]), 2.6);
 });
 
 test("status skor mengikuti target 85%", () => {

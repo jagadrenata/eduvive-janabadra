@@ -23,7 +23,7 @@ import {
 } from "@/lib/completion";
 import { WEEKDAY_SHORT } from "@/lib/constants";
 import type { Goal, Tactic, Vision } from "@/lib/data";
-import { formatDate, WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
+import { formatDate, tacticPeriodWeeks, WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { deleteGoal, deleteTactic, upsertGoal, upsertTactic } from "./actions";
 import { PlanTextEditor } from "./plan-text-editor";
@@ -33,9 +33,14 @@ const fieldClass =
 
 function scheduleLabel(t: Tactic) {
   const when = tacticScheduleLabel(t);
+  const { startWeek, endWeek } = tacticPeriodWeeks(t, null);
+  const period =
+    t.schedule_type !== "due_week" && (startWeek !== 1 || endWeek !== WEEKS)
+      ? ` · minggu ${startWeek}–${endWeek}`
+      : "";
   const manual = usesManualEvidence(t.completion_method);
   const evidence = manual && t.evidence_type === "count" ? ` · hitungan ${t.count_target} kali` : manual && t.evidence_type === "note" ? " · dengan catatan" : "";
-  return when + evidence;
+  return when + period + evidence;
 }
 
 export function PlanManager({
@@ -544,7 +549,10 @@ function TacticEditorForm({
   onSaved: () => void;
   onCancel: () => void;
 }) {
+  const initialPeriod = initial ? tacticPeriodWeeks(initial, null) : { startWeek: 1, endWeek: WEEKS };
   const [schedule, setSchedule] = useState<ScheduleType>(initial?.schedule_type ?? "daily");
+  const [periodStart, setPeriodStart] = useState(initialPeriod.startWeek);
+  const [periodEnd, setPeriodEnd] = useState(initialPeriod.endWeek);
   const [evidence, setEvidence] = useState<EvidenceType>(initial?.evidence_type ?? "check");
   const [method, setMethod] = useState<CompletionMethod>(initial?.completion_method ?? "boolean");
   const [pending, startTransition] = useTransition();
@@ -588,8 +596,8 @@ function TacticEditorForm({
           required
         />
       </div>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Batas waktu</legend>
+      <fieldset className="grid gap-3">
+        <legend className="mb-1 text-sm font-medium">Jadwal &amp; periode</legend>
         <div className="flex flex-wrap gap-2">
           {(
             [
@@ -650,7 +658,60 @@ function TacticEditorForm({
               ))}
             </select>
           </div>
-        ) : null}
+        ) : (
+          <div className="grid gap-2 rounded-xl border border-border bg-card p-3">
+            <p className="text-xs font-medium text-foreground">Periode berlaku</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-1">
+                <Label htmlFor={`tactic-period-start-${goalId}`} className="text-xs font-normal text-muted-foreground">
+                  Mulai minggu ke
+                </Label>
+                <select
+                  id={`tactic-period-start-${goalId}`}
+                  name="period_start_week"
+                  className={fieldClass}
+                  value={periodStart}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setPeriodStart(value);
+                    setPeriodEnd((current) => Math.max(value, current));
+                  }}
+                >
+                  {Array.from({ length: WEEKS }, (_, w) => (
+                    <option key={w + 1} value={w + 1}>
+                      Minggu {w + 1}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor={`tactic-period-end-${goalId}`} className="text-xs font-normal text-muted-foreground">
+                  Sampai minggu ke
+                </Label>
+                <select
+                  id={`tactic-period-end-${goalId}`}
+                  name="period_end_week"
+                  className={fieldClass}
+                  value={periodEnd}
+                  onChange={(event) => setPeriodEnd(Number(event.target.value))}
+                >
+                  {Array.from({ length: WEEKS - periodStart + 1 }, (_, offset) => {
+                    const week = periodStart + offset;
+                    return (
+                      <option key={week} value={week}>
+                        Minggu {week}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Taktik hanya dijadwalkan pada minggu ke-{periodStart} sampai minggu ke-{periodEnd} siklus. Tanggal aktual mengikuti hari mulai siklus;
+              saat siklus berjalan, perubahan berlaku mulai minggu berikutnya.
+            </p>
+          </div>
+        )}
       </fieldset>
       <fieldset className="grid gap-1.5">
         <Label htmlFor={`tactic-method-${goalId}`}>Metode penyelesaian</Label>

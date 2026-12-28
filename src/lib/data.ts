@@ -54,6 +54,8 @@ export type Tactic = TacticRule & {
   completion_method: CompletionMethod;
   evidence_question: string;
   approver_id: string | null;
+  period_start_week: number | null;
+  period_end_week: number | null;
 };
 
 export type Plan = { visions: Vision[]; goals: Goal[]; tactics: Tactic[]; answers: Record<number, string> };
@@ -186,6 +188,8 @@ type RawTacticRow = {
   active_from: string | null;
   active_until: string | null;
   sort_order: number;
+  period_start_week?: number | null;
+  period_end_week?: number | null;
   completion_method?: string | null;
   evidence_question?: string | null;
   approver_id?: string | null;
@@ -203,7 +207,7 @@ export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Pla
       .order("sort_order"),
     supabase
       .from("tactics")
-      .select(`${baseTacticColumns}, completion_method, evidence_question, approver_id`)
+      .select(`${baseTacticColumns}, period_start_week, period_end_week, completion_method, evidence_question, approver_id`)
       .eq("cycle_id", cycleId)
       .order("sort_order"),
     supabase.from("tactics").select(baseTacticColumns).eq("cycle_id", cycleId).order("sort_order"),
@@ -237,6 +241,8 @@ export async function loadPlan(supabase: Supabase, cycleId: string): Promise<Pla
       count_target: t.count_target,
       active_from: t.active_from,
       active_until: t.active_until,
+      period_start_week: t.period_start_week ?? null,
+      period_end_week: t.period_end_week ?? null,
       sort_order: t.sort_order,
       completion_method: (t.completion_method ?? DEFAULT_COMPLETION_METHOD) as CompletionMethod,
       evidence_question: decryptOpt(t.evidence_question),

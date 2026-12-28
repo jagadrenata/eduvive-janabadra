@@ -16,7 +16,7 @@ import {
   type CompletionMethod,
 } from "@/lib/completion";
 import type { Vision } from "@/lib/data";
-import { weeklyLoad, type EvidenceType, type ScheduleType } from "@/lib/schedule";
+import { averageWeeklyLoad, WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { saveGoalsAndTactics, saveGoalsText } from "./actions";
 import { WizardForm, fieldClass, newId } from "./wizard-form";
@@ -39,6 +39,8 @@ export type TacticDraft = {
   schedule_type: ScheduleType;
   weekdays: number[];
   due_week: number | null;
+  period_start_week: number;
+  period_end_week: number;
   evidence_type: EvidenceType;
   count_target: number | null;
   completion_method: CompletionMethod;
@@ -68,6 +70,8 @@ const blankTactic = (goalId: string): TacticDraft => ({
   schedule_type: "daily",
   weekdays: [],
   due_week: null,
+  period_start_week: 1,
+  period_end_week: WEEKS,
   evidence_type: "check",
   count_target: null,
   completion_method: "boolean",
@@ -129,7 +133,7 @@ export function GoalsForm({
     setTactics((ts) => ts.filter((t) => t.goal_id !== goalId));
   };
 
-  const perWeek = weeklyLoad(tactics);
+  const perWeek = averageWeeklyLoad(tactics);
   const perDay = Math.round((perWeek / 7) * 10) / 10;
   const dueCount = tactics.filter((t) => t.schedule_type === "due_week").length;
 
@@ -183,8 +187,9 @@ export function GoalsForm({
     <WizardForm action={saveGoalsAndTactics} payload={payload} backHref="/dashboard?langkah=kepemilikan">
       <div className="surface sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl px-4 py-3 text-sm">
         <span>
-          Rencana ini menghasilkan <strong className="tabular">{perWeek}</strong> item per minggu (rata-rata{" "}
-          <strong className="tabular">{perDay.toLocaleString("id-ID")}</strong> per hari)
+          Rencana ini rata-rata menghasilkan{" "}
+          <strong className="tabular">{perWeek.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</strong> item per minggu (rata-rata{" "}
+          <strong className="tabular">{perDay.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</strong> per hari)
           {dueCount ? `, ditambah ${dueCount} taktik bertenggat` : ""}.
         </span>
         {perDay > 12 ? (
@@ -316,8 +321,8 @@ export function GoalsForm({
                         </Button>
                       </div>
 
-                      <fieldset className="grid gap-2">
-                        <legend className="mb-1 text-sm font-medium">Batas waktu</legend>
+                      <fieldset className="grid gap-3">
+                        <legend className="mb-1 text-sm font-medium">Jadwal &amp; periode</legend>
                         <div className="flex flex-wrap gap-2">
                           {SCHEDULES.map((s) => (
                             <label
@@ -375,14 +380,76 @@ export function GoalsForm({
                               value={t.due_week ?? 4}
                               onChange={(e) => updateTactic(t.id, { due_week: Number(e.target.value) })}
                             >
-                              {Array.from({ length: 12 }, (_, w) => (
+                              {Array.from({ length: WEEKS }, (_, w) => (
                                 <option key={w + 1} value={w + 1}>
                                   {w + 1}
                                 </option>
                               ))}
                             </select>
                           </div>
-                        ) : null}
+                        ) : (
+                          <div className="grid gap-2 rounded-xl border border-border bg-card p-3">
+                            <p className="text-xs font-medium text-foreground">Periode berlaku</p>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              <div className="grid gap-1">
+                                <Label htmlFor={`period-start-${t.id}`} className="text-xs font-normal text-muted-foreground">
+                                  Mulai minggu ke
+                                </Label>
+                                <select
+                                  id={`period-start-${t.id}`}
+                                  className={fieldClass}
+                                  value={t.period_start_week}
+                                  onChange={(e) => {
+                                    const startWeek = Number(e.target.value);
+                                    updateTactic(t.id, {
+                                      period_start_week: startWeek,
+                                      period_end_week: Math.max(startWeek, t.period_end_week),
+                                    });
+                                  }}
+                                >
+                                  {Array.from({ length: WEEKS }, (_, w) => (
+                                    <option key={w + 1} value={w + 1}>
+                                      Minggu {w + 1}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="grid gap-1">
+                                <Label htmlFor={`period-end-${t.id}`} className="text-xs font-normal text-muted-foreground">
+                                  Sampai minggu ke
+                                </Label>
+                                <select
+                                  id={`period-end-${t.id}`}
+                                  className={fieldClass}
+                                  value={t.period_end_week}
+                                  onChange={(e) => updateTactic(t.id, { period_end_week: Number(e.target.value) })}
+                                >
+                                  {Array.from({ length: WEEKS - t.period_start_week + 1 }, (_, offset) => {
+                                    const week = t.period_start_week + offset;
+                                    return (
+                                      <option key={week} value={week}>
+                                        Minggu {week}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+                            </div>
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              Taktik hanya dijadwalkan pada minggu ke-{t.period_start_week} sampai minggu ke-{t.period_end_week} siklus,{" "}
+                              {t.schedule_type === "daily"
+                                ? "setiap hari"
+                                : t.weekdays.length
+                                  ? `pada hari ${t.weekdays
+                                      .slice()
+                                      .sort((a, b) => a - b)
+                                      .map((day) => WEEKDAY_LABELS[day - 1])
+                                      .join(", ")}`
+                                  : "pada hari tertentu yang dipilih"}
+                              . Tanggal aktual mengikuti hari mulai siklus.
+                            </p>
+                          </div>
+                        )}
                       </fieldset>
 
                       <div className="grid gap-1.5">

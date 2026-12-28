@@ -55,6 +55,24 @@ const TACTIC_PARAMETERS = [
     example: "tenggat: 4",
   },
   {
+    name: "periode",
+    requirement: "Opsional (jadwal harian/mingguan)",
+    values: "Rentang nomor minggu siklus 1–12 dengan format awal-akhir, mis. 2-6 atau 2 s/d 6. Satu angka berarti hanya minggu itu. Tidak bisa digabung dengan mulai/selesai atau jadwal tenggat.",
+    example: "periode: 2-6",
+  },
+  {
+    name: "mulai",
+    requirement: "Opsional (alternatif periode)",
+    values: "Angka minggu awal 1–12. Bila hanya mulai diisi, minggu akhir memakai 12. Tidak bisa digabung dengan field periode.",
+    example: "mulai: 2",
+  },
+  {
+    name: "selesai",
+    requirement: "Opsional (alternatif periode)",
+    values: "Angka minggu akhir 1–12. Bila hanya selesai diisi, minggu awal memakai 1. Tidak bisa digabung dengan field periode.",
+    example: "selesai: 8",
+  },
+  {
     name: "bukti",
     requirement: "Opsional (default: centang)",
     values: "centang / check / cek; catatan / note; atau hitung N / count N (N = 1–50). Terutama dipakai untuk metode boolean dan activity_log.",
@@ -179,7 +197,7 @@ export function PlanTextFields({
             <strong className="text-foreground">Target:</strong> visi, kenapa, berubah, metrik.
           </li>
           <li>
-            <strong className="text-foreground">Taktik:</strong> jadwal, bukti, metode, pertanyaan, subtask, verifikator.
+            <strong className="text-foreground">Taktik:</strong> jadwal, periode (mulai/selesai), bukti, metode, pertanyaan, subtask, verifikator.
           </li>
         </ul>
       </div>

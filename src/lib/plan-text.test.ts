@@ -35,6 +35,8 @@ test("format gabungan ringkas: target dan taktik dalam satu input", () => {
   assert.equal(second.code, "T1.2");
   assert.equal(second.schedule_type, "weekdays");
   assert.deepEqual(second.weekdays, [1, 4, 6]);
+  assert.equal(second.period_start_week, 1);
+  assert.equal(second.period_end_week, 8);
   assert.equal(second.evidence_type, "note");
   assert.equal(second.completion_method, "subtask");
   assert.deepEqual(second.subtasks, ["Sarapan", "Makan siang", "Makan malam"]);
@@ -42,6 +44,8 @@ test("format gabungan ringkas: target dan taktik dalam satu input", () => {
   assert.equal(third.code, "T1.3");
   assert.equal(third.schedule_type, "weekdays");
   assert.deepEqual(third.weekdays, [2, 5]);
+  assert.equal(third.period_start_week, 2);
+  assert.equal(third.period_end_week, 6);
   assert.equal(third.completion_method, "photo_evidence");
   assert.equal(third.evidence_question, "Rute lari mana yang ditempuh?");
 });
@@ -57,7 +61,13 @@ test("format terpisah: bagian # TARGET lalu # TAKTIK", () => {
   assert.equal(parsed.goals[1].metric_unit, "jam");
   assert.equal(parsed.tactics[1].schedule_type, "due_week");
   assert.equal(parsed.tactics[1].due_week, 2);
+  assert.equal(parsed.tactics[1].period_start_week, null);
+  assert.equal(parsed.tactics[1].period_end_week, null);
   assert.equal(parsed.tactics[1].completion_method, "approval");
+  assert.equal(parsed.tactics[0].period_start_week, 1);
+  assert.equal(parsed.tactics[0].period_end_week, 6);
+  assert.equal(parsed.tactics[3].period_start_week, 2);
+  assert.equal(parsed.tactics[3].period_end_week, 12);
   assert.equal(parsed.tactics[0].completion_method, "status");
   assert.equal(parsed.tactics[3].evidence_question, "Olahraga apa yang dilakukan?");
 });
@@ -86,6 +96,33 @@ test("validasi format salah memberi pesan baris yang jelas", () => {
   const noEquals = parsePlanText("T1 Target tanpa sama dengan");
   assert.equal(noEquals.ok, false);
   if (!noEquals.ok) assert.match(noEquals.error, /Baris 1/);
+
+  const reversedPeriod = parsePlanText("T1 = Target\nT1.1 = Taktik | periode: 5-2");
+  assert.equal(reversedPeriod.ok, false);
+  if (!reversedPeriod.ok) assert.match(reversedPeriod.error, /minggu awal periode/);
+
+  const outOfRange = parsePlanText("T1 = Target\nT1.1 = Taktik | periode: 0-4");
+  assert.equal(outOfRange.ok, false);
+  if (!outOfRange.ok) assert.match(outOfRange.error, /minggu 1–12/);
+
+  const missingEnd = parsePlanText("T1 = Target\nT1.1 = Taktik | mulai: 3-5");
+  assert.equal(missingEnd.ok, false);
+  if (!missingEnd.ok) assert.match(missingEnd.error, /mulai/);
+
+  const mixedPeriod = parsePlanText("T1 = Target\nT1.1 = Taktik | periode: 2-4 | mulai: 1");
+  assert.equal(mixedPeriod.ok, false);
+  if (!mixedPeriod.ok) assert.match(mixedPeriod.error, /jangan digabung/);
+
+  const dueWithPeriod = parsePlanText("T1 = Target\nT1.1 = Taktik | jadwal: tenggat 3 | periode: 1-2");
+  assert.equal(dueWithPeriod.ok, false);
+  if (!dueWithPeriod.ok) assert.match(dueWithPeriod.error, /bukan tenggat/);
+
+  const splitPeriod = parsePlanText("T1 = Target\nT1.1 = Taktik | mulai: 2 | selesai: 6");
+  assert.equal(splitPeriod.ok, true);
+  if (splitPeriod.ok) {
+    assert.equal(splitPeriod.tactics[0].period_start_week, 2);
+    assert.equal(splitPeriod.tactics[0].period_end_week, 6);
+  }
 });
 
 test("metode Indonesia diterima dan aturan field khusus metode ditegakkan", () => {
@@ -141,6 +178,8 @@ test("serialize lalu parse ulang mempertahankan target, taktik, metode, dan subt
         schedule_type: "weekdays",
         weekdays: [6, 1, 4],
         due_week: null,
+        period_start_week: 2,
+        period_end_week: 8,
         evidence_type: "note",
         count_target: null,
         completion_method: "subtask",
@@ -189,6 +228,8 @@ test("serialize lalu parse ulang mempertahankan target, taktik, metode, dan subt
   assert.equal(parsed.tactics[0].count_target, 5);
   assert.equal(parsed.tactics[1].completion_method, "subtask");
   assert.deepEqual(parsed.tactics[1].weekdays, [1, 4, 6]);
+  assert.equal(parsed.tactics[1].period_start_week, 2);
+  assert.equal(parsed.tactics[1].period_end_week, 8);
   assert.deepEqual(parsed.tactics[1].subtasks, ["Sarapan", "Makan siang"]);
   assert.equal(parsed.tactics[2].completion_method, "photo_evidence");
   assert.equal(parsed.tactics[2].evidence_question, "Rute mana?");

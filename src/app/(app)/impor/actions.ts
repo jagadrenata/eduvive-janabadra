@@ -7,6 +7,7 @@ import { parseProgressImport } from "@/lib/progress-import";
 import { addDays, todayIn, WEEKS } from "@/lib/schedule";
 import { saveVisionText } from "@/app/(app)/rencana/visi/actions";
 import { savePlanText } from "@/app/(app)/rencana/target/actions";
+import { materializeTacticPeriods } from "@/lib/tactic-period-server";
 
 export type ImportProgressResult =
   | { ok: true; message: string; redirectTo: string }
@@ -189,6 +190,7 @@ export async function importProgress(raw: string): Promise<ImportProgressResult>
     return { ok: false, error: "Siklus hasil impor gagal diaktifkan. Coba lagi atau muat ulang halaman." };
   }
 
+  await materializeTacticPeriods(supabase, cycle.id, startDate);
   revalidateImport();
   return {
     ok: true,

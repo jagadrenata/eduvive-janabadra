@@ -16,6 +16,8 @@ export type TacticRule = {
   count_target: number | null;
   active_from: string | null;
   active_until: string | null;
+  period_start_week?: number | null;
+  period_end_week?: number | null;
 };
 
 export type LogEntry = {
@@ -151,6 +153,49 @@ export function weekRange(startDate: string, week: number): { start: string; end
   return { start, end: dates[6], dates };
 }
 
+export const DEFAULT_PERIOD_START_WEEK = 1;
+export const DEFAULT_PERIOD_END_WEEK = WEEKS;
+
+export function isValidPeriodWeeks(startWeek: number, endWeek: number): boolean {
+  return (
+    Number.isInteger(startWeek) &&
+    Number.isInteger(endWeek) &&
+    startWeek >= 1 &&
+    startWeek <= WEEKS &&
+    endWeek >= 1 &&
+    endWeek <= WEEKS &&
+    startWeek <= endWeek
+  );
+}
+
+/** Tanggal mulai dan akhir periode berdasarkan nomor minggu dalam siklus. */
+export function periodDateRange(
+  startDate: string,
+  startWeek = DEFAULT_PERIOD_START_WEEK,
+  endWeek = DEFAULT_PERIOD_END_WEEK,
+): { start: string; end: string } {
+  const start = addDays(startDate, (startWeek - 1) * 7);
+  const end = addDays(startDate, endWeek * 7 - 1);
+  return { start, end };
+}
+
+/** Rentang minggu periode taktik; kolom minggu diutamakan, lalu tanggal aktif, lalu satu siklus penuh. */
+export function tacticPeriodWeeks(
+  t: Pick<TacticRule, "active_from" | "active_until" | "period_start_week" | "period_end_week">,
+  startDate: string | null | undefined,
+): { startWeek: number; endWeek: number } {
+  let startWeek = t.period_start_week && t.period_start_week >= 1 && t.period_start_week <= WEEKS ? t.period_start_week : null;
+  let endWeek = t.period_end_week && t.period_end_week >= 1 && t.period_end_week <= WEEKS ? t.period_end_week : null;
+  if (startDate) {
+    if (startWeek === null && t.active_from) startWeek = Math.min(WEEKS, Math.max(1, cycleWeek(startDate, t.active_from)));
+    if (endWeek === null && t.active_until) endWeek = Math.min(WEEKS, Math.max(1, cycleWeek(startDate, t.active_until)));
+  }
+  startWeek ??= DEFAULT_PERIOD_START_WEEK;
+  endWeek ??= DEFAULT_PERIOD_END_WEEK;
+  if (startWeek > endWeek) return { startWeek: endWeek, endWeek: startWeek };
+  return { startWeek, endWeek };
+}
+
 export function isActiveOn(t: TacticRule, date: string): boolean {
   if (t.active_from && date < t.active_from) return false;
   if (t.active_until && date > t.active_until) return false;
@@ -254,6 +299,28 @@ export function weeklyLoad(tactics: Pick<TacticRule, "schedule_type" | "weekdays
     if (t.schedule_type === "weekdays") return sum + (t.weekdays?.length ?? 0);
     return sum;
   }, 0);
+}
+
+/** Rata-rata item terjadwal per minggu di seluruh 12 minggu, memperhitungkan periode taktik. */
+export function averageWeeklyLoad(
+  tactics: (Pick<TacticRule, "schedule_type" | "weekdays"> & {
+    active_from?: string | null;
+    active_until?: string | null;
+    period_start_week?: number | null;
+    period_end_week?: number | null;
+  })[],
+): number {
+  const total = tactics.reduce((sum, t) => {
+    if (t.schedule_type === "due_week") return sum;
+    const fallbackStart = t.period_start_week ?? DEFAULT_PERIOD_START_WEEK;
+    const fallbackEnd = t.period_end_week ?? DEFAULT_PERIOD_END_WEEK;
+    const startWeek = t.period_start_week && t.active_from ? Math.max(t.period_start_week, 1) : fallbackStart;
+    const endWeek = t.period_end_week && t.active_until ? Math.min(t.period_end_week, WEEKS) : fallbackEnd;
+    const weeks = Math.max(0, endWeek - startWeek + 1);
+    const perWeek = t.schedule_type === "daily" ? 7 : t.weekdays?.length ?? 0;
+    return sum + weeks * perWeek;
+  }, 0);
+  return Math.round((total / WEEKS) * 10) / 10;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];

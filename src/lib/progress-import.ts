@@ -7,7 +7,7 @@
 import { WORKFLOW_STATUSES, isWorkflowStatus, type WorkflowStatus } from "./completion.ts";
 import { parsePlanText, type ParsedPlanGoal, type ParsedPlanTactic } from "./plan-text.ts";
 import { parseVisionText, type ParsedVisionLink, type ParsedVisionNode } from "./vision-map.ts";
-import { addDays, isoWeekday, WEEKS } from "./schedule.ts";
+import { addDays, cycleWeek, isoWeekday, WEEKS } from "./schedule.ts";
 
 export type ProgressImportEntry = {
   lineNo: number;
@@ -101,8 +101,14 @@ function parseDateRange(raw: string): { dates?: string[]; fromRange?: boolean; e
 }
 
 function scheduledForProgress(tactic: ParsedPlanTactic, date: string, startDate: string): boolean {
-  if (tactic.schedule_type === "daily") return true;
-  if (tactic.schedule_type === "weekdays") return tactic.weekdays.includes(isoWeekday(date));
+  if (tactic.schedule_type === "daily" || tactic.schedule_type === "weekdays") {
+    const week = cycleWeek(startDate, date);
+    const startWeek = tactic.period_start_week ?? 1;
+    const endWeek = tactic.period_end_week ?? WEEKS;
+    if (week < startWeek || week > endWeek) return false;
+    if (tactic.schedule_type === "daily") return true;
+    return tactic.weekdays.includes(isoWeekday(date));
+  }
   if (tactic.schedule_type === "due_week" && tactic.due_week !== null) {
     // Taktik bertenggat bisa dicatat sejak siklus dimulai sampai akhir minggu tenggat.
     const weekEnd = addDays(startDate, (tactic.due_week - 1) * 7 + 6);

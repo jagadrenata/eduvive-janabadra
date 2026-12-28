@@ -9,7 +9,7 @@ import type { PendingPackagePayment } from "@/lib/packages";
 import { loadAcceptedPartners } from "@/lib/partners";
 import { loadSubtasksByTactic } from "@/lib/completion-data";
 import { serializePlanText } from "@/lib/plan-text";
-import { isValidStartDate, recommendedStartDate, startDateRange, todayIn, weeklyLoad } from "@/lib/schedule";
+import { isValidStartDate, recommendedStartDate, startDateRange, tacticPeriodWeeks, todayIn, weeklyLoad } from "@/lib/schedule";
 import { loadVisionMap } from "@/lib/vision-map-data";
 import { GoalsForm, type GoalDraft, type TacticDraft } from "./goals-form";
 import { OwnershipForm, type OwnershipInitial } from "./ownership-form";
@@ -132,20 +132,25 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
       loadSubtasksByTactic(supabase, plan.tactics.map((t) => t.id)),
       loadAcceptedPartners(supabase),
     ]);
-    const initialTactics: TacticDraft[] = plan.tactics.map((t) => ({
-      id: t.id,
-      goal_id: t.goal_id,
-      title: t.title,
-      schedule_type: t.schedule_type,
-      weekdays: t.weekdays ?? [],
-      due_week: t.due_week,
-      evidence_type: t.evidence_type,
-      count_target: t.count_target,
-      completion_method: t.completion_method,
-      evidence_question: t.evidence_question ?? "",
-      subtasks: (subtasksByTactic[t.id] ?? []).join("\n"),
-      approver_id: t.approver_id ?? "",
-    }));
+    const initialTactics: TacticDraft[] = plan.tactics.map((t) => {
+      const period = tacticPeriodWeeks(t, cycle.start_date);
+      return {
+        id: t.id,
+        goal_id: t.goal_id,
+        title: t.title,
+        schedule_type: t.schedule_type,
+        weekdays: t.weekdays ?? [],
+        due_week: t.due_week,
+        period_start_week: period.startWeek,
+        period_end_week: period.endWeek,
+        evidence_type: t.evidence_type,
+        count_target: t.count_target,
+        completion_method: t.completion_method,
+        evidence_question: t.evidence_question ?? "",
+        subtasks: (subtasksByTactic[t.id] ?? []).join("\n"),
+        approver_id: t.approver_id ?? "",
+      };
+    });
     const partnerNames = Object.fromEntries(partners.map((partner) => [partner.id, partner.name]));
     const initialPlanText =
       plan.goals.length || plan.tactics.length

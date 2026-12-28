@@ -8,6 +8,7 @@ import { COMPLETION_METHODS, parseSubtaskLines, validateSubtaskTitles, type Comp
 import { clearCycleSubtasks, insertSubtaskRows } from "@/lib/completion-server";
 import { loadAcceptedPartners } from "@/lib/partners";
 import { persistPlanText } from "@/lib/plan-text-server";
+import { materializeTacticPeriods } from "@/lib/tactic-period-server";
 import { getOrCreateDraft, getProfile, requireUser, type Supabase } from "@/lib/data";
 import { COMMITMENT_PROMISES, REQUIRED_OWNERSHIP } from "@/lib/constants";
 import { isValidStartDate, startDateRange, todayIn } from "@/lib/schedule";
@@ -171,6 +172,8 @@ const tacticItemSchema = z
     schedule_type: z.enum(["daily", "weekdays", "due_week"]),
     weekdays: z.array(z.number().int().min(1).max(7)),
     due_week: z.number().int().min(1).max(12).nullable(),
+    period_start_week: z.number().int().min(1, "Minggu awal periode minimal 1.").max(12).default(1),
+    period_end_week: z.number().int().min(1, "Minggu akhir periode minimal 1.").max(12).default(12),
     evidence_type: z.enum(["check", "count", "note"]),
     count_target: z.number().int().min(1).max(50).nullable(),
     completion_method: completionMethodSchema.default("boolean"),
@@ -180,6 +183,7 @@ const tacticItemSchema = z
   })
   .refine((t) => t.schedule_type !== "weekdays" || t.weekdays.length > 0, "Pilih minimal satu hari untuk taktik mingguan.")
   .refine((t) => t.schedule_type !== "due_week" || t.due_week !== null, "Pilih minggu tenggat untuk taktik bertenggat.")
+  .refine((t) => t.period_start_week <= t.period_end_week, "Minggu awal periode tidak boleh setelah minggu akhir periode.")
   .refine((t) => t.evidence_type !== "count" || t.count_target !== null, "Isi jumlah target untuk taktik hitungan.")
   .refine(
     (t) => t.completion_method !== "subtask" || validateSubtaskTitles(parseSubtaskLines(t.subtasks)) === null,
@@ -265,23 +269,35 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
     if (approver.error) return { error: approver.error };
     resolved.push({ approverId: approver.approverId ?? null });
   }
-  const tacticRows = data.tactics.map((t, i) => ({
-    id: t.id,
-    goal_id: t.goal_id,
-    cycle_id: cycle.id,
-    title: encrypt(t.title),
-    schedule_type: t.schedule_type,
-    weekdays: t.schedule_type === "weekdays" ? [...new Set(t.weekdays)].sort() : null,
-    due_week: t.schedule_type === "due_week" ? t.due_week : null,
-    evidence_type: t.evidence_type,
-    count_target: t.evidence_type === "count" ? t.count_target : null,
-    completion_method: t.completion_method,
-    evidence_question: t.completion_method === "photo_evidence" ? encryptOpt(t.evidence_question) : null,
-    approver_id: t.completion_method === "approval" ? resolved[i].approverId : null,
-    sort_order: i,
-  }));
+  const tacticRows = data.tactics.map((t, i) => {
+    const recurring = t.schedule_type !== "due_week";
+    return {
+      id: t.id,
+      goal_id: t.goal_id,
+      cycle_id: cycle.id,
+      title: encrypt(t.title),
+      schedule_type: t.schedule_type,
+      weekdays: t.schedule_type === "weekdays" ? [...new Set(t.weekdays)].sort() : null,
+      due_week: t.schedule_type === "due_week" ? t.due_week : null,
+      period_start_week: recurring ? t.period_start_week : null,
+      period_end_week: recurring ? t.period_end_week : null,
+      evidence_type: t.evidence_type,
+      count_target: t.evidence_type === "count" ? t.count_target : null,
+      completion_method: t.completion_method,
+      evidence_question: t.completion_method === "photo_evidence" ? encryptOpt(t.evidence_question) : null,
+      approver_id: t.completion_method === "approval" ? resolved[i].approverId : null,
+      sort_order: i,
+    };
+  });
   const { error: tacticUpsertError } = await supabase.from("tactics").upsert(tacticRows);
-  if (tacticUpsertError) return { error: "Taktik gagal disimpan. Coba lagi." };
+  if (tacticUpsertError) {
+    return {
+      error:
+        tacticUpsertError.code === "42703" || tacticUpsertError.code === "PGRST204"
+          ? "Fitur periode taktik belum aktif di database. Jalankan migrasi terbaru di Supabase."
+          : "Taktik gagal disimpan. Coba lagi.",
+    };
+  }
 
   await pruneRows(supabase, "tactics", cycle.id, tacticRows.map((r) => r.id));
   await pruneRows(supabase, "goals", cycle.id, goalRows.map((r) => r.id));
@@ -370,23 +386,35 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
     if (approver.error) return { error: approver.error };
     resolved.push({ approverId: approver.approverId ?? null });
   }
-  const rows = data.tactics.map((t, i) => ({
-    id: t.id,
-    goal_id: t.goal_id,
-    cycle_id: cycle.id,
-    title: encrypt(t.title),
-    schedule_type: t.schedule_type,
-    weekdays: t.schedule_type === "weekdays" ? [...new Set(t.weekdays)].sort() : null,
-    due_week: t.schedule_type === "due_week" ? t.due_week : null,
-    evidence_type: t.evidence_type,
-    count_target: t.evidence_type === "count" ? t.count_target : null,
-    completion_method: t.completion_method,
-    evidence_question: t.completion_method === "photo_evidence" ? encryptOpt(t.evidence_question) : null,
-    approver_id: t.completion_method === "approval" ? resolved[i].approverId : null,
-    sort_order: i,
-  }));
+  const rows = data.tactics.map((t, i) => {
+    const recurring = t.schedule_type !== "due_week";
+    return {
+      id: t.id,
+      goal_id: t.goal_id,
+      cycle_id: cycle.id,
+      title: encrypt(t.title),
+      schedule_type: t.schedule_type,
+      weekdays: t.schedule_type === "weekdays" ? [...new Set(t.weekdays)].sort() : null,
+      due_week: t.schedule_type === "due_week" ? t.due_week : null,
+      period_start_week: recurring ? t.period_start_week : null,
+      period_end_week: recurring ? t.period_end_week : null,
+      evidence_type: t.evidence_type,
+      count_target: t.evidence_type === "count" ? t.count_target : null,
+      completion_method: t.completion_method,
+      evidence_question: t.completion_method === "photo_evidence" ? encryptOpt(t.evidence_question) : null,
+      approver_id: t.completion_method === "approval" ? resolved[i].approverId : null,
+      sort_order: i,
+    };
+  });
   const { error: upsertError } = await supabase.from("tactics").upsert(rows);
-  if (upsertError) return { error: "Taktik gagal disimpan. Coba lagi." };
+  if (upsertError) {
+    return {
+      error:
+        upsertError.code === "42703" || upsertError.code === "PGRST204"
+          ? "Fitur periode taktik belum aktif di database. Jalankan migrasi terbaru di Supabase."
+          : "Taktik gagal disimpan. Coba lagi.",
+    };
+  }
   await pruneRows(supabase, "tactics", cycle.id, rows.map((r) => r.id));
   const subtaskResult = await persistSubtasks(supabase, cycle.id, data.tactics);
   if (subtaskResult.error) return { error: subtaskResult.error };
@@ -511,6 +539,7 @@ export async function startCycle(_: ActionState, formData: FormData): Promise<Ac
     .eq("user_id", userId);
   if (error) return { error: "Tanggal mulai gagal disimpan. Coba lagi." };
 
+  await materializeTacticPeriods(supabase, cycle.id, startDate);
   revalidatePath("/", "layout");
   redirect("/dashboard?mulai=1");
 }

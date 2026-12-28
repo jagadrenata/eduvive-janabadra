@@ -89,7 +89,7 @@ mulai: ${START}
 T1 = Skripsi | visi: 12W.01 | metrik: 0 -> 100 %
 
 # TAKTIK
-T1.1 = Konsultasi | jadwal: mingguan jumat | bukti: catatan | metode: activity_log
+T1.1 = Konsultasi | jadwal: mingguan jumat | periode: 1-2 | bukti: catatan | metode: activity_log
 
 # PROGRES
 ${progress}
@@ -107,6 +107,11 @@ ${progress}
   const range = parseProgressImport(base("T1.1 = 2026-11-09 s/d 2026-11-20 | selesai"), TODAY);
   assert.equal(range.ok, true);
   if (range.ok) assert.deepEqual(range.progress[0].dates, ["2026-11-13", "2026-11-20"]);
+
+  // Di luar periode berlaku taktik ditolak meskipun harinya sesuai.
+  const outsidePeriod = parseProgressImport(base("T1.1 = 2026-11-27 | selesai"), TODAY);
+  assert.equal(outsidePeriod.ok, false);
+  if (!outsidePeriod.ok) assert.match(outsidePeriod.error, /bukan jadwal T1\.1/);
 
   const missingStart = parseProgressImport("# VISI\n12W.01 = Visi", TODAY);
   assert.equal(missingStart.ok, false);

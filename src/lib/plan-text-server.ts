@@ -4,6 +4,7 @@ import { clearCycleSubtasks, insertSubtaskRows } from "@/lib/completion-server";
 import type { Supabase } from "@/lib/data";
 import { loadAcceptedPartners } from "@/lib/partners";
 import { parsePlanText } from "@/lib/plan-text";
+import { periodDateRange } from "@/lib/schedule";
 
 export type PersistPlanTextResult =
   | { ok: true; goals: number; tactics: number }
@@ -11,7 +12,7 @@ export type PersistPlanTextResult =
 
 function completionColumnMessage(code?: string) {
   return code === "42703" || code === "PGRST204"
-    ? "Fitur metode penyelesaian belum aktif di database. Jalankan migrasi terbaru di Supabase."
+    ? "Fitur metode penyelesaian atau periode taktik belum aktif di database. Jalankan migrasi terbaru di Supabase."
     : null;
 }
 
@@ -43,11 +44,13 @@ export async function persistPlanText(
     }
   }
 
-  const [{ data: visionData }, { data: existingGoalData }, { data: existingTacticData }] = await Promise.all([
+  const [{ data: visionData }, { data: existingGoalData }, { data: existingTacticData }, { data: cycleData }] = await Promise.all([
     supabase.from("visions").select("id, area").eq("cycle_id", cycleId).order("sort_order"),
     supabase.from("goals").select("id, vision_id").eq("cycle_id", cycleId).order("sort_order"),
     supabase.from("tactics").select("id, goal_id").eq("cycle_id", cycleId).order("sort_order"),
+    supabase.from("cycles").select("start_date").eq("id", cycleId).maybeSingle<{ start_date: string | null }>(),
   ]);
+  const cycleStart = cycleData?.start_date ?? null;
 
   const visions = (visionData ?? []) as { id: string; area: string | null }[];
   if (!visions.length) {
@@ -149,6 +152,13 @@ export async function persistPlanText(
       approverId = found;
     }
 
+    const recurring = tactic.schedule_type !== "due_week";
+    const periodStartWeek = recurring ? (tactic.period_start_week ?? 1) : null;
+    const periodEndWeek = recurring ? (tactic.period_end_week ?? 12) : null;
+    const periodDates =
+      recurring && cycleStart && periodStartWeek && periodEndWeek
+        ? periodDateRange(cycleStart, periodStartWeek, periodEndWeek)
+        : null;
     tacticRows.push({
       id,
       goal_id: goalId,
@@ -157,13 +167,15 @@ export async function persistPlanText(
       schedule_type: tactic.schedule_type,
       weekdays: tactic.schedule_type === "weekdays" ? [...new Set(tactic.weekdays)].sort() : null,
       due_week: tactic.schedule_type === "due_week" ? tactic.due_week : null,
+      period_start_week: periodStartWeek,
+      period_end_week: periodEndWeek,
       evidence_type: tactic.evidence_type,
       count_target: tactic.evidence_type === "count" ? tactic.count_target : null,
       completion_method: tactic.completion_method,
       evidence_question: tactic.completion_method === "photo_evidence" ? encryptOpt(tactic.evidence_question) : null,
       approver_id: approverId,
-      active_from: null,
-      active_until: null,
+      active_from: periodDates?.start ?? null,
+      active_until: periodDates?.end ?? null,
       sort_order: index,
     });
     if (tactic.completion_method === "subtask") {
@@ -176,7 +188,13 @@ export async function persistPlanText(
 
   const { error: tacticError } = await supabase.from("tactics").upsert(tacticRows);
   if (tacticError) {
-    return { ok: false, error: completionColumnMessage(tacticError.code) ?? "Taktik gagal disimpan dari teks. Coba lagi." };
+    return {
+      ok: false,
+      error:
+        completionColumnMessage(tacticError.code) ??
+        (tacticError.code === "23514" ? "Periode taktik tidak valid. Pastikan minggu awal tidak melewati minggu akhir." : null) ??
+        "Taktik gagal disimpan dari teks. Coba lagi.",
+    };
   }
 
   let pruneTactics = supabase.from("tactics").delete().eq("cycle_id", cycleId);
