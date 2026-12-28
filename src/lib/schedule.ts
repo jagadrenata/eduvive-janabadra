@@ -264,19 +264,27 @@ export function formatDate(date: string, withYear = false): string {
 }
 
 
-/** Jumlah kemunculan terjadwal satu taktik sepanjang 12 minggu siklus. */
-export function tacticScheduledOccurrences(t: TacticRule, startDate: string): number {
+/**
+ * Jumlah kemunculan terjadwal satu taktik dalam siklus 12 minggu.
+ * Bila fromDate diberikan, hanya kemunculan sejak tanggal itu yang dihitung
+ * (dipakai untuk sisa kemunculan yang masih bisa menghasilkan base coin).
+ */
+export function tacticScheduledOccurrences(t: TacticRule, startDate: string, fromDate?: string): number {
   const cycleEnd = addDays(startDate, WEEKS * 7 - 1);
   if (t.schedule_type === "due_week") {
     if (t.due_week === null || t.due_week < 1 || t.due_week > WEEKS) return 0;
     const weekStart = addDays(startDate, (t.due_week - 1) * 7);
     const weekEnd = addDays(weekStart, 6);
     const overlaps =
-      (!t.active_from || t.active_from <= weekEnd) && (!t.active_until || t.active_until >= weekStart);
+      (!t.active_from || t.active_from <= weekEnd) &&
+      (!t.active_until || t.active_until >= weekStart) &&
+      (!fromDate || weekEnd >= fromDate);
     return overlaps ? 1 : 0;
   }
 
-  const from = t.active_from && t.active_from > startDate ? t.active_from : startDate;
+  const cycleStart = startDate;
+  const lowerBound = fromDate && fromDate > cycleStart ? fromDate : cycleStart;
+  const from = t.active_from && t.active_from > lowerBound ? t.active_from : lowerBound;
   const to = t.active_until && t.active_until < cycleEnd ? t.active_until : cycleEnd;
   if (from > to) return 0;
   if (t.schedule_type === "daily") return diffDays(from, to) + 1;
@@ -291,17 +299,75 @@ export function tacticScheduledOccurrences(t: TacticRule, startDate: string): nu
 }
 
 /** Total kemunculan seluruh taktik terjadwal dalam satu siklus 12 minggu. */
-export function totalScheduledOccurrences(tactics: TacticRule[], startDate: string): number {
-  return tactics.reduce((sum, t) => sum + tacticScheduledOccurrences(t, startDate), 0);
+export function totalScheduledOccurrences(tactics: TacticRule[], startDate: string, fromDate?: string): number {
+  return tactics.reduce((sum, t) => sum + tacticScheduledOccurrences(t, startDate, fromDate), 0);
 }
 
-/** Sisa kemunculan terjadwal yang belum menghasilkan base coin. */
+/** Apakah taktik terjadwal pada tanggal tertentu dalam siklus. */
+export function isTacticScheduledOn(
+  t: Pick<TacticRule, "schedule_type" | "weekdays" | "due_week">,
+  startDate: string,
+  date: string,
+): boolean {
+  if (t.schedule_type === "daily") return true;
+  if (t.schedule_type === "weekdays") return (t.weekdays ?? []).includes(isoWeekday(date));
+  if (t.schedule_type === "due_week" && t.due_week !== null) {
+    const weekStart = addDays(startDate, (t.due_week - 1) * 7);
+    return date >= weekStart && date <= addDays(weekStart, 6);
+  }
+  return false;
+}
+
+export function tacticRewardKey(tacticId: string, scheduleType: ScheduleType, date?: string): string {
+  return scheduleType === "due_week" ? `tactic_reward:due:${tacticId}` : `tactic_reward:${tacticId}:${date ?? ""}`;
+}
+
+/**
+ * Sisa kemunculan terjadwal mulai fromDate sampai akhir siklus yang belum
+ * menghasilkan base coin. Kunci reward lampau (sebelum fromDate) diabaikan
+ * agar tidak mengurangi sisa kemunculan di depan; perhitungan ini sejalan
+ * dengan SQL public.cycle_remaining_tactic_occurrences.
+ */
 export function remainingScheduledOccurrences(
   tactics: TacticRule[],
   startDate: string,
-  rewardedOccurrences: number,
+  fromDate: string,
+  rewardedKeys: Iterable<string> = [],
 ): number {
-  const total = totalScheduledOccurrences(tactics, startDate);
-  const rewarded = Number.isFinite(rewardedOccurrences) ? Math.max(0, Math.floor(rewardedOccurrences)) : 0;
-  return Math.max(0, total - rewarded);
+  const rewarded = new Set(rewardedKeys);
+  const cycleEnd = addDays(startDate, WEEKS * 7 - 1);
+  const lowerBound = fromDate > startDate ? fromDate : startDate;
+  if (lowerBound > cycleEnd) return 0;
+
+  let remaining = 0;
+  for (const tactic of tactics) {
+    if (tactic.schedule_type === "due_week") {
+      if (tactic.due_week === null || tactic.due_week < 1 || tactic.due_week > WEEKS) continue;
+      const weekStart = addDays(startDate, (tactic.due_week - 1) * 7);
+      const weekEnd = addDays(weekStart, 6);
+      if (weekEnd < lowerBound) continue;
+      if (tactic.active_from && tactic.active_from > weekEnd) continue;
+      if (tactic.active_until && tactic.active_until < weekStart) continue;
+      if (!rewarded.has(tacticRewardKey(tactic.id, "due_week"))) remaining += 1;
+      continue;
+    }
+
+    const from = tactic.active_from && tactic.active_from > lowerBound ? tactic.active_from : lowerBound;
+    const to = tactic.active_until && tactic.active_until < cycleEnd ? tactic.active_until : cycleEnd;
+    if (from > to) continue;
+    if (tactic.schedule_type === "daily") {
+      for (let date = from; date <= to; date = addDays(date, 1)) {
+        if (!rewarded.has(tacticRewardKey(tactic.id, "daily", date))) remaining += 1;
+      }
+      continue;
+    }
+
+    const days = new Set(tactic.weekdays ?? []);
+    if (!days.size) continue;
+    for (let date = from; date <= to; date = addDays(date, 1)) {
+      if (!days.has(isoWeekday(date))) continue;
+      if (!rewarded.has(tacticRewardKey(tactic.id, "weekdays", date))) remaining += 1;
+    }
+  }
+  return remaining;
 }

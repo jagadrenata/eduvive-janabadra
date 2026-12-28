@@ -49,7 +49,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
   ]);
   const logs = await loadLogs(supabase, plan.tactics.map((t) => t.id));
   const scores = allWeekScores(plan.tactics, logs, start, today);
-  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, rewardSummary.awardedOccurrences);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, today, rewardSummary.rewardedKeys);
   const remainingPool = Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin);
   const baseCoin = baseCoinFromPool(remainingPool, remainingOccurrences);
 
@@ -135,7 +135,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
                   </p>
                   <p className="print-meta">
                     Base coin per taktik selesai: {baseCoin.toLocaleString("id-ID")} EV Coin (sisa pool{" "}
-                    {remainingPool.toLocaleString("id-ID")} EV Coin ÷ {remainingOccurrences} kemunculan terjadwal)
+                    {remainingPool.toLocaleString("id-ID")} EV Coin ÷ {remainingOccurrences} kemunculan tersisa di siklus)
                   </p>
                 </div>
                 <div className="print-score-box">

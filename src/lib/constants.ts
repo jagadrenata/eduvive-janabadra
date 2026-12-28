@@ -76,7 +76,7 @@ export const CARA_MAIN_RULES = [
   },
   {
     title: "EV Coin dari taktik selesai",
-    body: "Paket Junior dan Senior memberi accumulated coin. Base coin satu taktik = sisa accumulated coin ÷ sisa kemunculan taktik terjadwal sepanjang siklus; taktik yang sudah selesai diabaikan. EV Coin bertambah saat taktik selesai dan dihitung ulang otomatis, sehingga bila semua taktik dieksekusi totalnya sama dengan accumulated coin.",
+    body: "Paket Junior dan Senior memberi accumulated coin. Base coin satu taktik = sisa accumulated coin ÷ sisa kemunculan taktik terjadwal mulai hari ini sampai akhir siklus; kemunculan lampau dan taktik yang sudah selesai diabaikan. EV Coin bertambah saat taktik selesai dan dihitung ulang otomatis, sehingga total earned tidak pernah melebihi accumulated coin.",
   },
   {
     title: "Penukaran EV Coin hari Minggu",

@@ -109,9 +109,25 @@ test("jumlah kemunculan taktik mengikuti jadwal aktif dan due week", () => {
     { ...base, id: "b", schedule_type: "due_week" as const, due_week: 12 },
   ];
   assert.equal(totalScheduledOccurrences(tactics, "2026-01-05"), 85);
-  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", 5), 80);
-  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", 85), 0);
-  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", 200), 0);
+  assert.equal(totalScheduledOccurrences(tactics, "2026-01-05", "2026-01-08"), 82);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", "2026-01-05"), 85);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", "2026-01-08"), 82);
+  // Kunci reward sebelum tanggal acuan tidak mengurangi sisa kemunculan di depan.
+  assert.equal(
+    remainingScheduledOccurrences(tactics, "2026-01-05", "2026-01-08", ["tactic_reward:a:2026-01-05", "tactic_reward:a:2026-01-06"]),
+    82,
+  );
+  // Kunci reward hari ini/ke depan dan due week mengurangi sisa kemunculan.
+  assert.equal(
+    remainingScheduledOccurrences(tactics, "2026-01-05", "2026-01-08", [
+      "tactic_reward:a:2026-01-08",
+      "tactic_reward:due:b",
+    ]),
+    80,
+  );
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", "2026-03-29"), 2);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", "2026-03-30"), 0);
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", "2026-04-10"), 0);
 });
 
 test("total base coin saat semua kemunculan selesai sama dengan accumulated coin", () => {

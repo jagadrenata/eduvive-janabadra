@@ -18,6 +18,7 @@ const PROTECTED = [
   "/notifikasi",
   "/siklus",
   "/kalender",
+  "/impor",
 ];
 const AUTH_PAGES = ["/login", "/register"];
 

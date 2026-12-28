@@ -80,7 +80,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const recs = aiEnabled
     ? await loadRecommendations({ supabase, cycle: { ...cycle, start_date: start }, plan, logs, timezone: profile.timezone, today })
     : { insights: [], usual: new Map<string, number>(), now: currentLocalParts(profile.timezone).minutes };
-  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, rewardSummary.awardedOccurrences);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, today, rewardSummary.rewardedKeys);
   const remainingPool = Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin);
   const baseCoin = baseCoinFromPool(remainingPool, remainingOccurrences);
   const reviewedWeeks = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
@@ -514,7 +514,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <span aria-hidden>·</span>
               <span>Accumulated {userPackage.accumulatedCoin.toLocaleString("id-ID")} EV Coin</span>
               <span aria-hidden>·</span>
-              <span>Base coin {baseCoin.toLocaleString("id-ID")} per taktik ({remainingOccurrences} kemunculan tersisa)</span>
+              <span>Base coin {baseCoin.toLocaleString("id-ID")} per taktik ({remainingOccurrences} kemunculan tersisa di siklus)</span>
             </p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">

@@ -97,7 +97,7 @@ export const EV_COIN_WITHDRAWAL_STATUS: Record<EvCoinWithdrawal["status"], strin
   rejected: "Ditolak",
 };
 
-export type EvCoinRewardSummary = { awardedCoin: number; awardedOccurrences: number };
+export type EvCoinRewardSummary = { awardedCoin: number; rewardedKeys: string[] };
 
 /** Total reward taktik yang sudah diberikan pada satu siklus (dasar sisa pool base coin). */
 export async function loadEvCoinRewardSummary(
@@ -107,17 +107,17 @@ export async function loadEvCoinRewardSummary(
 ): Promise<EvCoinRewardSummary> {
   const { data, error } = await supabase
     .from("ev_coin_ledger")
-    .select("amount, tactic_id")
+    .select("amount, idempotency_key")
     .eq("user_id", userId)
     .eq("cycle_id", cycleId)
     .eq("entry_type", "tactic_reward");
-  if (error || !data) return { awardedCoin: 0, awardedOccurrences: 0 };
+  if (error || !data) return { awardedCoin: 0, rewardedKeys: [] };
   let awardedCoin = 0;
-  let awardedOccurrences = 0;
-  for (const row of data as { amount: number; tactic_id: string | null }[]) {
+  const rewardedKeys: string[] = [];
+  for (const row of data as { amount: number; idempotency_key: string | null }[]) {
     const amount = Number(row.amount) || 0;
     if (amount > 0) awardedCoin += amount;
-    if (row.tactic_id) awardedOccurrences += 1;
+    if (row.idempotency_key) rewardedKeys.push(row.idempotency_key);
   }
-  return { awardedCoin, awardedOccurrences };
+  return { awardedCoin, rewardedKeys };
 }

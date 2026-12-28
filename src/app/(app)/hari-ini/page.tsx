@@ -81,7 +81,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
     loadUserPackage(supabase, userId),
     loadEvCoinRewardSummary(supabase, userId, cycle.id),
   ]);
-  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, rewardSummary.awardedOccurrences);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start, today, rewardSummary.rewardedKeys);
   const baseCoin = baseCoinFromPool(Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin), remainingOccurrences);
   const aiEnabled = userPackage.aiScoring;
   const recs = aiEnabled

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Check, Package as PackageIcon } from "lucide-react";
+import { Check, CircleCheck, Package as PackageIcon } from "lucide-react";
 import { PageHeader } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { PackagePurchase } from "@/components/package-purchase";
@@ -11,9 +11,10 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Paket layanan" };
 
-export default async function PackagePage({ searchParams }: { searchParams: Promise<{ paket?: string | string[] }> }) {
+export default async function PackagePage({ searchParams }: { searchParams: Promise<{ paket?: string | string[]; impor?: string | string[] }> }) {
   const sp = await searchParams;
   const paket = Array.isArray(sp.paket) ? sp.paket[0] : sp.paket;
+  const impor = (Array.isArray(sp.impor) ? sp.impor[0] : sp.impor) === "1";
   const { supabase, userId } = await requireUser();
   const userPackage = await loadUserPackage(supabase, userId);
   const pendingRes = await supabase
@@ -41,6 +42,16 @@ export default async function PackagePage({ searchParams }: { searchParams: Prom
           </Badge>
         ) : null}
       </PageHeader>
+
+      {impor ? (
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-primary/30 bg-primary/[0.045] p-3.5 text-sm leading-relaxed">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <span>
+            Impor progres berhasil. Siklusmu sudah aktif dan bisa langsung dipakai. Pilih paket Junior atau Senior di bawah bila ingin membuka
+            accumulated coin, partnership, dan fitur lainnya; paket Free tetap bisa digunakan tanpa memilih paket berbayar.
+          </span>
+        </p>
+      ) : null}
 
       {paket === "cek" ? (
         <p role="status" className="rounded-2xl border border-primary/30 bg-primary/[0.045] p-3.5 text-sm leading-relaxed">

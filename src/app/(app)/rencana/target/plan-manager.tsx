@@ -162,13 +162,13 @@ export function PlanManager({
           {accumulatedCoin > 0 && remainingPool > 0 && remainingOccurrences > 0 ? (
             <span>
               Base coin per taktik: <strong className="text-primary tabular">{baseCoin.toLocaleString("id-ID")} EV Coin</strong> (sisa pool{" "}
-              {remainingPool.toLocaleString("id-ID")} EV Coin ÷ {remainingOccurrences} kemunculan taktik terjadwal yang belum selesai; paket {packageName}).
+              {remainingPool.toLocaleString("id-ID")} EV Coin ÷ {remainingOccurrences} kemunculan taktik tersisa mulai hari ini; paket {packageName}).
               Dihitung ulang setiap taktik selesai atau rencana berubah.
             </span>
           ) : accumulatedCoin > 0 && remainingPool <= 0 ? (
             <span>Seluruh accumulated coin paket {packageName} sudah diberikan sebagai base coin pada siklus ini.</span>
           ) : accumulatedCoin > 0 ? (
-            <span>Semua kemunculan taktik terjadwal di siklus ini sudah selesai dan mendapat base coin.</span>
+            <span>Semua kemunculan taktik tersisa di siklus ini sudah selesai dan mendapat base coin.</span>
           ) : (
             <span>
               Paket {packageName} belum memiliki accumulated coin. Upgrade ke Junior atau Senior di halaman Paket layanan untuk mulai mengumpulkan EV Coin.

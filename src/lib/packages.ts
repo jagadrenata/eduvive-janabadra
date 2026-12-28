@@ -75,8 +75,9 @@ export function packageRank(code: string | null | undefined): number {
 
 /**
  * Base coin satu kemunculan taktik = sisa accumulated coin dibagi sisa
- * kemunculan taktik terjadwal sepanjang siklus (taktik yang sudah selesai
- * diabaikan). Dibulatkan ke bawah agar totalnya tidak melebihi accumulated coin.
+ * kemunculan taktik terjadwal yang tersisa mulai hari ini sampai akhir siklus
+ * (kemunculan lampau dan taktik yang sudah selesai diabaikan). Dibulatkan ke
+ * bawah agar totalnya tidak melebihi accumulated coin.
  */
 export function baseCoinFromPool(remainingPool: number, remainingOccurrences: number): number {
   if (!Number.isFinite(remainingPool) || !Number.isFinite(remainingOccurrences)) return 0;

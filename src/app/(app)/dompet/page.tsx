@@ -8,7 +8,7 @@ import { PackagePurchase } from "@/components/package-purchase";
 import { getCurrentCycle, getProfile, loadPlan, requireUser } from "@/lib/data";
 import { loadUserPackage } from "@/lib/package-data";
 import { baseCoinFromPool, evCoinWithdrawalWindow, formatEvCoin, type PendingPackagePayment } from "@/lib/packages";
-import { isoWeekday, remainingScheduledOccurrences } from "@/lib/schedule";
+import { isoWeekday, remainingScheduledOccurrences, todayIn } from "@/lib/schedule";
 import { currentLocalParts } from "@/lib/time";
 import {
   EV_COIN_ENTRY_LABEL,
@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Dompet EV Coin" };
 
 const TERMS = [
   "EV Coin diterbitkan dan dikendalikan sepenuhnya oleh platform Eduvive.",
-  "Base coin satu taktik = sisa accumulated coin dibagi sisa kemunculan taktik terjadwal sepanjang siklus (taktik yang sudah selesai diabaikan). Menyelesaikan taktik memberi base coin; taktik yang tidak dieksekusi tidak memberi base coin, dan total earned saat semua taktik dieksekusi sama dengan accumulated coin.",
+  "Base coin satu taktik = sisa accumulated coin dibagi sisa kemunculan taktik terjadwal mulai hari ini sampai akhir siklus (kemunculan lampau dan yang sudah selesai diabaikan). Menyelesaikan taktik memberi base coin; taktik yang tidak dieksekusi tidak memberi base coin, dan total earned tidak pernah melebihi accumulated coin.",
   "Pembayaran paket sepenuhnya menjadi biaya layanan platform untuk fasilitas Eduvive, bukan taruhan, perjudian, atau hadiah berbasis keberuntungan.",
   "Penukaran EV Coin menjadi rupiah hanya bisa diminta hari Minggu pukul 08.00–24.00 waktu setempat, dengan kurs 1 EV Coin = Rp1.",
   "Admin dapat memberi koreksi atau bonus EV Coin dengan alasan yang tercatat di audit log.",
@@ -65,7 +65,8 @@ export default async function WalletPage({ searchParams }: PageProps<"/dompet">)
       loadPlan(supabase, cycle.id),
       loadEvCoinRewardSummary(supabase, userId, cycle.id),
     ]);
-    remainingOccurrences = remainingScheduledOccurrences(plan.tactics, cycle.start_date, rewardSummary.awardedOccurrences);
+    const today = todayIn(profile.timezone);
+    remainingOccurrences = remainingScheduledOccurrences(plan.tactics, cycle.start_date, today, rewardSummary.rewardedKeys);
     awardedCoin = rewardSummary.awardedCoin;
   }
   const remainingPool = Math.max(0, userPackage.accumulatedCoin - awardedCoin);

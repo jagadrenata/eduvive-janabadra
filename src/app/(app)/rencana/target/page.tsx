@@ -60,7 +60,7 @@ export default async function PlanTargetsPage() {
     return true;
   });
   const nextWeekLoad = weeklyLoad(nextWeekTactics);
-  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start ?? today, rewardSummary.awardedOccurrences);
+  const remainingOccurrences = remainingScheduledOccurrences(plan.tactics, start ?? today, today, rewardSummary.rewardedKeys);
   const remainingPool = Math.max(0, userPackage.accumulatedCoin - rewardSummary.awardedCoin);
   const baseCoin = baseCoinFromPool(remainingPool, remainingOccurrences);
 
@@ -97,8 +97,7 @@ export default async function PlanTargetsPage() {
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
           <span>
             Admin menyetujui permintaan perubahanmu. Target dan taktik bisa diedit sementara sampai{" "}
-            {cycle.plan_edit_until ? new Date(cycle.plan_edit_until).toLocaleString("id-ID", { timeZone: profile.timezone, dateStyle: "medium", timeStyle: "short" }) : "batas waktu"}. Base coin
-            dihitung ulang otomatis setiap kali jumlah taktik berubah.
+            {cycle.plan_edit_until ? new Date(cycle.plan_edit_until).toLocaleString("id-ID", { timeZone: profile.timezone, dateStyle: "medium", timeStyle: "short" }) : "batas waktu"}. Base coin dihitung ulang otomatis dari sisa kemunculan taktik mulai hari ini.
           </span>
         </p>
       ) : locked ? (
