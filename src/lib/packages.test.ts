@@ -130,6 +130,34 @@ test("jumlah kemunculan taktik mengikuti jadwal aktif dan due week", () => {
   assert.equal(remainingScheduledOccurrences(tactics, "2026-01-05", "2026-04-10"), 0);
 });
 
+test("sisa kemunculan siklus impor 7 minggu hanya menghitung mulai hari ini", () => {
+  const base = {
+    weekdays: null,
+    due_week: null,
+    evidence_type: "check" as const,
+    count_target: null,
+    active_from: null,
+    active_until: null,
+  };
+  const tactics = [
+    { ...base, id: "harian", schedule_type: "daily" as const },
+    { ...base, id: "mingguan", schedule_type: "weekdays" as const, weekdays: [5] },
+    { ...base, id: "tenggat8", schedule_type: "due_week" as const, due_week: 8 },
+    { ...base, id: "tenggat7", schedule_type: "due_week" as const, due_week: 7 },
+  ];
+  // Mulai Senin 9 Nov 2026; hari ini Senin 28 Des 2026 (awal minggu ke-8).
+  // Harian 35 hari + Jumat 5 kali + tenggat minggu 8 = 41; tenggat minggu 7 sudah lewat.
+  assert.equal(remainingScheduledOccurrences(tactics, "2026-11-09", "2026-12-28"), 41);
+  assert.equal(
+    remainingScheduledOccurrences(tactics, "2026-11-09", "2026-12-28", [
+      "tactic_reward:harian:2026-12-28",
+      "tactic_reward:mingguan:2027-01-01",
+      "tactic_reward:due:tenggat8",
+    ]),
+    38,
+  );
+});
+
 test("total base coin saat semua kemunculan selesai sama dengan accumulated coin", () => {
   for (const [base, occurrences] of [
     [90_000, 84],
