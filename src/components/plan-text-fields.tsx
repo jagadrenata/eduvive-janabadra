@@ -73,6 +73,12 @@ const TACTIC_PARAMETERS = [
     example: "selesai: 8",
   },
   {
+    name: "waktu",
+    requirement: "Opsional (acuan saja)",
+    values: "Jam acuan format 24 jam HH:MM, mis. 07:30. Hanya mengurutkan agenda di Hari ini dan Dashboard, bukan batas waktu atau tenggat. Alias: jam, time, start_time.",
+    example: "waktu: 07:30",
+  },
+  {
     name: "bukti",
     requirement: "Opsional (default: centang)",
     values: "centang / check / cek; catatan / note; atau hitung N / count N (N = 1–50). Terutama dipakai untuk metode boolean dan activity_log.",
@@ -197,7 +203,7 @@ export function PlanTextFields({
             <strong className="text-foreground">Target:</strong> visi, kenapa, berubah, metrik.
           </li>
           <li>
-            <strong className="text-foreground">Taktik:</strong> jadwal, periode (mulai/selesai), bukti, metode, pertanyaan, subtask, verifikator.
+            <strong className="text-foreground">Taktik:</strong> jadwal, periode (mulai/selesai), waktu, bukti, metode, pertanyaan, subtask, verifikator.
           </li>
         </ul>
       </div>

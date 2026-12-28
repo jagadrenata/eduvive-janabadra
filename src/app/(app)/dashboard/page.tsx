@@ -11,7 +11,7 @@ import { getOrCreateDraft, getProfile, loadLogs, loadMetricHistory, loadPlan, re
 import { WEEKDAY_LABELS, dailyQuote, horizonLabel } from "@/lib/constants";
 import { allWeekScores, average, streak } from "@/lib/progress";
 import { addDays, cycleWeek, daysLeftInWeek, formatDate, itemsForDate, pendingReviewWeek, reflectionWeekday, remainingScheduledOccurrences, shouldShowReviewReminder, todayIn, weekRange, weekStartDate, WEEKS, weekScore } from "@/lib/schedule";
-import { compareTacticKeys, parseStartMinutes, tacticSortKey } from "@/lib/commitment";
+import { compareTacticKeys, parseStartMinutes, tacticAgendaSortKey } from "@/lib/commitment";
 import { loadCheckins, EV_COIN_ENTRY_LABEL, loadEvCoinRewardSummary, loadEvCoinWallet } from "@/lib/wallet";
 import { loadUserPackage } from "@/lib/package-data";
 import { baseCoinFromPool, formatEvCoin } from "@/lib/packages";
@@ -95,11 +95,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const sortedToday: TodayTactic[] = todayItems
     .map((t) => ({
       t,
-      key: tacticSortKey({
+      key: tacticAgendaSortKey({
         usual: recs.usual.get(t.id) ?? null,
         startTime: t.start_time ?? null,
         goalOrder: goalOrder.get(t.goal_id) ?? 0,
         sortOrder: t.sort_order,
+        now: recs.now,
       }),
     }))
     .sort((a, b) => compareTacticKeys(a.key, b.key))
@@ -111,7 +112,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         title: t.title,
         goal: goalTitle.get(t.goal_id) ?? "Target",
         done: logs.some((l) => l.tactic_id === t.id && l.log_date === today && l.done),
-        timeLabel: usual !== null ? `Biasanya selesai sekitar pukul ${formatClock(usual)}` : startMinutes !== null ? `Jam mulai ${formatClock(startMinutes)}` : null,
+        timeLabel: usual !== null ? `Biasanya selesai sekitar pukul ${formatClock(usual)}` : startMinutes !== null ? `Waktu acuan pukul ${formatClock(startMinutes)}` : null,
       };
     });
 

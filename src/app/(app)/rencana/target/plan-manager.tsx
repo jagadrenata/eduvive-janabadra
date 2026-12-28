@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ActionState } from "@/components/common";
 import { FormMessage } from "@/components/common";
 import { CompletionGuide } from "@/components/completion-guide";
-import { tacticScheduleLabel } from "@/lib/commitment";
+import { parseStartMinutes, tacticScheduleLabel } from "@/lib/commitment";
+import { formatClock } from "@/lib/time";
 import {
   COMPLETION_METHOD_META,
   COMPLETION_METHODS,
@@ -38,9 +39,11 @@ function scheduleLabel(t: Tactic) {
     t.schedule_type !== "due_week" && (startWeek !== 1 || endWeek !== WEEKS)
       ? ` · minggu ${startWeek}–${endWeek}`
       : "";
+  const startMinutes = parseStartMinutes(t.start_time);
+  const reference = startMinutes !== null ? ` · acuan pukul ${formatClock(startMinutes)}` : "";
   const manual = usesManualEvidence(t.completion_method);
   const evidence = manual && t.evidence_type === "count" ? ` · hitungan ${t.count_target} kali` : manual && t.evidence_type === "note" ? " · dengan catatan" : "";
-  return when + period + evidence;
+  return when + period + reference + evidence;
 }
 
 export function PlanManager({
@@ -595,6 +598,18 @@ function TacticEditorForm({
           placeholder="Awali dengan kata kerja. Contoh: Belajar 45 menit"
           required
         />
+      </div>
+      <div className="grid gap-1.5 sm:max-w-xs">
+        <Label htmlFor={`tactic-time-${goalId}`}>Waktu acuan (opsional)</Label>
+        <Input
+          id={`tactic-time-${goalId}`}
+          name="start_time"
+          type="time"
+          defaultValue={initial?.start_time ? initial.start_time.slice(0, 5) : ""}
+        />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Hanya acuan pengurutan di Hari ini dan Dashboard, bukan batas waktu.
+        </p>
       </div>
       <fieldset className="grid gap-3">
         <legend className="mb-1 text-sm font-medium">Jadwal &amp; periode</legend>

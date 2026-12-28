@@ -32,6 +32,7 @@ export type ParsedPlanTactic = {
   due_week: number | null;
   period_start_week: number | null;
   period_end_week: number | null;
+  start_time: string | null;
   evidence_type: PlanTextEvidence;
   count_target: number | null;
   completion_method: CompletionMethod;
@@ -128,6 +129,12 @@ function parseDays(raw: string): { days?: number[]; error?: string } {
   return { days: [...days].sort((a, b) => a - b) };
 }
 
+function parseTimeField(raw: string): { time?: string; error?: string } {
+  const match = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(raw.trim());
+  if (!match) return { error: "waktu harus berformat HH:MM 24 jam, contoh: 07:30." };
+  return { time: `${match[1].padStart(2, "0")}:${match[2]}` };
+}
+
 function parseWeekNumber(raw: string, label: string): { week?: number; error?: string } {
   const match = /^(?:minggu(?:\s+ke)?\s*)?(\d{1,2})$/i.exec(raw.trim());
   if (!match) return { error: `${label} harus berupa angka minggu 1–12, contoh: 2.` };
@@ -210,6 +217,10 @@ const TACTIC_KEY_ALIASES: Record<string, string> = {
   akhir: "selesai",
   minggu_selesai: "selesai",
   end_week: "selesai",
+  waktu: "waktu",
+  jam: "waktu",
+  time: "waktu",
+  start_time: "waktu",
   bukti: "bukti",
   evidence: "bukti",
   metode: "metode",
@@ -343,7 +354,7 @@ export function parsePlanText(value: string): ParsePlanTextResult {
       if (!key) {
         return fail(
           lineNo,
-          `field "${rawKey}" tidak dikenal untuk taktik. Pilihan: jadwal, hari, tenggat, periode, mulai, selesai, bukti, metode, pertanyaan, subtask, verifikator.`,
+          `field "${rawKey}" tidak dikenal untuk taktik. Pilihan: jadwal, hari, tenggat, periode, mulai, selesai, waktu, bukti, metode, pertanyaan, subtask, verifikator.`,
         );
       }
       if (fields.has(key)) return fail(lineNo, `field "${key}" ditulis lebih dari sekali.`);
@@ -443,6 +454,13 @@ export function parsePlanText(value: string): ParsePlanTextResult {
       }
     }
 
+    let startTime: string | null = null;
+    if (fields.has("waktu")) {
+      const parsed = parseTimeField(fields.get("waktu")!);
+      if (parsed.error) return fail(lineNo, parsed.error);
+      startTime = parsed.time!;
+    }
+
     let evidenceType: PlanTextEvidence = "check";
     let countTarget: number | null = null;
     if (fields.has("bukti")) {
@@ -510,6 +528,7 @@ export function parsePlanText(value: string): ParsePlanTextResult {
       due_week: finalSchedule === "due_week" ? dueWeek : null,
       period_start_week: finalSchedule === "due_week" ? null : periodStartWeek,
       period_end_week: finalSchedule === "due_week" ? null : periodEndWeek,
+      start_time: startTime,
       evidence_type: evidenceType,
       count_target: evidenceType === "count" ? countTarget : null,
       completion_method: method,
@@ -543,6 +562,7 @@ export function parsePlanText(value: string): ParsePlanTextResult {
       due_week: tactic.due_week,
       period_start_week: tactic.period_start_week,
       period_end_week: tactic.period_end_week,
+      start_time: tactic.start_time,
       evidence_type: tactic.evidence_type,
       count_target: tactic.count_target,
       completion_method: tactic.completion_method,
@@ -580,6 +600,7 @@ export type PlanTextTactic = {
   due_week: number | null;
   period_start_week?: number | null;
   period_end_week?: number | null;
+  start_time?: string | null;
   evidence_type: string;
   count_target: number | null;
   completion_method?: string;
@@ -648,6 +669,7 @@ export function serializePlanText(input: {
         parts.push(`periode: ${startWeek ?? 1}-${endWeek ?? 12}`);
       }
     }
+    if (tactic.start_time) parts.push(`waktu: ${tactic.start_time.slice(0, 5)}`);
     parts.push(`bukti: ${formatEvidence(tactic)}`);
     parts.push(`metode: ${tactic.completion_method ?? "boolean"}`);
     if (tactic.completion_method === "photo_evidence" && tactic.evidence_question?.trim()) {
@@ -681,7 +703,7 @@ export const PLAN_TEXT_EXAMPLE_COMBINED = `# TARGET & TAKTIK
 T1 = Menaikkan berat badan 6 kg | visi: 12W.01 | metrik: 60 -> 66 kg | kenapa: Badan lebih bugar | berubah: Lebih percaya diri
 T1.1 = Makan 5 porsi sehari | jadwal: harian | bukti: hitung 5 | metode: boolean
 T1.2 = Catat menu harian | jadwal: mingguan senin, kamis, sabtu | periode: 1-8 | bukti: catatan | metode: subtask | subtask: Sarapan; Makan siang; Makan malam
-T1.3 = Lari pagi 30 menit | jadwal: mingguan selasa, jumat | periode: 2-6 | bukti: centang | metode: photo_evidence | pertanyaan: Rute lari mana yang ditempuh?`;
+T1.3 = Lari pagi 30 menit | jadwal: mingguan selasa, jumat | periode: 2-6 | waktu: 06:30 | bukti: centang | metode: photo_evidence | pertanyaan: Rute lari mana yang ditempuh?`;
 
 /** Contoh format terpisah dengan bagian # TARGET dan # TAKTIK. */
 export const PLAN_TEXT_EXAMPLE_SEPARATE = `# TARGET
@@ -689,7 +711,7 @@ T1 = Menyelesaikan proposal klien | visi: 12W.01 | metrik: 0 -> 100 % | kenapa: 
 T2 = Tidur cukup setiap malam | visi: 12W.02 | metrik: 6 -> 7.5 jam
 
 # TAKTIK
-T1.1 = Menulis draf proposal | jadwal: harian | periode: 1-6 | bukti: hitung 2 | metode: status
+T1.1 = Menulis draf proposal | jadwal: harian | periode: 1-6 | waktu: 07:00 | bukti: hitung 2 | metode: status
 T1.2 = Minta persetujuan atasan | jadwal: tenggat 2 | bukti: centang | metode: approval
 T2.1 = Matikan layar pukul 22.00 | jadwal: harian | bukti: centang | metode: boolean
 T2.2 = Unggah bukti olahraga pagi | jadwal: mingguan senin, rabu, jumat | periode: 2-12 | bukti: centang | metode: photo_evidence | pertanyaan: Olahraga apa yang dilakukan?`;

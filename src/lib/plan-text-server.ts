@@ -169,6 +169,7 @@ export async function persistPlanText(
       due_week: tactic.schedule_type === "due_week" ? tactic.due_week : null,
       period_start_week: periodStartWeek,
       period_end_week: periodEndWeek,
+      start_time: tactic.start_time,
       evidence_type: tactic.evidence_type,
       count_target: tactic.evidence_type === "count" ? tactic.count_target : null,
       completion_method: tactic.completion_method,

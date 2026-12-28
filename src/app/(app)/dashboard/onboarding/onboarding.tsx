@@ -143,6 +143,7 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
         due_week: t.due_week,
         period_start_week: period.startWeek,
         period_end_week: period.endWeek,
+        start_time: t.start_time ? t.start_time.slice(0, 5) : "",
         evidence_type: t.evidence_type,
         count_target: t.count_target,
         completion_method: t.completion_method,

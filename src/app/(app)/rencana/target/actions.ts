@@ -21,6 +21,10 @@ async function assertPlanUnlocked(cycle: Cycle): Promise<string | null> {
 }
 
 const text = (max = 4000) => z.string().trim().max(max);
+const optionalTime = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), "Format waktu acuan tidak valid.");
 const optionalNumber = z
   .string()
   .trim()
@@ -168,6 +172,7 @@ const tacticSchema = z
     due_week: z.coerce.number().int().min(1).max(WEEKS).optional(),
     period_start_week: z.coerce.number().int().min(1, "Minggu awal periode minimal 1.").max(WEEKS).optional(),
     period_end_week: z.coerce.number().int().min(1, "Minggu akhir periode minimal 1.").max(WEEKS).optional(),
+    start_time: optionalTime.optional().default(""),
     evidence_type: z.enum(["check", "count", "note"], "Pilih bukti eksekusi."),
     count_target: z.coerce.number().int().min(1, "Target hitungan minimal 1.").max(50, "Target hitungan maksimal 50.").optional(),
     completion_method: completionMethodSchema.default("boolean"),
@@ -268,6 +273,7 @@ export async function upsertTactic(_: ActionState, formData: FormData): Promise<
     schedule_type: data.schedule_type,
     weekdays: data.schedule_type === "weekdays" ? [...new Set(data.weekdays)].sort() : null,
     due_week: data.schedule_type === "due_week" ? data.due_week : null,
+    start_time: data.start_time || null,
     evidence_type: data.evidence_type,
     count_target: data.evidence_type === "count" ? data.count_target : null,
     completion_method: method,

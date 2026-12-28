@@ -121,9 +121,31 @@ export function tacticSortKey(input: {
   return [2, 0, input.goalOrder, input.sortOrder];
 }
 
-export function compareTacticKeys(a: [number, number, number, number], b: [number, number, number, number]): number {
-  for (let i = 0; i < a.length; i++) {
+export function compareTacticKeys(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
     if (a[i] !== b[i]) return a[i] - b[i];
   }
-  return 0;
+  return a.length - b.length;
+}
+
+/**
+ * Urutan agenda taktik untuk Hari ini/Dashboard: taktik yang waktu acuannya
+ * (jam biasanya atau waktu acuan) sedang atau paling dekat dengan sekarang
+ * tampil lebih dulu. Tanpa `now`, diurutkan maju berdasarkan jam acuan.
+ * Taktik tanpa waktu acuan tampil setelahnya mengikuti prioritas target.
+ */
+export function tacticAgendaSortKey(input: {
+  usual: number | null;
+  startTime: string | null | undefined;
+  goalOrder: number;
+  sortOrder: number;
+  now?: number | null;
+}): [number, number, number, number, number] {
+  const reference = input.usual ?? parseStartMinutes(input.startTime);
+  if (reference === null) return [1, 0, 0, input.goalOrder, input.sortOrder];
+  if (input.now === undefined || input.now === null) {
+    return [0, reference, 0, input.goalOrder, input.sortOrder];
+  }
+  const diff = reference - input.now;
+  return [0, Math.abs(diff), diff < 0 ? 1 : 0, input.goalOrder, input.sortOrder];
 }

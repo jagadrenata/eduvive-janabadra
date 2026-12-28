@@ -10,6 +10,7 @@ import {
   maturationStatus,
   parseStartMinutes,
   pressGreenLevel,
+  tacticAgendaSortKey,
   tacticScheduleLabel,
   tacticSortKey,
 } from "./commitment.ts";
@@ -80,6 +81,21 @@ test("urutan taktik: jam belajar, jam mulai, prioritas target", () => {
   assert.equal(compareTacticKeys(learned, started) < 0, true);
   assert.equal(compareTacticKeys(started, priority) < 0, true);
   assert.equal(learned[0], 0);
+});
+
+test("agenda taktik mengutamakan waktu acuan yang sedang atau hampir tiba", () => {
+  const atNow = tacticAgendaSortKey({ usual: null, startTime: "10:00", goalOrder: 3, sortOrder: 2, now: 600 });
+  const soon = tacticAgendaSortKey({ usual: null, startTime: "10:15", goalOrder: 0, sortOrder: 0, now: 600 });
+  const passed = tacticAgendaSortKey({ usual: null, startTime: "09:30", goalOrder: 1, sortOrder: 1, now: 600 });
+  const noTime = tacticAgendaSortKey({ usual: null, startTime: null, goalOrder: 0, sortOrder: 0, now: 600 });
+  assert.equal(compareTacticKeys(atNow, soon) < 0, true);
+  assert.equal(compareTacticKeys(soon, passed) < 0, true);
+  assert.equal(compareTacticKeys(passed, noTime) < 0, true);
+
+  // Tanpa jam sekarang (mis. melihat tanggal lain), urut maju berdasarkan jam acuan.
+  const morning = tacticAgendaSortKey({ usual: null, startTime: "06:00", goalOrder: 5, sortOrder: 5, now: null });
+  const evening = tacticAgendaSortKey({ usual: null, startTime: "20:00", goalOrder: 0, sortOrder: 0, now: null });
+  assert.equal(compareTacticKeys(morning, evening) < 0, true);
 });
 
 test("parser tema dan kutipan harian deterministik", () => {

@@ -15,7 +15,7 @@ import { loadUserPackage } from "@/lib/package-data";
 import { baseCoinFromPool } from "@/lib/packages";
 import { loadEvCoinRewardSummary } from "@/lib/wallet";
 import { currentLocalParts, formatClock, localParts } from "@/lib/time";
-import { parseStartMinutes } from "@/lib/commitment";
+import { compareTacticKeys, parseStartMinutes, tacticAgendaSortKey } from "@/lib/commitment";
 import { RecommendationItem } from "@/components/recommendations";
 import { Checklist, type ChecklistItem } from "./checklist";
 
@@ -95,8 +95,16 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
 
   const goalTitle = new Map(plan.goals.map((g) => [g.id, g.title]));
   const goalOrder = new Map(plan.goals.map((g, i) => [g.id, i]));
-  const scheduled = itemsForDate(plan.tactics, logs, start, date).sort(
-    (a, b) => (goalOrder.get(a.goal_id) ?? 0) - (goalOrder.get(b.goal_id) ?? 0) || a.sort_order - b.sort_order,
+  const agendaKey = (t: (typeof plan.tactics)[number]) =>
+    tacticAgendaSortKey({
+      usual: usual.get(t.id) ?? null,
+      startTime: t.start_time,
+      goalOrder: goalOrder.get(t.goal_id) ?? 0,
+      sortOrder: t.sort_order,
+      now: date === today ? nowMinutes : null,
+    });
+  const scheduled = itemsForDate(plan.tactics, logs, start, date).sort((a, b) =>
+    compareTacticKeys(agendaKey(a), agendaKey(b)),
   );
   const scheduledIds = scheduled.map((t) => t.id);
   const partners = await loadAcceptedPartners(supabase);

@@ -43,3 +43,7 @@ where c.id = t.cycle_id
   and t.schedule_type in ('daily', 'weekdays')
   and t.period_start_week is null
   and t.period_end_week is null;
+
+-- Waktu acuan opsional taktik (kolom sudah ada sejak skema awal). Dipakai untuk
+-- urutan agenda Hari ini/Dashboard, bukan batas waktu atau tenggat.
+comment on column public.tactics.start_time is 'Waktu acuan opsional taktik (bukan batas waktu); dipakai untuk urutan agenda Hari ini dan Dashboard.';

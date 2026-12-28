@@ -1255,7 +1255,7 @@ function TimeLine({
       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock className="size-3" aria-hidden />
         <span className="tabular">
-          {usual !== null ? `Biasanya selesai sekitar ${formatClock(usual)}` : `Disarankan mulai sekitar ${formatClock(startMinutes!)}`}
+          {usual !== null ? `Biasanya selesai sekitar ${formatClock(usual)}` : `Waktu acuan pukul ${formatClock(startMinutes!)}`}
         </span>
       </p>
     );
@@ -1312,7 +1312,7 @@ function TimeLine({
     <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", late ? "font-medium text-foreground" : "text-muted-foreground")}>
       <Clock className={cn("size-3", late && "text-warning")} aria-hidden />
       <span className="tabular">
-        {usual !== null ? `Biasanya selesai sekitar ${formatClock(usual)}` : `Disarankan mulai sekitar ${formatClock(startMinutes!)}`}
+        {usual !== null ? `Biasanya selesai sekitar ${formatClock(usual)}` : `Waktu acuan pukul ${formatClock(startMinutes!)}`}
         {late ? " · sudah lewat" : ""}
       </span>
     </p>

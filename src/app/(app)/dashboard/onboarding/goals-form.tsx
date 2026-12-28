@@ -41,6 +41,7 @@ export type TacticDraft = {
   due_week: number | null;
   period_start_week: number;
   period_end_week: number;
+  start_time: string;
   evidence_type: EvidenceType;
   count_target: number | null;
   completion_method: CompletionMethod;
@@ -72,6 +73,7 @@ const blankTactic = (goalId: string): TacticDraft => ({
   due_week: null,
   period_start_week: 1,
   period_end_week: WEEKS,
+  start_time: "",
   evidence_type: "check",
   count_target: null,
   completion_method: "boolean",
@@ -319,6 +321,19 @@ export function GoalsForm({
                         >
                           <Trash2 aria-hidden />
                         </Button>
+                      </div>
+
+                      <div className="grid gap-1.5 sm:max-w-xs">
+                        <Label htmlFor={`tactic-time-${t.id}`}>Waktu acuan (opsional)</Label>
+                        <Input
+                          id={`tactic-time-${t.id}`}
+                          type="time"
+                          value={t.start_time}
+                          onChange={(e) => updateTactic(t.id, { start_time: e.target.value })}
+                        />
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          Hanya acuan pengurutan di Hari ini dan Dashboard, bukan batas waktu.
+                        </p>
                       </div>
 
                       <fieldset className="grid gap-3">

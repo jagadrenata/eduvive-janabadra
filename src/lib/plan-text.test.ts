@@ -46,6 +46,7 @@ test("format gabungan ringkas: target dan taktik dalam satu input", () => {
   assert.deepEqual(third.weekdays, [2, 5]);
   assert.equal(third.period_start_week, 2);
   assert.equal(third.period_end_week, 6);
+  assert.equal(third.start_time, "06:30");
   assert.equal(third.completion_method, "photo_evidence");
   assert.equal(third.evidence_question, "Rute lari mana yang ditempuh?");
 });
@@ -68,6 +69,7 @@ test("format terpisah: bagian # TARGET lalu # TAKTIK", () => {
   assert.equal(parsed.tactics[0].period_end_week, 6);
   assert.equal(parsed.tactics[3].period_start_week, 2);
   assert.equal(parsed.tactics[3].period_end_week, 12);
+  assert.equal(parsed.tactics[0].start_time, "07:00");
   assert.equal(parsed.tactics[0].completion_method, "status");
   assert.equal(parsed.tactics[3].evidence_question, "Olahraga apa yang dilakukan?");
 });
@@ -123,6 +125,14 @@ test("validasi format salah memberi pesan baris yang jelas", () => {
     assert.equal(splitPeriod.tactics[0].period_start_week, 2);
     assert.equal(splitPeriod.tactics[0].period_end_week, 6);
   }
+
+  const badTime = parsePlanText("T1 = Target\nT1.1 = Taktik | waktu: 25:00");
+  assert.equal(badTime.ok, false);
+  if (!badTime.ok) assert.match(badTime.error, /format HH:MM/);
+
+  const looseTime = parsePlanText("T1 = Target\nT1.1 = Taktik | jam: 7.30");
+  assert.equal(looseTime.ok, true);
+  if (looseTime.ok) assert.equal(looseTime.tactics[0].start_time, "07:30");
 });
 
 test("metode Indonesia diterima dan aturan field khusus metode ditegakkan", () => {
@@ -180,6 +190,7 @@ test("serialize lalu parse ulang mempertahankan target, taktik, metode, dan subt
         due_week: null,
         period_start_week: 2,
         period_end_week: 8,
+        start_time: "07:30",
         evidence_type: "note",
         count_target: null,
         completion_method: "subtask",
@@ -230,6 +241,7 @@ test("serialize lalu parse ulang mempertahankan target, taktik, metode, dan subt
   assert.deepEqual(parsed.tactics[1].weekdays, [1, 4, 6]);
   assert.equal(parsed.tactics[1].period_start_week, 2);
   assert.equal(parsed.tactics[1].period_end_week, 8);
+  assert.equal(parsed.tactics[1].start_time, "07:30");
   assert.deepEqual(parsed.tactics[1].subtasks, ["Sarapan", "Makan siang"]);
   assert.equal(parsed.tactics[2].completion_method, "photo_evidence");
   assert.equal(parsed.tactics[2].evidence_question, "Rute mana?");

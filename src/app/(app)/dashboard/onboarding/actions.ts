@@ -174,6 +174,12 @@ const tacticItemSchema = z
     due_week: z.number().int().min(1).max(12).nullable(),
     period_start_week: z.number().int().min(1, "Minggu awal periode minimal 1.").max(12).default(1),
     period_end_week: z.number().int().min(1, "Minggu akhir periode minimal 1.").max(12).default(12),
+    start_time: z
+      .string()
+      .trim()
+      .refine((value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), "Format waktu acuan tidak valid.")
+      .optional()
+      .default(""),
     evidence_type: z.enum(["check", "count", "note"]),
     count_target: z.number().int().min(1).max(50).nullable(),
     completion_method: completionMethodSchema.default("boolean"),
@@ -281,6 +287,7 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
       due_week: t.schedule_type === "due_week" ? t.due_week : null,
       period_start_week: recurring ? t.period_start_week : null,
       period_end_week: recurring ? t.period_end_week : null,
+      start_time: t.start_time || null,
       evidence_type: t.evidence_type,
       count_target: t.evidence_type === "count" ? t.count_target : null,
       completion_method: t.completion_method,
@@ -398,6 +405,7 @@ export async function saveTactics(_: ActionState, formData: FormData): Promise<A
       due_week: t.schedule_type === "due_week" ? t.due_week : null,
       period_start_week: recurring ? t.period_start_week : null,
       period_end_week: recurring ? t.period_end_week : null,
+      start_time: t.start_time || null,
       evidence_type: t.evidence_type,
       count_target: t.evidence_type === "count" ? t.count_target : null,
       completion_method: t.completion_method,
