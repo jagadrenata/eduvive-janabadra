@@ -8,6 +8,7 @@ import { loadUserPackage } from "@/lib/package-data";
 import type { PendingPackagePayment } from "@/lib/packages";
 import { loadAcceptedPartners } from "@/lib/partners";
 import { loadSubtasksByTactic } from "@/lib/completion-data";
+import { serializePlanText } from "@/lib/plan-text";
 import { isValidStartDate, recommendedStartDate, startDateRange, todayIn, weeklyLoad } from "@/lib/schedule";
 import { loadVisionMap } from "@/lib/vision-map-data";
 import { GoalsForm, type GoalDraft, type TacticDraft } from "./goals-form";
@@ -145,6 +146,19 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
       subtasks: (subtasksByTactic[t.id] ?? []).join("\n"),
       approver_id: t.approver_id ?? "",
     }));
+    const partnerNames = Object.fromEntries(partners.map((partner) => [partner.id, partner.name]));
+    const initialPlanText =
+      plan.goals.length || plan.tactics.length
+        ? serializePlanText({
+            visions: plan.visions,
+            goals: plan.goals,
+            tactics: plan.tactics.map((tactic) => ({
+              ...tactic,
+              subtasks: (subtasksByTactic[tactic.id] ?? []).map((title) => ({ title })),
+            })),
+            partnerNames,
+          })
+        : "";
     content = (
       <>
         <StepIntro step={3} title={STEP_COPY.target.title}>
@@ -156,6 +170,7 @@ export async function OnboardingFlow({ cycle, langkah }: { cycle: Cycle; langkah
             initialTactics={initialTactics}
             visions={plan.visions}
             partners={partners.map((partner: { id: string; name: string }) => ({ id: partner.id, name: partner.name }))}
+            initialPlanText={initialPlanText}
           />
         ) : (
           <p className="rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">

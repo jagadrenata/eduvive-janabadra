@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, ListChecks, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CompletionGuide } from "@/components/completion-guide";
+import { PlanTextFields } from "@/components/plan-text-fields";
 import { WEEKDAY_LABELS, WEEKDAY_SHORT } from "@/lib/constants";
 import {
   COMPLETION_METHOD_META,
@@ -17,7 +18,7 @@ import {
 import type { Vision } from "@/lib/data";
 import { weeklyLoad, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
-import { saveGoalsAndTactics } from "./actions";
+import { saveGoalsAndTactics, saveGoalsText } from "./actions";
 import { WizardForm, fieldClass, newId } from "./wizard-form";
 
 export type GoalDraft = {
@@ -80,11 +81,13 @@ export function GoalsForm({
   initialTactics,
   visions,
   partners = [],
+  initialPlanText = "",
 }: {
   initial: GoalDraft[];
   initialTactics: TacticDraft[];
   visions: Pick<Vision, "id" | "area" | "twelve_week_text">[];
   partners?: { id: string; name: string }[];
+  initialPlanText?: string;
 }) {
   const blankGoal = (visionId = visions[0]?.id ?? ""): GoalDraft => ({
     id: newId(),
@@ -97,6 +100,8 @@ export function GoalsForm({
     metric_unit: "",
   });
 
+  const [mode, setMode] = useState<"list" | "text">("list");
+  const [planText, setPlanText] = useState(initialPlanText);
   const [goals, setGoals] = useState<GoalDraft[]>(() => (initial.length ? initial : visions.map((v) => blankGoal(v.id))));
   const [tactics, setTactics] = useState<TacticDraft[]>(() =>
     initialTactics.length ? initialTactics : goals.map((g) => blankTactic(g.id)),
@@ -142,6 +147,39 @@ export function GoalsForm({
   };
 
   return (
+    <div className="grid gap-6">
+      <div
+        role="tablist"
+        aria-label="Mode penyusunan target dan taktik"
+        className="flex w-full gap-1 rounded-xl border border-border bg-card p-1 sm:w-auto sm:justify-self-start"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "list"}
+          onClick={() => setMode("list")}
+          className={cn(
+            "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-10 sm:flex-none",
+            mode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <ListChecks className="size-4" aria-hidden /> Mode daftar
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "text"}
+          onClick={() => setMode("text")}
+          className={cn(
+            "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-10 sm:flex-none",
+            mode === "text" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <FileText className="size-4" aria-hidden /> Mode teks
+        </button>
+      </div>
+
+      {mode === "list" ? (
     <WizardForm action={saveGoalsAndTactics} payload={payload} backHref="/dashboard?langkah=kepemilikan">
       <div className="surface sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl px-4 py-3 text-sm">
         <span>
@@ -476,5 +514,16 @@ export function GoalsForm({
         <Plus aria-hidden /> Tambah target
       </Button>
     </WizardForm>
+      ) : (
+        <WizardForm action={saveGoalsText} payload={{ text: planText }} backHref="/dashboard?langkah=kepemilikan">
+          <PlanTextFields
+            value={planText}
+            onChange={setPlanText}
+            headingId="mode-teks-target-onboarding"
+            textareaId="onboarding-plan-text"
+          />
+        </WizardForm>
+      )}
+    </div>
   );
 }

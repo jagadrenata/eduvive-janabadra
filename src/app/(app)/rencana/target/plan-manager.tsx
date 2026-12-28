@@ -23,7 +23,7 @@ import {
 } from "@/lib/completion";
 import { WEEKDAY_SHORT } from "@/lib/constants";
 import type { Goal, Tactic, Vision } from "@/lib/data";
-import { WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
+import { formatDate, WEEKS, type EvidenceType, type ScheduleType } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { deleteGoal, deleteTactic, upsertGoal, upsertTactic } from "./actions";
 import { PlanTextEditor } from "./plan-text-editor";
@@ -83,7 +83,9 @@ export function PlanManager({
   const [editingTactic, setEditingTactic] = useState<Tactic | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const visibleTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextWeekStart);
+  const nextWeekTactics = tactics.filter((t) => !t.active_until || t.active_until >= nextWeekStart);
+  const currentTactics = tactics.filter((t) => !t.active_until || t.active_until >= today);
+  const historyTactics = tactics.filter((t) => Boolean(t.active_until && t.active_until < today));
 
   function handleDeleteGoal(goal: Goal) {
     if (!window.confirm(`Hapus target "${goal.title}" beserta taktiknya?`)) return;
@@ -216,7 +218,9 @@ export function PlanManager({
 
       <div className="grid gap-4">
         {goals.map((g) => {
-          const ownTactics = visibleTactics.filter((t) => t.goal_id === g.id);
+          const ownTactics = currentTactics.filter((t) => t.goal_id === g.id);
+          const ownNextWeekTactics = nextWeekTactics.filter((t) => t.goal_id === g.id);
+          const ownHistory = historyTactics.filter((t) => t.goal_id === g.id);
           const showTacticForm = tacticFormForGoal === g.id || editingTactic?.goal_id === g.id;
           return (
             <article key={g.id} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
@@ -224,7 +228,7 @@ export function PlanManager({
                 <div className="grid min-w-0 gap-1">
                   <p className="text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">Target</p>
                   <h3 className="section-title text-lg text-pretty">{g.title}</h3>
-                  <p className="text-xs text-muted-foreground">{ownTactics.length} taktik terjadwal minggu depan</p>
+                  <p className="text-xs text-muted-foreground">{ownNextWeekTactics.length} taktik terjadwal minggu depan</p>
                 </div>
                 {!locked ? (
                   <div className="flex shrink-0 gap-1">
@@ -259,6 +263,7 @@ export function PlanManager({
                 {ownTactics.map((t) => {
                   const startsNextWeek = Boolean(t.active_from && t.active_from > today);
                   const stoppingNextWeek = Boolean(t.active_until && t.active_until < nextWeekStart);
+                  const isClosedVersion = Boolean(t.active_until && t.active_until < nextWeekStart);
                   return (
                     <li key={t.id} className="grid gap-2 rounded-xl border border-border bg-background/60 p-3 sm:p-3.5">
                       <div className="flex items-start justify-between gap-2">
@@ -277,7 +282,7 @@ export function PlanManager({
                                 : ""}
                           </p>
                         </div>
-                        {!locked ? (
+                        {!locked && !isClosedVersion ? (
                           <div className="flex shrink-0 gap-0.5">
                             <Button
                               type="button"
@@ -328,9 +333,37 @@ export function PlanManager({
                   );
                 })}
                 {!ownTactics.length ? (
-                  <li className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada taktik untuk target ini.</li>
+                  <li className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">Belum ada taktik aktif untuk target ini.</li>
                 ) : null}
               </ul>
+
+              {ownHistory.length ? (
+                <details className="rounded-xl border border-border bg-muted/20 p-3.5">
+                  <summary className="cursor-pointer text-sm font-medium underline-offset-4 hover:underline">
+                    Riwayat versi taktik ({ownHistory.length})
+                  </summary>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Versi lama tetap tersimpan agar riwayat metode, catatan, dan persetujuannya tidak hilang.
+                  </p>
+                  <ul className="mt-3 grid gap-2" aria-label={`Riwayat taktik untuk target ${g.title}`}>
+                    {ownHistory.map((t) => (
+                      <li key={t.id} className="grid gap-1 rounded-lg border border-border bg-background/60 p-3">
+                        <p className="text-sm font-medium leading-snug text-pretty">{t.title}</p>
+                        <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                          <ListChecks className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                          {scheduleLabel(t)}
+                        </p>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          Metode: <span className="font-medium text-foreground">{completionMethodShort(t.completion_method)}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Berlaku {t.active_from ? formatDate(t.active_from, true) : "sejak awal"} – {t.active_until ? formatDate(t.active_until, true) : "sekarang"}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
 
               <dl className="grid gap-3 rounded-xl border border-border bg-muted/25 p-3.5 text-sm sm:grid-cols-2">
                 {g.metric_target !== null ? (

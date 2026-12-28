@@ -7,7 +7,8 @@ import { encrypt, encryptOpt } from "@/lib/crypto";
 import { COMPLETION_METHODS, parseSubtaskLines, validateSubtaskTitles, type CompletionMethod } from "@/lib/completion";
 import { clearCycleSubtasks, insertSubtaskRows } from "@/lib/completion-server";
 import { loadAcceptedPartners } from "@/lib/partners";
-import { getOrCreateDraft, requireUser, type Supabase } from "@/lib/data";
+import { persistPlanText } from "@/lib/plan-text-server";
+import { getOrCreateDraft, getProfile, requireUser, type Supabase } from "@/lib/data";
 import { COMMITMENT_PROMISES, REQUIRED_OWNERSHIP } from "@/lib/constants";
 import { isValidStartDate, startDateRange, todayIn } from "@/lib/schedule";
 import type { ActionState } from "@/components/common";
@@ -286,6 +287,30 @@ export async function saveGoalsAndTactics(_: ActionState, formData: FormData): P
   await pruneRows(supabase, "goals", cycle.id, goalRows.map((r) => r.id));
   const subtaskResult = await persistSubtasks(supabase, cycle.id, data.tactics);
   if (subtaskResult.error) return { error: subtaskResult.error };
+  await advance(supabase, cycle.id, cycle.wizard_step, 4);
+  return finish(formData, "/dashboard?langkah=komitmen");
+}
+
+const goalTextSchema = z.object({
+  text: z.string("Teks rencana tidak terbaca. Muat ulang halaman.").max(200_000, "Teks rencana maksimal 200.000 karakter."),
+});
+
+export async function saveGoalsText(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { data, error } = readPayload(formData, goalTextSchema);
+  if (!data) return { error };
+
+  const { supabase } = await requireUser();
+  const cycle = await getOrCreateDraft();
+  if (cycle.status === "active") return { error: "Siklus sudah aktif. Kelola target dan taktik di halaman Rencana." };
+  const profile = await getProfile();
+  const today = todayIn(profile.timezone);
+  if (cycle.start_date && today >= cycle.start_date) {
+    return { error: "Mode teks hanya bisa dipakai sebelum siklus dimulai. Gunakan mode daftar untuk perubahan saat siklus berjalan." };
+  }
+
+  const result = await persistPlanText(supabase, cycle.id, data.text, { requireTacticPerGoal: true });
+  if (!result.ok) return { error: result.error };
+
   await advance(supabase, cycle.id, cycle.wizard_step, 4);
   return finish(formData, "/dashboard?langkah=komitmen");
 }

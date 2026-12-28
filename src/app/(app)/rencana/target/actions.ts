@@ -5,10 +5,10 @@ import { z } from "zod";
 import { isPlanEditable } from "@/lib/commitment";
 import { encrypt, encryptOpt } from "@/lib/crypto";
 import { COMPLETION_METHODS, parseSubtaskLines, validateSubtaskTitles, type CompletionMethod } from "@/lib/completion";
-import { clearCycleSubtasks, insertSubtaskRows, replaceSubtaskRows } from "@/lib/completion-server";
+import { replaceSubtaskRows } from "@/lib/completion-server";
 import { getCurrentCycle, getProfile, requireUser, type Cycle, type Supabase } from "@/lib/data";
 import { loadAcceptedPartners } from "@/lib/partners";
-import { parsePlanText } from "@/lib/plan-text";
+import { persistPlanText } from "@/lib/plan-text-server";
 import { addDays, cycleWeek, formatDate, nextWeekStart, todayIn, weekStartDate, WEEKS } from "@/lib/schedule";
 import type { ActionState } from "@/components/common";
 
@@ -108,6 +108,17 @@ export async function upsertGoal(_: ActionState, formData: FormData): Promise<Ac
   return { ok: true, message: "Target ditambahkan. Tambahkan taktik untuk target ini." };
 }
 
+async function hasTacticHistory(supabase: Supabase, tacticIds: string[]): Promise<boolean> {
+  if (!tacticIds.length) return false;
+  const checks = await Promise.all(
+    ["tactic_logs", "tactic_subtask_logs", "tactic_files", "tactic_activities", "tactic_approvals"].map((table) =>
+      supabase.from(table).select("*", { count: "exact", head: true }).in("tactic_id", tacticIds),
+    ),
+  );
+  // Tabel fitur metode mungkin belum ada bila migrasi belum dijalankan; abaikan error tersebut.
+  return checks.some((result) => !result.error && (result.count ?? 0) > 0);
+}
+
 export async function deleteGoal(goalId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!z.uuid().safeParse(goalId).success) return { ok: false, error: "ID target tidak valid." };
   const cycle = await getCurrentCycle();
@@ -118,6 +129,19 @@ export async function deleteGoal(goalId: string): Promise<{ ok: true } | { ok: f
 
   const { count } = await supabase.from("goals").select("id", { count: "exact", head: true }).eq("cycle_id", cycle.id);
   if ((count ?? 0) <= 1) return { ok: false, error: "Minimal harus ada satu target dalam siklus." };
+
+  const { data: goalTactics } = await supabase
+    .from("tactics")
+    .select("id")
+    .eq("goal_id", goalId)
+    .eq("cycle_id", cycle.id);
+  const tacticIds = ((goalTactics ?? []) as { id: string }[]).map((tactic) => tactic.id);
+  if (await hasTacticHistory(supabase, tacticIds)) {
+    return {
+      ok: false,
+      error: "Target ini sudah memiliki riwayat eksekusi sehingga tidak bisa dihapus agar riwayat metode dan catatannya tetap tersimpan.",
+    };
+  }
 
   const { error } = await supabase.from("goals").delete().eq("id", goalId).eq("cycle_id", cycle.id);
   if (error) return { ok: false, error: "Target gagal dihapus." };
@@ -343,13 +367,6 @@ export async function savePlanText(value: string): Promise<SavePlanTextResult> {
   if (typeof value !== "string" || value.length > 200_000) {
     return { ok: false, error: "Teks rencana maksimal 200.000 karakter." };
   }
-  const parsed = parsePlanText(value);
-  if (!parsed.ok) return { ok: false, error: parsed.error };
-  if (!parsed.goals.length) {
-    return { ok: false, error: "Tulis minimal satu target, contoh: T1 = Menaikkan berat badan 6 kg | metrik: 60 -> 66 kg." };
-  }
-  if (parsed.goals.length > 50) return { ok: false, error: "Maksimal 50 target dalam satu siklus." };
-  if (parsed.tactics.length > 300) return { ok: false, error: "Maksimal 300 taktik dalam satu siklus." };
 
   const cycle = await getCurrentCycle();
   if (!cycle) return { ok: false, error: "Belum ada rencana." };
@@ -366,168 +383,14 @@ export async function savePlanText(value: string): Promise<SavePlanTextResult> {
   }
 
   const { supabase } = await requireUser();
-  const [{ data: visionData }, { data: existingGoalData }, { data: existingTacticData }] = await Promise.all([
-    supabase.from("visions").select("id, area").eq("cycle_id", cycle.id).order("sort_order"),
-    supabase.from("goals").select("id, vision_id").eq("cycle_id", cycle.id).order("sort_order"),
-    supabase.from("tactics").select("id, goal_id").eq("cycle_id", cycle.id).order("sort_order"),
-  ]);
-
-  const visions = (visionData ?? []) as { id: string; area: string | null }[];
-  if (!visions.length) {
-    return { ok: false, error: "Tambahkan minimal satu visi 12 minggu di halaman Visi sebelum menyimpan target." };
-  }
-  const visionByCode = new Map<string, string>();
-  const visionCodes: string[] = [];
-  for (const vision of visions) {
-    const code = (vision.area ?? "").trim();
-    if (!code) continue;
-    visionByCode.set(code.toLowerCase(), vision.id);
-    visionCodes.push(code);
-  }
-
-  const existingGoals = (existingGoalData ?? []) as { id: string; vision_id: string | null }[];
-  const existingTacticsByGoal = new Map<string, string[]>();
-  for (const tactic of (existingTacticData ?? []) as { id: string; goal_id: string }[]) {
-    const list = existingTacticsByGoal.get(tactic.goal_id) ?? [];
-    list.push(tactic.id);
-    existingTacticsByGoal.set(tactic.goal_id, list);
-  }
-
-  const goalIdByCode = new Map<string, string>();
-  const newGoalIds = new Set<string>();
-  const goalRows: Record<string, unknown>[] = [];
-
-  for (let index = 0; index < parsed.goals.length; index++) {
-    const goal = parsed.goals[index];
-    const existing = existingGoals[index];
-    const id = existing?.id ?? crypto.randomUUID();
-    let visionId = existing?.vision_id ?? visions[0]?.id ?? null;
-    if (goal.visionCode) {
-      const found = visionByCode.get(goal.visionCode.trim().toLowerCase());
-      if (!found) {
-        return {
-          ok: false,
-          error: `Target ${goal.code}: visi "${goal.visionCode}" tidak ditemukan. Kode visi yang tersedia: ${visionCodes.join(", ") || "(belum ada)"}.`,
-        };
-      }
-      visionId = found;
-    }
-    if (!visionId) {
-      return { ok: false, error: `Target ${goal.code}: hubungkan dengan visi 12 minggu terlebih dahulu.` };
-    }
-    goalIdByCode.set(goal.code, id);
-    newGoalIds.add(id);
-    goalRows.push({
-      id,
-      cycle_id: cycle.id,
-      vision_id: visionId,
-      title: encrypt(goal.title),
-      why_important: encryptOpt(goal.why_important),
-      what_changes: encryptOpt(goal.what_changes),
-      metric_start: goal.metric_target === null ? null : (goal.metric_start ?? 0),
-      metric_target: goal.metric_target,
-      metric_current: goal.metric_target === null ? null : (goal.metric_start ?? 0),
-      metric_unit: goal.metric_unit || null,
-      sort_order: index,
-    });
-  }
-
-  const partnerByName = new Map<string, string>();
-  const partnerNames: string[] = [];
-  if (parsed.tactics.some((tactic) => tactic.approver)) {
-    const partners = await loadAcceptedPartners(supabase);
-    for (const partner of partners) {
-      partnerByName.set(partner.name.trim().toLowerCase(), partner.id);
-      partnerNames.push(partner.name);
-    }
-  }
-
-  const newTacticIds = new Set<string>();
-  const tacticRows: Record<string, unknown>[] = [];
-  const subtasksToInsert: { tacticId: string; titles: string[] }[] = [];
-  const usedByGoal = new Map<string, number>();
-
-  for (let index = 0; index < parsed.tactics.length; index++) {
-    const tactic = parsed.tactics[index];
-    const goalId = goalIdByCode.get(tactic.goalCode);
-    if (!goalId) {
-      return { ok: false, error: `Taktik ${tactic.code} merujuk target ${tactic.goalCode} yang tidak ditemukan.` };
-    }
-    const existingList = existingTacticsByGoal.get(goalId) ?? [];
-    const used = usedByGoal.get(goalId) ?? 0;
-    usedByGoal.set(goalId, used + 1);
-    const id = existingList[used] ?? crypto.randomUUID();
-    newTacticIds.add(id);
-
-    let approverId: string | null = null;
-    if (tactic.approver) {
-      const found = partnerByName.get(tactic.approver.trim().toLowerCase());
-      if (!found) {
-        const available = partnerNames.length ? partnerNames.join(", ") : "(belum ada partner terhubung)";
-        return {
-          ok: false,
-          error: `Taktik ${tactic.code}: verifikator "${tactic.approver}" tidak ditemukan. Pilihan: ${available}. Hubungkan partner di halaman Partner & PPM terlebih dahulu.`,
-        };
-      }
-      approverId = found;
-    }
-
-    tacticRows.push({
-      id,
-      goal_id: goalId,
-      cycle_id: cycle.id,
-      title: encrypt(tactic.title),
-      schedule_type: tactic.schedule_type,
-      weekdays: tactic.schedule_type === "weekdays" ? [...new Set(tactic.weekdays)].sort() : null,
-      due_week: tactic.schedule_type === "due_week" ? tactic.due_week : null,
-      evidence_type: tactic.evidence_type,
-      count_target: tactic.evidence_type === "count" ? tactic.count_target : null,
-      completion_method: tactic.completion_method,
-      evidence_question: tactic.completion_method === "photo_evidence" ? encryptOpt(tactic.evidence_question) : null,
-      approver_id: approverId,
-      active_from: null,
-      active_until: null,
-      sort_order: index,
-    });
-    if (tactic.completion_method === "subtask") {
-      subtasksToInsert.push({ tacticId: id, titles: tactic.subtasks });
-    }
-  }
-
-  const { error: goalError } = await supabase.from("goals").upsert(goalRows);
-  if (goalError) return { ok: false, error: "Target gagal disimpan dari teks. Coba lagi." };
-
-  const { error: tacticError } = await supabase.from("tactics").upsert(tacticRows);
-  if (tacticError) {
-    return { ok: false, error: completionColumnMessage(tacticError.code) ?? "Taktik gagal disimpan dari teks. Coba lagi." };
-  }
-
-  let pruneTactics = supabase.from("tactics").delete().eq("cycle_id", cycle.id);
-  if (newTacticIds.size) pruneTactics = pruneTactics.not("id", "in", `(${[...newTacticIds].join(",")})`);
-  const { error: pruneTacticError } = await pruneTactics;
-  if (pruneTacticError) return { ok: false, error: "Taktik lama gagal dibersihkan." };
-
-  let pruneGoals = supabase.from("goals").delete().eq("cycle_id", cycle.id);
-  if (newGoalIds.size) pruneGoals = pruneGoals.not("id", "in", `(${[...newGoalIds].join(",")})`);
-  const { error: pruneGoalError } = await pruneGoals;
-  if (pruneGoalError) return { ok: false, error: "Target lama gagal dibersihkan." };
-
-  const clearSubtasks = await clearCycleSubtasks(supabase, cycle.id);
-  if (clearSubtasks.error) return { ok: false, error: clearSubtasks.error };
-  for (const item of subtasksToInsert) {
-    const inserted = await insertSubtaskRows(supabase, {
-      cycleId: cycle.id,
-      tacticId: item.tacticId,
-      titles: item.titles,
-    });
-    if (inserted.error) return { ok: false, error: inserted.error };
-  }
+  const result = await persistPlanText(supabase, cycle.id, value);
+  if (!result.ok) return { ok: false, error: result.error };
 
   revalidatePlan();
   return {
     ok: true,
-    message: `${parsed.goals.length} target dan ${parsed.tactics.length} taktik tersimpan dari teks.`,
-    goals: parsed.goals.length,
-    tactics: parsed.tactics.length,
+    message: `${result.goals} target dan ${result.tactics} taktik tersimpan dari teks.`,
+    goals: result.goals,
+    tactics: result.tactics,
   };
 }
