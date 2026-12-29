@@ -147,6 +147,33 @@ export function editableDates(startDate: string, today: string): string[] {
   return dates;
 }
 
+/** Admin bisa membuka edit progres historis sementara lewat tiket (tanpa membaca isi progres). */
+export function isProgressEditGrantActive(progressEditUntil: string | null | undefined, nowMs: number = Date.now()): boolean {
+  if (!progressEditUntil) return false;
+  const until = new Date(progressEditUntil).getTime();
+  return Number.isFinite(until) && until > nowMs;
+}
+
+/**
+ * Tanggal progres yang boleh diisi/diubah. Normalnya hanya minggu berjalan
+ * (plus tenggang hari refleksi). Saat admin membuka kunci sementara lewat tiket,
+ * seluruh tanggal siklus sampai hari ini boleh diubah tanpa melihat detail progres.
+ */
+export function progressEditableDates(
+  startDate: string | null | undefined,
+  today: string,
+  progressEditUntil?: string | null,
+  nowMs: number = Date.now(),
+): string[] {
+  if (!startDate || today < startDate) return [];
+  if (!isProgressEditGrantActive(progressEditUntil, nowMs)) return editableDates(startDate, today);
+  const cycleEnd = addDays(startDate, WEEKS * 7 - 1);
+  const end = today < cycleEnd ? today : cycleEnd;
+  const dates: string[] = [];
+  for (let d = startDate; d <= end; d = addDays(d, 1)) dates.push(d);
+  return dates;
+}
+
 export function weekRange(startDate: string, week: number): { start: string; end: string; dates: string[] } {
   const start = addDays(startDate, (week - 1) * 7);
   const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
 import { decryptOpt } from "@/lib/crypto";
 import { WEEKDAY_SHORT } from "@/lib/constants";
-import { cycleWeek, editableDates, formatDate, isoWeekday, itemsForDate, remainingScheduledOccurrences, todayIn, WEEKS } from "@/lib/schedule";
+import { cycleWeek, formatDate, isProgressEditGrantActive, isoWeekday, itemsForDate, progressEditableDates, remainingScheduledOccurrences, todayIn, WEEKS } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { loadRecommendations } from "@/lib/recommendations";
 import { actorNameMap, loadPlanDetails } from "@/lib/completion-data";
@@ -70,7 +70,9 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
     );
   }
 
-  const editable = editableDates(start, today);
+  const editable = progressEditableDates(start, today, cycle.progress_edit_until);
+  const progressGrantActive =
+    cycle.status === "active" && isProgressEditGrantActive(cycle.progress_edit_until) && !progressEditableDates(start, today, null).includes(start);
   const { tanggal } = await searchParams;
   const date = typeof tanggal === "string" && editable.includes(tanggal) ? tanggal : today;
 
@@ -167,6 +169,21 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
             dibaca, paket dipilih, dan tanggal mulai ditetapkan. Tidak ada log yang ditulis selama pratinjau.
           </span>
         </p>
+      ) : progressGrantActive ? (
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-success/40 bg-success/10 p-3.5 text-sm leading-relaxed">
+          <Lock className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+          <span>
+            Admin mengonfirmasi permintaan perubahan progresmu tanpa membaca detail isinya. Progres sebelum hari ini bisa diubah sementara sampai{" "}
+            {cycle.progress_edit_until
+              ? new Date(cycle.progress_edit_until).toLocaleString("id-ID", {
+                  timeZone: profile.timezone,
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })
+              : "batas waktu"}
+            . Setelah itu progres terkunci kembali.
+          </span>
+        </p>
       ) : null}
 
       <div className="grid gap-2">
@@ -199,9 +216,19 @@ export default async function TodayPage({ searchParams }: PageProps<"/hari-ini">
             );
           })}
         </nav>
-        <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
-          <Lock className="size-3 shrink-0" aria-hidden /> Hari dari minggu yang sudah lewat terkunci agar skor tetap jujur.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="flex items-center gap-1.5">
+            <Lock className="size-3 shrink-0" aria-hidden /> Hari dari minggu yang sudah lewat terkunci agar skor tetap jujur.
+          </p>
+          {!progressGrantActive ? (
+            <Link
+              href="/tiket?baru=1&terkait=progress"
+              className="inline-flex min-h-9 items-center rounded-lg font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Ajukan perubahan progres lewat tiket
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {todayHint ? (

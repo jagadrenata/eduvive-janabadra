@@ -36,7 +36,7 @@ export default async function AdminTicketsPage() {
       <PageHeader
         eyebrow="Ruang pengelola"
         title="Tiket bantuan"
-        description="Tiket dari pengguna beserta permintaan perubahan target/taktik. Balas lewat halaman detail; subjek dan pesan didekripsi hanya di server untuk keperluan balasan."
+        description="Tiket dari pengguna beserta permintaan perubahan target/taktik dan konfirmasi perubahan progres. Admin tidak membaca isi progres; balas lewat halaman detail."
       />
       {error ? (
         <p role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm leading-relaxed text-destructive">

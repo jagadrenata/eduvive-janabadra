@@ -18,7 +18,7 @@ import {
 } from "@/lib/completion";
 import { logTacticActivity, signedUrlForPath, syncMethodCompletion, tacticFeatureError } from "@/lib/completion-server";
 import { getProfile, requireActiveCycle, requireUser, type Supabase } from "@/lib/data";
-import { editableDates, todayIn } from "@/lib/schedule";
+import { progressEditableDates, todayIn } from "@/lib/schedule";
 import { localParts, parseClock, zonedToUtcIso } from "@/lib/time";
 
 const logSchema = z.object({
@@ -98,8 +98,9 @@ async function assertEditable(date: string) {
   const cycle = await requireActiveCycle();
   const profile = await getProfile();
   const today = todayIn(profile.timezone);
-  if (!editableDates(cycle.start_date, today).includes(date)) {
-    throw new Error("Tanggal ini sudah terkunci atau belum tiba.");
+  if (!progressEditableDates(cycle.start_date, today, cycle.progress_edit_until).includes(date)) {
+    if (date > today) throw new Error("Tanggal ini belum tiba.");
+    throw new Error("Tanggal ini sudah terkunci. Ajukan perubahan progres lewat tiket agar admin membuka kunci sementara.");
   }
   return cycle;
 }

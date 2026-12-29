@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { encrypt } from "@/lib/crypto";
-import { requireUser, type Supabase } from "@/lib/data";
-import { parseProgressImport } from "@/lib/progress-import";
+import { loadPlan, requireUser, type Supabase } from "@/lib/data";
+import {
+  buildProgressImportTactics,
+  parseProgressImport,
+  parseProgressImportForm,
+  type ProgressImportRequest,
+  type ProgressImportTactic,
+} from "@/lib/progress-import";
 import { addDays, todayIn, WEEKS } from "@/lib/schedule";
-import { saveVisionText } from "@/app/(app)/rencana/visi/actions";
-import { savePlanText } from "@/app/(app)/rencana/target/actions";
 import { materializeTacticPeriods } from "@/lib/tactic-period-server";
 
 export type ImportProgressResult =
@@ -14,12 +18,8 @@ export type ImportProgressResult =
   | { ok: false; error: string };
 
 type CycleRow = { id: string; status: "draft" | "active"; start_date: string | null; wizard_step: number };
-type TacticRow = {
-  id: string;
-  evidence_type: "check" | "count" | "note";
-  count_target: number | null;
-  completion_method: string;
-};
+
+const PLAN_HINT = "Susun visi, target, dan taktik terlebih dahulu di Dashboard atau halaman Rencana.";
 
 function revalidateImport() {
   revalidatePath("/", "layout");
@@ -34,14 +34,23 @@ function revalidateImport() {
 }
 
 /**
- * Impor siklus yang sudah berjalan: peta visi, target, taktik, dan log progres.
- * Rencana disusun saat siklus masih draf tanpa start_date agar lolos kunci
- * rencana, log disimpan sebelum siklus aktif agar tidak memicu reward lampau,
- * lalu siklus diaktifkan dengan tanggal mulai historis.
+ * Impor siklus yang sudah berjalan: hanya tanggal mulai/identitas siklus dan
+ * log progres. Visi, target, dan taktik dibaca dari rencana draf yang sudah
+ * disusun di Dashboard/Rencana; log disimpan sebelum siklus aktif agar tidak
+ * memicu reward lampau, lalu siklus diaktifkan dengan tanggal mulai historis.
  */
-export async function importProgress(raw: string): Promise<ImportProgressResult> {
-  if (typeof raw !== "string" || raw.length > 300_000) {
-    return { ok: false, error: "Teks impor tidak valid atau terlalu panjang." };
+export async function importProgress(request: ProgressImportRequest): Promise<ImportProgressResult> {
+  if (!request || typeof request !== "object") {
+    return { ok: false, error: "Data impor tidak valid." };
+  }
+  if (request.mode === "text") {
+    if (typeof request.text !== "string" || request.text.length > 300_000) {
+      return { ok: false, error: "Teks impor tidak valid atau terlalu panjang." };
+    }
+  } else if (request.mode === "form") {
+    if (!Array.isArray(request.rows)) return { ok: false, error: "Daftar progres tidak valid." };
+  } else {
+    return { ok: false, error: "Mode impor tidak dikenal." };
   }
 
   const { supabase, userId } = await requireUser();
@@ -52,17 +61,6 @@ export async function importProgress(raw: string): Promise<ImportProgressResult>
     .maybeSingle<{ full_name: string | null; timezone: string | null }>();
   const timezone = profile?.timezone ?? "Asia/Jakarta";
   const today = todayIn(timezone);
-  const parsed = parseProgressImport(raw, today);
-  if (!parsed.ok) return { ok: false, error: parsed.error };
-
-  const earliest = addDays(today, -(WEEKS * 7 - 1));
-  const startDate = parsed.cycle.startDate;
-  if (startDate > today) {
-    return { ok: false, error: "Tanggal mulai impor tidak boleh di masa depan. Impor dipakai untuk siklus yang sudah berjalan." };
-  }
-  if (startDate < earliest) {
-    return { ok: false, error: "Tanggal mulai impor paling lama 12 minggu lalu karena siklus Eduvive berlangsung 12 minggu." };
-  }
 
   const { data: cycles, error: cycleQueryError } = await supabase
     .from("cycles")
@@ -74,15 +72,52 @@ export async function importProgress(raw: string): Promise<ImportProgressResult>
     return { ok: false, error: "Kamu masih punya siklus aktif. Impor progres hanya untuk siklus baru sebelum ada siklus aktif." };
   }
 
-  let cycle = (cycles ?? []).find((item) => item.status === "draft");
+  const cycle = (cycles ?? []).find((item) => item.status === "draft");
   if (!cycle) {
-    const { data: created, error: createError } = await supabase
-      .from("cycles")
-      .insert({ status: "draft", wizard_step: 1, start_date: null })
-      .select("id, status, start_date, wizard_step")
-      .single<CycleRow>();
-    if (createError || !created) return { ok: false, error: "Draf siklus gagal dibuat. Coba lagi." };
-    cycle = created;
+    return { ok: false, error: `Belum ada rencana draf untuk diimpor. ${PLAN_HINT}` };
+  }
+
+  const plan = await loadPlan(supabase, cycle.id);
+  if (!plan.goals.length || !plan.tactics.length) {
+    return { ok: false, error: `Rencana belum punya target dan taktik. ${PLAN_HINT}` };
+  }
+
+  const codedTactics = buildProgressImportTactics(plan.goals, plan.tactics);
+  const tacticOptions: ProgressImportTactic[] = codedTactics.map((tactic) => ({
+    code: tactic.code,
+    title: tactic.title,
+    schedule_type: tactic.schedule_type,
+    weekdays: tactic.weekdays,
+    due_week: tactic.due_week,
+    period_start_week: tactic.period_start_week,
+    period_end_week: tactic.period_end_week,
+    active_from: tactic.active_from,
+    active_until: tactic.active_until,
+    evidence_type: tactic.evidence_type,
+    count_target: tactic.count_target,
+  }));
+
+  const parsed =
+    request.mode === "text"
+      ? parseProgressImport(request.text, { tactics: tacticOptions, today })
+      : parseProgressImportForm(
+          {
+            startDate: request.startDate,
+            commitmentName: request.commitmentName,
+            accountabilityActions: request.accountabilityActions,
+            rows: request.rows,
+          },
+          { tactics: tacticOptions, today },
+        );
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+
+  const earliest = addDays(today, -(WEEKS * 7 - 1));
+  const startDate = parsed.cycle.startDate;
+  if (startDate > today) {
+    return { ok: false, error: "Tanggal mulai impor tidak boleh di masa depan. Impor dipakai untuk siklus yang sudah berjalan." };
+  }
+  if (startDate < earliest) {
+    return { ok: false, error: "Tanggal mulai impor paling lama 12 minggu lalu karena siklus Eduvive berlangsung 12 minggu." };
   }
 
   const nowIso = new Date().toISOString();
@@ -105,31 +140,8 @@ export async function importProgress(raw: string): Promise<ImportProgressResult>
     .maybeSingle<{ id: string }>();
   if (prepareError || !prepared) return { ok: false, error: "Siklus draf gagal disiapkan untuk impor. Coba lagi." };
 
-  // Simpan peta visi lebih dulu agar kode 12W.xx tersedia untuk target.
-  const visionResult = await saveVisionText(parsed.visionText);
-  if (!visionResult.ok) return { ok: false, error: visionResult.error };
-
-  // Simpan target dan taktik memakai parser teks yang sama dengan halaman Rencana.
-  const planResult = await savePlanText(parsed.planText);
-  if (!planResult.ok) return { ok: false, error: planResult.error };
-
-  const { data: tacticRows, error: tacticError } = await supabase
-    .from("tactics")
-    .select("id, evidence_type, count_target, completion_method")
-    .eq("cycle_id", cycle.id)
-    .order("sort_order")
-    .returns<TacticRow[]>();
-  if (tacticError || !tacticRows) return { ok: false, error: "Taktik hasil impor gagal dibaca ulang. Coba lagi." };
-
-  // Urutan taktik hasil savePlanText sama dengan parsed.plan.tactics, termasuk kode asli.
-  const tacticByCode = new Map<string, TacticRow>();
-  for (let i = 0; i < parsed.plan.tactics.length; i++) {
-    const row = tacticRows[i];
-    if (!row) return { ok: false, error: `Taktik ${parsed.plan.tactics[i].code} gagal dipetakan setelah impor.` };
-    tacticByCode.set(parsed.plan.tactics[i].code.toUpperCase(), row);
-  }
-
-  await clearLogsForTactics(supabase, tacticRows.map((row) => row.id));
+  const tacticByCode = new Map(codedTactics.map((tactic) => [tactic.code.toUpperCase(), tactic]));
+  await clearLogsForTactics(supabase, plan.tactics.map((tactic) => tactic.id));
 
   const logRows = new Map<
     string,
@@ -145,7 +157,7 @@ export async function importProgress(raw: string): Promise<ImportProgressResult>
 
   for (const entry of parsed.progress) {
     const tactic = tacticByCode.get(entry.tacticCode.toUpperCase());
-    if (!tactic) return { ok: false, error: `Baris ${entry.lineNo}: taktik ${entry.tacticCode} tidak ditemukan.` };
+    if (!tactic) return { ok: false, error: `Baris ${entry.lineNo}: taktik ${entry.tacticCode} tidak ditemukan di rencana.` };
     for (const date of entry.dates) {
       const count = entry.count ?? (entry.done && tactic.evidence_type === "count" ? (tactic.count_target ?? 1) : 0);
       let workflowStatus: string | null = null;
@@ -194,7 +206,7 @@ export async function importProgress(raw: string): Promise<ImportProgressResult>
   revalidateImport();
   return {
     ok: true,
-    message: `Impor selesai: ${planResult.goals} target, ${planResult.tactics} taktik, dan ${logRows.size} catatan progres sejak ${startDate}.`,
+    message: `Impor selesai: ${logRows.size} catatan progres sejak ${startDate} untuk rencana yang sudah ada.`,
     redirectTo: "/paket?impor=1",
   };
 }

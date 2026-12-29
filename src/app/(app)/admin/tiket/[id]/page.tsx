@@ -22,9 +22,10 @@ type AdminTicketDetail = {
     status: string;
     created_at: string;
     updated_at: string;
-    related_kind: "target" | "taktik" | null;
+    related_kind: "target" | "taktik" | "progress" | null;
     related_id: string | null;
     plan_change_status: "approved" | "rejected" | null;
+    progress_change_status?: "approved" | "rejected" | null;
   };
   messages: {
     id: string;
@@ -84,7 +85,27 @@ export default async function AdminTicketDetailPage({ params }: PageProps<"/admi
         />
       </div>
 
-      {detail.ticket.related_kind ? (
+      {detail.ticket.related_kind === "progress" ? (
+        <section className="grid gap-3" aria-labelledby="perubahan-progres-admin">
+          <h2 id="perubahan-progres-admin" className="section-title text-lg">
+            Permintaan perubahan progres
+          </h2>
+          <p className="rounded-2xl border border-border bg-muted/30 p-3.5 text-sm leading-relaxed">
+            Status tinjauan:{" "}
+            <strong>
+              {detail.ticket.progress_change_status === "approved"
+                ? "disetujui (kunci edit progres dibuka 24 jam)"
+                : detail.ticket.progress_change_status === "rejected"
+                  ? "ditolak"
+                  : "belum ditinjau"}
+            </strong>
+            . Admin tidak membaca isi progres; konfirmasi hanya membuka kunci edit sementara.
+          </p>
+          {detail.ticket.progress_change_status == null ? (
+            <AdminPlanChangeReviewForm ticketId={ticket.id} kind="progress" />
+          ) : null}
+        </section>
+      ) : detail.ticket.related_kind === "target" || detail.ticket.related_kind === "taktik" ? (
         <section className="grid gap-3" aria-labelledby="perubahan-rencana-admin">
           <h2 id="perubahan-rencana-admin" className="section-title text-lg">
             Permintaan perubahan rencana

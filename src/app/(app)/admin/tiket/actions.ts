@@ -71,3 +71,40 @@ export async function adminReviewTicketPlanChange(input: z.input<typeof planChan
         : "Permintaan ditolak dan pengguna sudah diberi notifikasi.",
   };
 }
+
+/** Admin mengonfirmasi/menolak permintaan perubahan progres tanpa membaca isi progres. */
+export async function adminReviewTicketProgressChange(input: z.input<typeof planChangeSchema>): Promise<AdminTicketActionState> {
+  const { supabase, isAdmin } = await requireUser();
+  if (!isAdmin) return { error: "Hanya admin." };
+  const parsed = planChangeSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.data.approve && parsed.data.reason.length < 3) return { error: "Tulis alasan penolakan minimal 3 karakter." };
+
+  const { data, error } = await supabase.rpc("admin_review_ticket_progress_change", {
+    p_ticket: parsed.data.ticketId,
+    p_approve: parsed.data.approve,
+    p_reason: parsed.data.reason || null,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      return { error: "Fitur konfirmasi perubahan progres belum tersedia. Jalankan migrasi terbaru di Supabase." };
+    }
+    return { error: (error.message || "").trim() || "Permintaan perubahan progres gagal ditinjau." };
+  }
+
+  revalidatePath("/admin/tiket");
+  revalidatePath(`/admin/tiket/${parsed.data.ticketId}`);
+  revalidatePath("/tiket");
+  revalidatePath(`/tiket/${parsed.data.ticketId}`);
+  revalidatePath("/hari-ini");
+  revalidatePath("/dashboard");
+  revalidatePath("/skor");
+  const result = (data ?? {}) as { status?: string };
+  return {
+    ok: true,
+    message:
+      result.status === "approved"
+        ? "Permintaan dikonfirmasi. Kunci edit progres dibuka 24 jam untuk pengguna dan notifikasi sudah dikirim."
+        : "Permintaan ditolak dan pengguna sudah diberi notifikasi.",
+  };
+}

@@ -14,6 +14,7 @@ import {
   nextWeekStart,
   pendingReviewWeek,
   periodDateRange,
+  progressEditableDates,
   recommendedStartDate,
   scoreStatus,
   shouldShowReviewReminder,
@@ -93,6 +94,19 @@ test("tanggal editable memberi tenggang pada hari refleksi", () => {
     "2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15",
   ]);
   assert.deepEqual(editableDates(friday, "2027-01-07"), []);
+});
+
+test("kunci progres historis terbuka sementara dengan izin admin", () => {
+  const start = "2027-01-04"; // Senin
+  const today = "2027-02-01"; // Senin, awal minggu ke-5
+  const normal = editableDates(start, today);
+  assert.deepEqual(normal[0], "2027-01-25");
+  assert.equal(normal.at(-1), today);
+  const granted = progressEditableDates(start, today, "2027-02-01T10:00:00Z", Date.parse("2027-02-01T09:00:00Z"));
+  assert.equal(granted[0], start);
+  assert.equal(granted.length, 29);
+  assert.equal(granted.at(-1), today);
+  assert.deepEqual(progressEditableDates(start, today, "2027-02-01T10:00:00Z", Date.parse("2027-02-01T11:00:00Z")), normal);
 });
 
 test("skor = total selesai ÷ total terjadwal, bukan rata-rata harian", () => {

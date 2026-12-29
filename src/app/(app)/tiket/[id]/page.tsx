@@ -19,6 +19,8 @@ type TicketRecord = {
   status: string;
   created_at: string;
   updated_at: string;
+  related_kind?: "target" | "taktik" | "progress" | null;
+  progress_change_status?: "approved" | "rejected" | null;
 };
 
 type TicketMessage = {
@@ -42,12 +44,25 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
   const { supabase, userId } = await requireUser();
   const profile = await getProfile();
 
-  const { data: ticketData, error: ticketError } = await supabase
+  const ticketQuery = await supabase
     .from("tickets")
-    .select("id, subject, priority, status, created_at, updated_at")
+    .select("id, subject, priority, status, created_at, updated_at, related_kind, progress_change_status")
     .eq("id", id)
     .eq("user_id", userId)
     .maybeSingle<TicketRecord>();
+  let ticketData = ticketQuery.data;
+  let ticketError = ticketQuery.error;
+  // 42703 = kolom permintaan progres belum ada (migrasi belum dijalankan): baca kolom inti saja.
+  if (ticketError?.code === "42703") {
+    const fallback = await supabase
+      .from("tickets")
+      .select("id, subject, priority, status, created_at, updated_at")
+      .eq("id", id)
+      .eq("user_id", userId)
+      .maybeSingle<TicketRecord>();
+    ticketData = fallback.data;
+    ticketError = fallback.error;
+  }
   if (ticketError?.code === "42P01" || ticketError?.code === "PGRST205") notFound();
   if (!ticketData) notFound();
 
@@ -80,6 +95,26 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
           description={`Prioritas ${ticketPriorityLabel(ticketData.priority)} · Status ${ticketStatusLabel(ticketData.status)} · Dibuat ${formatWhen(ticketData.created_at, profile.timezone)}`}
         />
       </div>
+
+      {ticketData.related_kind === "progress" ? (
+        <section className="grid gap-2 rounded-2xl border border-border bg-muted/30 p-4 text-sm leading-relaxed" aria-labelledby="status-perubahan-progres">
+          <h2 id="status-perubahan-progres" className="font-semibold">
+            Permintaan perubahan progres
+          </h2>
+          <p className="text-muted-foreground">
+            Status:{" "}
+            <strong className="text-foreground">
+              {ticketData.progress_change_status === "approved"
+                ? "disetujui (edit progres dibuka 24 jam)"
+                : ticketData.progress_change_status === "rejected"
+                  ? "ditolak"
+                  : "belum dikonfirmasi admin"}
+            </strong>
+            . Admin tidak membaca isi progres; admin hanya mengonfirmasi agar progres sebelum hari ini bisa diubah sementara. Setelah 24 jam, progres
+            terkunci kembali.
+          </p>
+        </section>
+      ) : null}
 
       <section className="grid gap-3" aria-labelledby="percakapan">
         <h2 id="percakapan" className="section-title text-lg">

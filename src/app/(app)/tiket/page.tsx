@@ -32,8 +32,15 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   let initialSubject = "";
   let initialPriority: TicketPriority = "sedang";
   let contextLabel: string | undefined;
-  let relatedKind: "target" | "taktik" | undefined;
+  let relatedKind: "target" | "taktik" | "progress" | undefined;
   let relatedId: string | undefined;
+
+  if (terkait === "progress") {
+    initialSubject = "Permintaan perubahan progres";
+    initialPriority = "tinggi";
+    contextLabel = "Perubahan progres sebelum hari ini";
+    relatedKind = "progress";
+  }
 
   const relatedMatch = /^(target|taktik):([0-9a-fA-F-]{36})$/.exec(terkait);
   if (relatedMatch) {
@@ -76,7 +83,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       <PageHeader
         eyebrow="Bantuan"
         title="Tiket bantuan"
-        description="Kirim tiket jika ada kendala atau ingin mengajukan perubahan target/taktik setelah siklus dimulai. Admin akan membalas di halaman tiket."
+        description="Kirim tiket jika ada kendala atau ingin mengajukan perubahan target, taktik, maupun progres historis setelah siklus dimulai. Admin akan membalas di halaman tiket."
       />
 
       <section className="grid gap-3" aria-labelledby="buat-tiket">
@@ -87,7 +94,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           Buat tiket baru
         </h2>
         <TicketCreateForm
-          key={`${initialSubject}-${initialPriority}-${contextLabel ?? ""}`}
+          key={`${initialSubject}-${initialPriority}-${contextLabel ?? ""}-${relatedKind ?? ""}`}
           userId={userId}
           initialSubject={initialSubject}
           initialPriority={initialPriority}

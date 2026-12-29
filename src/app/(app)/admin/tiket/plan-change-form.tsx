@@ -7,13 +7,20 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { adminReviewTicketPlanChange } from "./actions";
+import { adminReviewTicketPlanChange, adminReviewTicketProgressChange } from "./actions";
 
-export function AdminPlanChangeReviewForm({ ticketId }: { ticketId: string }) {
+export function AdminPlanChangeReviewForm({
+  ticketId,
+  kind = "plan",
+}: {
+  ticketId: string;
+  kind?: "plan" | "progress";
+}) {
   const router = useRouter();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const isProgress = kind === "progress";
 
   function review(approve: boolean) {
     setError(null);
@@ -22,12 +29,14 @@ export function AdminPlanChangeReviewForm({ ticketId }: { ticketId: string }) {
       return;
     }
     startTransition(async () => {
-      const result = await adminReviewTicketPlanChange({ ticketId, approve, reason });
+      const result = isProgress
+        ? await adminReviewTicketProgressChange({ ticketId, approve, reason })
+        : await adminReviewTicketPlanChange({ ticketId, approve, reason });
       if (!result.ok) {
-        setError(result.error ?? "Permintaan perubahan rencana gagal ditinjau.");
+        setError(result.error ?? (isProgress ? "Permintaan perubahan progres gagal ditinjau." : "Permintaan perubahan rencana gagal ditinjau."));
         return;
       }
-      toast.success(result.message ?? "Permintaan perubahan rencana ditinjau.");
+      toast.success(result.message ?? (isProgress ? "Permintaan perubahan progres ditinjau." : "Permintaan perubahan rencana ditinjau."));
       setReason("");
       router.refresh();
     });
@@ -37,22 +46,28 @@ export function AdminPlanChangeReviewForm({ ticketId }: { ticketId: string }) {
     <div className="surface grid gap-3 rounded-2xl border-primary/25 p-4 sm:p-5">
       <div className="grid gap-1">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <ShieldCheck className="size-4 text-primary" aria-hidden /> Tinjau permintaan perubahan rencana
+          <ShieldCheck className="size-4 text-primary" aria-hidden />{" "}
+          {isProgress ? "Konfirmasi permintaan perubahan progres" : "Tinjau permintaan perubahan rencana"}
         </h3>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Menyetujui akan membuka edit target/taktik pengguna selama 24 jam, lalu base coin dihitung ulang otomatis dari sisa kemunculan terjadwal.
-          Pengguna menerima notifikasi.
+          {isProgress
+            ? "Admin tidak melihat isi progres. Menyetujui hanya membuka kunci edit progres historis pengguna selama 24 jam, lalu sistem menguncinya kembali otomatis. Pengguna menerima notifikasi."
+            : "Menyetujui akan membuka edit target/taktik pengguna selama 24 jam, lalu base coin dihitung ulang otomatis dari sisa kemunculan terjadwal. Pengguna menerima notifikasi."}
         </p>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor={`plan-reason-${ticketId}`}>Alasan penolakan (wajib bila menolak)</Label>
+        <Label htmlFor={`${kind}-reason-${ticketId}`}>Alasan penolakan (wajib bila menolak)</Label>
         <Textarea
-          id={`plan-reason-${ticketId}`}
+          id={`${kind}-reason-${ticketId}`}
           rows={2}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
           maxLength={500}
-          placeholder="Contoh: ubah jadwal bisa dilakukan tanpa mengubah target."
+          placeholder={
+            isProgress
+              ? "Contoh: perubahan progres bisa dilakukan pada minggu berjalan."
+              : "Contoh: ubah jadwal bisa dilakukan tanpa mengubah target."
+          }
         />
       </div>
       {error ? (
@@ -63,7 +78,7 @@ export function AdminPlanChangeReviewForm({ ticketId }: { ticketId: string }) {
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" className="max-sm:h-10" disabled={pending} onClick={() => review(true)}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />}
-          Setujui &amp; buka edit 24 jam
+          {isProgress ? "Konfirmasi & buka kunci 24 jam" : "Setujui & buka edit 24 jam"}
         </Button>
         <Button type="button" size="sm" variant="outline" className="max-sm:h-10" disabled={pending} onClick={() => review(false)}>
           Tolak permintaan

@@ -36,7 +36,7 @@ export function TicketCreateForm({
   initialSubject?: string;
   initialPriority?: TicketPriority;
   contextLabel?: string;
-  relatedKind?: "target" | "taktik";
+  relatedKind?: "target" | "taktik" | "progress";
   relatedId?: string;
 }) {
   const router = useRouter();
@@ -78,7 +78,10 @@ export function TicketCreateForm({
     <form onSubmit={onSubmit} className="surface grid gap-4 rounded-2xl p-4 sm:p-5">
       {contextLabel ? (
         <p className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm leading-relaxed">
-          <span className="font-medium">Terkait:</span> {contextLabel}. Jelaskan alasan yang kuat mengapa perubahan ini mendesak.
+          <span className="font-medium">Terkait:</span> {contextLabel}.{" "}
+          {relatedKind === "progress"
+            ? "Kamu tidak perlu menuliskan isi progres; admin hanya mengonfirmasi permintaan tanpa membaca detail perubahan."
+            : "Jelaskan alasan yang kuat mengapa perubahan ini mendesak."}
         </p>
       ) : null}
       <div className="grid gap-1.5">
