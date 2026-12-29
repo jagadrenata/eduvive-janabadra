@@ -200,7 +200,7 @@ export function buildInsights(input: InsightInput): Insight[] {
   const perDay = Array.from({ length: 7 }, () => ({ planned: 0, done: 0, days: 0 }));
   const doneSet = new Set(logs.filter((l) => l.done).map((l) => `${l.tactic_id}|${l.log_date}`));
   for (let d = startDate; d < today; d = addDays(d, 1)) {
-    const due = tactics.filter((t) => isRecurringOn(t, d));
+    const due = tactics.filter((t) => isRecurringOn(t, d, startDate));
     if (!due.length) continue;
     const slot = perDay[isoWeekday(d) - 1];
     slot.days += 1;

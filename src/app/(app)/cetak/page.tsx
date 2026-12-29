@@ -116,7 +116,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
           const range = weekRange(start, w);
           const score = scores.find((s) => s.week === w)?.score ?? null;
           const dueTactics = sortedTactics.filter(
-            (t) => t.schedule_type === "due_week" && t.due_week === w && (isActiveOn(t, range.end) || isActiveOn(t, range.start)),
+            (t) => t.schedule_type === "due_week" && t.due_week === w && (isActiveOn(t, range.end, start) || isActiveOn(t, range.start, start)),
           );
           return (
             <article key={w} className="print-sheet" aria-label={`Lembar cetak minggu ${w}`}>
@@ -156,7 +156,7 @@ export default async function PrintPage({ searchParams }: PageProps<"/cetak">) {
 
               <div className="grid gap-1.5">
                 {range.dates.map((date) => {
-                  const dayItems = sortedTactics.filter((t) => isRecurringOn(t, date));
+                  const dayItems = sortedTactics.filter((t) => isRecurringOn(t, date, start));
                   const weekday = WEEKDAY_LABELS.find((_, i) => i === (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) ?? "";
                   return (
                     <section key={date} className="print-day">

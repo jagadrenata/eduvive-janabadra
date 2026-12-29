@@ -13,9 +13,9 @@ import {
 } from "@/lib/schedule";
 
 /** Statistik satu hari untuk taktik berulang (harian / hari tertentu). */
-export function dayStats(tactics: TacticRule[], logs: LogEntry[], date: string) {
+export function dayStats(tactics: TacticRule[], logs: LogEntry[], date: string, startDate?: string) {
   const index = indexLogs(logs);
-  const due = tactics.filter((t) => isRecurringOn(t, date));
+  const due = tactics.filter((t) => isRecurringOn(t, date, startDate));
   const done = due.filter((t) => findLog(index, t.id, date)?.done).length;
   return { planned: due.length, done };
 }
@@ -24,11 +24,11 @@ export function dayStats(tactics: TacticRule[], logs: LogEntry[], date: string) 
 export function streak(tactics: TacticRule[], logs: LogEntry[], startDate: string, today: string) {
   let count = 0;
   let date = today;
-  const todayStats = dayStats(tactics, logs, today);
+  const todayStats = dayStats(tactics, logs, today, startDate);
   // Hari ini belum selesai: jangan memutus streak bila belum mencapai target.
   if (!todayStats.planned || (todayStats.done / todayStats.planned) * 100 < TARGET_SCORE) date = addDays(today, -1);
   while (date >= startDate) {
-    const s = dayStats(tactics, logs, date);
+    const s = dayStats(tactics, logs, date, startDate);
     if (s.planned && (s.done / s.planned) * 100 < TARGET_SCORE) break;
     if (s.planned) count += 1;
     date = addDays(date, -1);

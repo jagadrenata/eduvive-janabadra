@@ -4,8 +4,9 @@ import { periodDateRange } from "@/lib/schedule";
 
 /**
  * Isi tanggal efektif active_from/active_until dari pilihan minggu periode taktik
- * setelah tanggal mulai siklus ditetapkan. Taktik yang sudah punya tanggal aktif
- * (mis. versi lama atau hasil impor) tidak ditimpa.
+ * setelah tanggal mulai siklus ditetapkan. Taktik yang periodenya sudah tercatat
+ * diselaraskan agar jadwal hari ini, skor, dan base coin memakai rentang minggu
+ * yang dipilih pengguna.
  */
 export async function materializeTacticPeriods(supabase: Supabase, cycleId: string, startDate: string): Promise<void> {
   const { data, error } = await supabase
@@ -29,12 +30,11 @@ export async function materializeTacticPeriods(supabase: Supabase, cycleId: stri
         (row) =>
           row.schedule_type !== "due_week" &&
           row.period_start_week !== null &&
-          row.period_end_week !== null &&
-          !row.active_from &&
-          !row.active_until,
+          row.period_end_week !== null,
       )
       .map((row) => {
         const dates = periodDateRange(startDate, row.period_start_week!, row.period_end_week!);
+        if (row.active_from === dates.start && row.active_until === dates.end) return Promise.resolve();
         return supabase
           .from("tactics")
           .update({ active_from: dates.start, active_until: dates.end })

@@ -208,7 +208,7 @@ export function periodDateRange(
 
 /** Rentang minggu periode taktik; kolom minggu diutamakan, lalu tanggal aktif, lalu satu siklus penuh. */
 export function tacticPeriodWeeks(
-  t: Pick<TacticRule, "active_from" | "active_until" | "period_start_week" | "period_end_week">,
+  t: Partial<Pick<TacticRule, "active_from" | "active_until" | "period_start_week" | "period_end_week">>,
   startDate: string | null | undefined,
 ): { startWeek: number; endWeek: number } {
   let startWeek = t.period_start_week && t.period_start_week >= 1 && t.period_start_week <= WEEKS ? t.period_start_week : null;
@@ -223,15 +223,39 @@ export function tacticPeriodWeeks(
   return { startWeek, endWeek };
 }
 
-export function isActiveOn(t: TacticRule, date: string): boolean {
-  if (t.active_from && date < t.active_from) return false;
-  if (t.active_until && date > t.active_until) return false;
+/**
+ * Rentang aktif efektif taktik: irisan tanggal aktif (termasuk batas versi)
+ * dengan periode minggu pilihan pengguna. Bila tanggal aktif belum terisi,
+ * periode minggu tetap membatasi jadwal di siklus.
+ */
+export function tacticEffectiveRange(
+  t: Partial<Pick<TacticRule, "active_from" | "active_until" | "period_start_week" | "period_end_week">>,
+  startDate?: string | null,
+): { from: string | null; to: string | null } {
+  let from = t.active_from ?? null;
+  let to = t.active_until ?? null;
+  const hasPeriod =
+    (t.period_start_week != null && t.period_start_week >= 1 && t.period_start_week <= WEEKS) ||
+    (t.period_end_week != null && t.period_end_week >= 1 && t.period_end_week <= WEEKS);
+  if (startDate && hasPeriod) {
+    const { startWeek, endWeek } = tacticPeriodWeeks(t, startDate);
+    const range = periodDateRange(startDate, startWeek, endWeek);
+    from = from && from > range.start ? from : range.start;
+    to = to && to < range.end ? to : range.end;
+  }
+  return { from, to };
+}
+
+export function isActiveOn(t: TacticRule, date: string, startDate?: string | null): boolean {
+  const { from, to } = tacticEffectiveRange(t, startDate);
+  if (from && date < from) return false;
+  if (to && date > to) return false;
   return true;
 }
 
 /** Taktik harian/hari tertentu yang terjadwal tepat di tanggal ini. */
-export function isRecurringOn(t: TacticRule, date: string): boolean {
-  if (!isActiveOn(t, date)) return false;
+export function isRecurringOn(t: TacticRule, date: string, startDate?: string | null): boolean {
+  if (!isActiveOn(t, date, startDate)) return false;
   if (t.schedule_type === "daily") return true;
   if (t.schedule_type === "weekdays") return (t.weekdays ?? []).includes(isoWeekday(date));
   return false;
@@ -271,7 +295,7 @@ export function weekScore(tactics: TacticRule[], logs: LogEntry[], startDate: st
   for (const date of dates) {
     if (upTo && date > upTo) break;
     for (const t of tactics) {
-      if (!isRecurringOn(t, date)) continue;
+      if (!isRecurringOn(t, date, startDate)) continue;
       planned += 1;
       if (findLog(index, t.id, date)?.done) completed += 1;
     }
@@ -280,7 +304,7 @@ export function weekScore(tactics: TacticRule[], logs: LogEntry[], startDate: st
   const weekFinished = !upTo || upTo >= end;
   for (const t of tactics) {
     if (t.schedule_type !== "due_week" || t.due_week !== week) continue;
-    if (!isActiveOn(t, end) && !isActiveOn(t, dates[0])) continue;
+    if (!isActiveOn(t, end, startDate) && !isActiveOn(t, dates[0], startDate)) continue;
     const doneOn = dueCompletedOn(t, logs);
     const isDone = doneOn !== null && doneOn <= end;
     // Sebelum minggu berakhir, tenggat yang belum selesai belum dihitung gagal.
@@ -310,8 +334,8 @@ export const STATUS_LABEL: Record<ScoreStatus, string> = {
 export function itemsForDate<T extends TacticRule>(tactics: T[], logs: LogEntry[], startDate: string, date: string): T[] {
   const week = cycleWeek(startDate, date);
   return tactics.filter((t) => {
-    if (isRecurringOn(t, date)) return true;
-    if (t.schedule_type !== "due_week" || !isActiveOn(t, date) || t.due_week === null) return false;
+    if (isRecurringOn(t, date, startDate)) return true;
+    if (t.schedule_type !== "due_week" || !isActiveOn(t, date, startDate) || t.due_week === null) return false;
     if (week > t.due_week) return false;
     const doneOn = dueCompletedOn(t, logs);
     // Tampilkan sampai diselesaikan; hari penyelesaian tetap terlihat.
@@ -378,8 +402,11 @@ export function tacticScheduledOccurrences(t: TacticRule, startDate: string, fro
 
   const cycleStart = startDate;
   const lowerBound = fromDate && fromDate > cycleStart ? fromDate : cycleStart;
-  const from = t.active_from && t.active_from > lowerBound ? t.active_from : lowerBound;
-  const to = t.active_until && t.active_until < cycleEnd ? t.active_until : cycleEnd;
+  const range = tacticEffectiveRange(t, startDate);
+  const rangeFrom = range.from ?? cycleStart;
+  const rangeTo = range.to ?? cycleEnd;
+  const from = rangeFrom > lowerBound ? rangeFrom : lowerBound;
+  const to = rangeTo < cycleEnd ? rangeTo : cycleEnd;
   if (from > to) return 0;
   if (t.schedule_type === "daily") return diffDays(from, to) + 1;
 
@@ -399,12 +426,18 @@ export function totalScheduledOccurrences(tactics: TacticRule[], startDate: stri
 
 /** Apakah taktik terjadwal pada tanggal tertentu dalam siklus. */
 export function isTacticScheduledOn(
-  t: Pick<TacticRule, "schedule_type" | "weekdays" | "due_week">,
+  t: Pick<TacticRule, "schedule_type" | "weekdays" | "due_week"> &
+    Partial<Pick<TacticRule, "active_from" | "active_until" | "period_start_week" | "period_end_week">>,
   startDate: string,
   date: string,
 ): boolean {
-  if (t.schedule_type === "daily") return true;
-  if (t.schedule_type === "weekdays") return (t.weekdays ?? []).includes(isoWeekday(date));
+  if (t.schedule_type === "daily" || t.schedule_type === "weekdays") {
+    const { from, to } = tacticEffectiveRange(t, startDate);
+    if (from && date < from) return false;
+    if (to && date > to) return false;
+    if (t.schedule_type === "daily") return true;
+    return (t.weekdays ?? []).includes(isoWeekday(date));
+  }
   if (t.schedule_type === "due_week" && t.due_week !== null) {
     const weekStart = addDays(startDate, (t.due_week - 1) * 7);
     return date >= weekStart && date <= addDays(weekStart, 6);
@@ -446,8 +479,11 @@ export function remainingScheduledOccurrences(
       continue;
     }
 
-    const from = tactic.active_from && tactic.active_from > lowerBound ? tactic.active_from : lowerBound;
-    const to = tactic.active_until && tactic.active_until < cycleEnd ? tactic.active_until : cycleEnd;
+    const range = tacticEffectiveRange(tactic, startDate);
+    const rangeFrom = range.from ?? startDate;
+    const rangeTo = range.to ?? cycleEnd;
+    const from = rangeFrom > lowerBound ? rangeFrom : lowerBound;
+    const to = rangeTo < cycleEnd ? rangeTo : cycleEnd;
     if (from > to) continue;
     if (tactic.schedule_type === "daily") {
       for (let date = from; date <= to; date = addDays(date, 1)) {

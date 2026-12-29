@@ -15,6 +15,7 @@ import {
   pendingReviewWeek,
   periodDateRange,
   progressEditableDates,
+  remainingScheduledOccurrences,
   recommendedStartDate,
   scoreStatus,
   shouldShowReviewReminder,
@@ -170,6 +171,29 @@ test("periode minggu taktik membatasi tanggal aktif dan beban rata-rata", () => 
   });
   assert.equal(tacticScheduledOccurrences(mixedWeekdays, START), 3);
   assert.equal(averageWeeklyLoad([daily, mixedWeekdays]), 2.6);
+});
+
+test("periode minggu tetap membatasi jadwal walau tanggal aktif kosong atau selebar siklus", () => {
+  // Taktik harian periode minggu 1-4: hanya muncul 28 hari, bukan 84 hari.
+  const fromWeeksOnly = rule("p", { period_start_week: 1, period_end_week: 4 });
+  assert.equal(tacticScheduledOccurrences(fromWeeksOnly, START), 28);
+  assert.equal(itemsForDate([fromWeeksOnly], [], START, "2027-01-05").length, 1);
+  assert.equal(itemsForDate([fromWeeksOnly], [], START, "2027-02-08").length, 0); // minggu 6
+  assert.equal(weekScore([fromWeeksOnly], [], START, 5).planned, 0);
+
+  // Tanggal aktif lama selebar 12 minggu tidak boleh mengalahkan periode 1-4.
+  const staleDates = rule("s", {
+    active_from: "2027-01-04",
+    active_until: "2027-03-28",
+    period_start_week: 1,
+    period_end_week: 4,
+  });
+  assert.equal(tacticScheduledOccurrences(staleDates, START), 28);
+  assert.equal(weekScore([staleDates], [], START, 1).planned, 7);
+  assert.equal(weekScore([staleDates], [], START, 5).planned, 0);
+  // Basis base coin memakai kemunculan periode (28), bukan seluruh siklus (84).
+  assert.equal(remainingScheduledOccurrences([staleDates], START, START), 28);
+  assert.equal(remainingScheduledOccurrences([fromWeeksOnly], START, START), 28);
 });
 
 test("status skor mengikuti target 85%", () => {
