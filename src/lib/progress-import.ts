@@ -57,13 +57,18 @@ export type ProgressImportRequest =
       rows: ProgressImportFormRow[];
     };
 
+export type ProgressImportIssue = {
+  lineNo?: number;
+  message: string;
+};
+
 export type ParseProgressImportResult =
   | {
       ok: true;
       cycle: ProgressImportCycle;
       progress: ProgressImportEntry[];
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; errors?: ProgressImportIssue[] };
 
 export type ProgressImportOptions = {
   tactics: ProgressImportTactic[];
@@ -162,6 +167,40 @@ function scheduledForProgress(tactic: ProgressImportTactic, date: string, startD
     return date <= weekEnd;
   }
   return false;
+}
+
+/**
+ * Tanggal yang ditampilkan di grid impor cepat untuk satu taktik.
+ * Hanya kemunculan terjadwal sampai hari ini (dan di dalam siklus) yang
+ * dihasilkan, sehingga sel yang tidak sesuai jadwal tidak pernah muncul.
+ * Taktik bertenggat ditampilkan pada minggu tenggatnya saja.
+ */
+export function progressMatrixOccurrenceDates(
+  tactic: ProgressImportTactic,
+  startDate: string,
+  today: string,
+): string[] {
+  if (!isValidDate(startDate) || !isValidDate(today)) return [];
+  const cycleEnd = addDays(startDate, WEEKS * 7 - 1);
+  const cutoff = today < cycleEnd ? today : cycleEnd;
+  if (cutoff < startDate) return [];
+
+  if (tactic.schedule_type === "due_week") {
+    if (tactic.due_week === null || tactic.due_week < 1 || tactic.due_week > WEEKS) return [];
+    const weekStart = addDays(startDate, (tactic.due_week - 1) * 7);
+    const weekEnd = addDays(weekStart, 6);
+    // Satu sel saja di minggu tenggat: tanggal akhir minggu, atau hari ini bila
+    // tenggat belum lewat. Rincian tanggal lain tetap tersedia di mode daftar.
+    const date = cutoff < weekEnd ? cutoff : weekEnd;
+    if (date < weekStart) return [];
+    return scheduledForProgress(tactic, date, startDate) ? [date] : [];
+  }
+
+  const dates: string[] = [];
+  for (let date = startDate; date <= cutoff; date = addDays(date, 1)) {
+    if (scheduledForProgress(tactic, date, startDate)) dates.push(date);
+  }
+  return dates;
 }
 
 function parseStatusToken(raw: string): { done?: boolean; workflowStatus?: WorkflowStatus | null; error?: string } {
@@ -290,43 +329,47 @@ function finalizeProgress(
   }
   const tacticByCode = new Map(tactics.map((tactic) => [tactic.code.toUpperCase(), tactic]));
   const progress: ProgressImportEntry[] = [];
+  const errors: ProgressImportIssue[] = [];
 
   for (const entry of entries) {
+    const pushError = (message: string) => errors.push({ lineNo: entry.lineNo, message: `Baris ${entry.lineNo}: ${message}` });
     const tactic = tacticByCode.get(entry.tacticCode.toUpperCase());
     if (!tactic) {
-      return {
-        ok: false,
-        error: `Baris ${entry.lineNo}: taktik ${entry.tacticCode} tidak ada di rencana. Kode taktik yang tersedia: ${[...tacticByCode.keys()].join(", ")}.`,
-      };
+      pushError(`taktik ${entry.tacticCode} tidak ada di rencana. Kode taktik yang tersedia: ${[...tacticByCode.keys()].join(", ")}.`);
+      continue;
     }
     if (today) {
       const future = entry.dates.find((date) => date > today);
-      if (future) return { ok: false, error: `Baris ${entry.lineNo}: tanggal progres ${future} belum tiba.` };
+      if (future) {
+        pushError(`tanggal progres ${future} belum tiba.`);
+        continue;
+      }
     }
     if (entry.dates.some((date) => date < startDate || date > cycleEnd)) {
       const outside = entry.dates.find((date) => date < startDate || date > cycleEnd)!;
-      return { ok: false, error: `Baris ${entry.lineNo}: tanggal ${outside} di luar siklus ${startDate} s/d ${cycleEnd}.` };
+      pushError(`tanggal ${outside} di luar siklus ${startDate} s/d ${cycleEnd}.`);
+      continue;
     }
     if (entry.done && entry.workflowStatus !== null && entry.workflowStatus !== "DONE") {
-      return { ok: false, error: `Baris ${entry.lineNo}: status ${entry.workflowStatus} tidak bisa ditandai selesai.` };
+      pushError(`status ${entry.workflowStatus} tidak bisa ditandai selesai.`);
+      continue;
     }
     const scheduledDates = entry.dates.filter((date) => scheduledForProgress(tactic, date, startDate));
     if (!scheduledDates.length) {
-      return {
-        ok: false,
-        error: `Baris ${entry.lineNo}: tanggal ${entry.dates.join(", ")} bukan jadwal ${tactic.code} (${tactic.schedule_type}). Periksa jadwal taktik atau tanggal progres.`,
-      };
+      pushError(`tanggal ${entry.dates.join(", ")} bukan jadwal ${tactic.code} (${tactic.schedule_type}). Periksa jadwal taktik atau tanggal progres.`);
+      continue;
     }
     if (!entry.fromRange && scheduledDates.length !== entry.dates.length) {
       const unscheduled = entry.dates.find((date) => !scheduledDates.includes(date))!;
-      return {
-        ok: false,
-        error: `Baris ${entry.lineNo}: ${unscheduled} bukan jadwal ${tactic.code} (${tactic.schedule_type}). Periksa jadwal taktik atau tanggal progres.`,
-      };
+      pushError(`${unscheduled} bukan jadwal ${tactic.code} (${tactic.schedule_type}). Periksa jadwal taktik atau tanggal progres.`);
+      continue;
     }
     progress.push({ ...entry, dates: scheduledDates });
   }
 
+  if (errors.length) {
+    return { ok: false, error: errors[0].message, errors };
+  }
   return { ok: true, cycle, progress };
 }
 
@@ -398,10 +441,17 @@ export function parseProgressImport(value: string, options: ProgressImportOption
 
   const tacticCodes = new Set(options.tactics.map((tactic) => tactic.code.toUpperCase()));
   const entries: ProgressImportEntry[] = [];
+  const lineErrors: ProgressImportIssue[] = [];
   for (const item of progressLines) {
     const parsed = parseProgressLine(item.raw, item.lineNo, startDate, cycleEnd, tacticCodes);
-    if (parsed.error) return { ok: false, error: parsed.error };
+    if (parsed.error) {
+      lineErrors.push({ lineNo: item.lineNo, message: parsed.error });
+      continue;
+    }
     entries.push(parsed.entry!);
+  }
+  if (lineErrors.length) {
+    return { ok: false, error: lineErrors[0].message, errors: lineErrors };
   }
 
   return finalizeProgress({ startDate, commitmentName, accountabilityActions }, entries, options.tactics, options.today);
@@ -433,39 +483,62 @@ export function parseProgressImportForm(input: {
   const cycleEnd = addDays(startDate, WEEKS * 7 - 1);
   const tacticCodes = new Set(options.tactics.map((tactic) => tactic.code.toUpperCase()));
   const entries: ProgressImportEntry[] = [];
+  const rowErrors: ProgressImportIssue[] = [];
 
   for (let index = 0; index < input.rows.length; index++) {
     const row = input.rows[index];
     const lineNo = index + 1;
+    const pushError = (message: string) => rowErrors.push({ lineNo, message: `Baris ${lineNo}: ${message}` });
     const tacticCode = String(row.tacticCode ?? "").trim().toUpperCase();
     const date = String(row.date ?? "").trim();
     const note = String(row.note ?? "").trim();
     const rawCount = row.count === null || row.count === undefined ? "" : String(row.count).trim();
     const rawStatus = String(row.status ?? "").trim();
     if (!tacticCode && !date && !note && !rawCount && (!rawStatus || rawStatus === "selesai")) continue;
-    if (!tacticCode || !date) return { ok: false, error: `Baris ${lineNo}: pilih taktik dan tanggal progres.` };
+    if (!tacticCode || !date) {
+      pushError("pilih taktik dan tanggal progres.");
+      continue;
+    }
     if (!tacticCodes.has(tacticCode)) {
-      return { ok: false, error: `Baris ${lineNo}: taktik ${tacticCode} tidak ada di rencana.` };
+      pushError(`taktik ${tacticCode} tidak ada di rencana.`);
+      continue;
     }
-    if (!isValidDate(date)) return { ok: false, error: `Baris ${lineNo}: tanggal harus YYYY-MM-DD yang valid.` };
+    if (!isValidDate(date)) {
+      pushError("tanggal harus YYYY-MM-DD yang valid.");
+      continue;
+    }
     if (date < startDate || date > cycleEnd) {
-      return { ok: false, error: `Baris ${lineNo}: tanggal ${date} di luar siklus ${startDate} s/d ${cycleEnd}.` };
+      pushError(`tanggal ${date} di luar siklus ${startDate} s/d ${cycleEnd}.`);
+      continue;
     }
-    if (note.length > 2000) return { ok: false, error: `Baris ${lineNo}: catatan maksimal 2.000 karakter.` };
+    if (note.length > 2000) {
+      pushError("catatan maksimal 2.000 karakter.");
+      continue;
+    }
 
     let count: number | null = null;
     if (rawCount) {
-      if (!/^\d+$/.test(rawCount)) return { ok: false, error: `Baris ${lineNo}: jumlah harus berupa angka bulat 0–50.` };
+      if (!/^\d+$/.test(rawCount)) {
+        pushError("jumlah harus berupa angka bulat 0–50.");
+        continue;
+      }
       count = Number(rawCount);
-      if (count < 0 || count > 50) return { ok: false, error: `Baris ${lineNo}: jumlah harus 0–50.` };
+      if (count < 0 || count > 50) {
+        pushError("jumlah harus 0–50.");
+        continue;
+      }
     }
 
     const status = parseStatusToken(rawStatus || "selesai");
-    if (status.error) return { ok: false, error: `Baris ${lineNo}: ${status.error}` };
+    if (status.error) {
+      pushError(status.error);
+      continue;
+    }
     const done = status.done ?? true;
     const workflowStatus = status.workflowStatus ?? null;
     if (done && workflowStatus !== null && workflowStatus !== "DONE") {
-      return { ok: false, error: `Baris ${lineNo}: status ${workflowStatus} tidak bisa ditandai selesai.` };
+      pushError(`status ${workflowStatus} tidak bisa ditandai selesai.`);
+      continue;
     }
     entries.push({
       lineNo,
@@ -479,7 +552,7 @@ export function parseProgressImportForm(input: {
     });
   }
 
-  return finalizeProgress(
+  const result = finalizeProgress(
     {
       startDate,
       commitmentName: commitmentName || null,
@@ -489,17 +562,20 @@ export function parseProgressImportForm(input: {
     options.tactics,
     today,
   );
+  const finalizeErrors = result.ok ? [] : (result.errors ?? [{ message: result.error }]);
+  const errors = [...rowErrors, ...finalizeErrors].sort((a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0));
+  if (errors.length) {
+    return { ok: false, error: errors[0].message, errors };
+  }
+  return result;
 }
 
 /** Contoh format impor untuk siklus yang mulai `startDate`, memakai kode taktik rencana yang ada. */
 export function progressImportExample(startDate: string, tactics: ProgressImportTactic[], today?: string): string {
   const upper = today && today < addDays(startDate, WEEKS * 7 - 1) ? today : addDays(startDate, WEEKS * 7 - 1);
   const lines: string[] = [];
-  for (const tactic of tactics.slice(0, 3)) {
-    const dates: string[] = [];
-    for (let date = startDate; date <= upper && dates.length < 3; date = addDays(date, 1)) {
-      if (scheduledForProgress(tactic, date, startDate)) dates.push(date);
-    }
+  for (const tactic of tactics) {
+    const dates = progressMatrixOccurrenceDates(tactic, startDate, upper).slice(0, 3);
     if (!dates.length) continue;
     lines.push(
       `${tactic.code} = ${dates.join(", ")} | ${lines.length === 0 ? "selesai | catatan: Contoh catatan progres" : "belum"}`,

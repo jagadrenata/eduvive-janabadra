@@ -137,7 +137,7 @@ export default async function ImportProgressPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:items-start">
         <ProgressImportForm
           tactics={tacticOptions}
           exampleText={exampleText}
@@ -169,6 +169,9 @@ export default async function ImportProgressPage() {
             </h2>
             <ul className="grid list-disc gap-1.5 pl-4 text-muted-foreground">
               <li>Tanggal mulai bisa dari 12 minggu lalu sampai hari ini.</li>
+              <li>
+                Mode isi cepat hanya menampilkan sel yang sesuai jadwal taktik. Sel kosong tidak diimpor; tandai selesai atau belum seperlunya.
+              </li>
               <li>Progres sebelum hari ini bebas diisi atau diubah melalui impor; tanggal masa depan ditolak.</li>
               <li>Kode taktik seperti T1.1 mengikuti urutan target lalu taktik pada rencana yang sudah ada.</li>
               <li>Dalam rentang tanggal, hari yang tidak sesuai jadwal (misalnya taktik mingguan) dilewati otomatis.</li>
@@ -179,7 +182,8 @@ export default async function ImportProgressPage() {
 
           <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <CalendarClock className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
-            Contoh siap pakai memakai tanggal mulai {formatDate(defaultStart, true)} (7 minggu lalu). Ganti isinya sebelum mengimpor.
+            Contoh mode teks memakai tanggal mulai {formatDate(defaultStart, true)} (7 minggu lalu) dan memuat semua taktik rencana. Ganti isinya
+            sebelum mengimpor.
           </p>
         </aside>
       </div>

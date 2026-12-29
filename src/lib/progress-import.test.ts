@@ -4,6 +4,7 @@ import { addDays } from "./schedule.ts";
 import {
   buildProgressImportTactics,
   progressImportExample,
+  progressMatrixOccurrenceDates,
   parseProgressImport,
   parseProgressImportForm,
   type ProgressImportTactic,
@@ -64,7 +65,7 @@ test("contoh impor hanya memuat siklus dan progres untuk taktik rencana", () => 
   assert.deepEqual(parsed.progress[1].dates, ["2026-11-13", "2026-11-20", "2026-11-27"]);
   assert.equal(parsed.progress[1].done, false);
   assert.equal(parsed.progress[2].tacticCode, "T1.3");
-  assert.deepEqual(parsed.progress[2].dates, ["2026-11-09", "2026-11-10", "2026-11-11"]);
+  assert.deepEqual(parsed.progress[2].dates, ["2026-12-28"]);
 });
 
 test("contoh impor valid untuk tanggal mulai di semua hari dalam seminggu", () => {
@@ -189,4 +190,72 @@ ${progress}`;
   const badStatus = parseProgressImport(base("T1.2 = 2026-11-13 | status: TERTUNDA"), { tactics: TACTICS, today: TODAY });
   assert.equal(badStatus.ok, false);
   if (!badStatus.ok) assert.match(badStatus.error, /tidak dikenal/);
+});
+
+
+test("contoh impor memuat semua taktik rencana, bukan hanya tiga pertama", () => {
+  const many: ProgressImportTactic[] = [
+    ...TACTICS,
+    { code: "T2.1", title: "Olahraga", schedule_type: "weekdays", weekdays: [1, 3], due_week: null, evidence_type: "check", count_target: null },
+    { code: "T2.2", title: "Baca buku", schedule_type: "daily", weekdays: null, due_week: null, evidence_type: "note", count_target: null },
+  ];
+  const parsed = parseProgressImport(progressImportExample(START, many, TODAY), { tactics: many, today: TODAY });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(
+    [...new Set(parsed.progress.map((entry) => entry.tacticCode))],
+    ["T1.1", "T1.2", "T1.3", "T2.1", "T2.2"],
+  );
+});
+
+test("grid impor cepat hanya menghasilkan tanggal terjadwal sampai hari ini", () => {
+  const daily = TACTICS[0];
+  const weekly = TACTICS[1];
+  const due = TACTICS[2];
+  assert.equal(progressMatrixOccurrenceDates(daily, START, TODAY).length, 50); // 7 minggu + 1 hari
+  assert.equal(progressMatrixOccurrenceDates(daily, START, TODAY).at(-1), TODAY);
+  assert.deepEqual(progressMatrixOccurrenceDates(weekly, START, TODAY), [
+    "2026-11-13",
+    "2026-11-20",
+    "2026-11-27",
+    "2026-12-04",
+    "2026-12-11",
+    "2026-12-18",
+    "2026-12-25",
+  ]);
+  assert.deepEqual(progressMatrixOccurrenceDates(due, START, TODAY), ["2026-12-28"]);
+  // Setelah tenggat lewat, satu sel memakai akhir minggu tenggat.
+  assert.deepEqual(progressMatrixOccurrenceDates(due, START, "2027-01-10"), ["2027-01-03"]);
+  assert.deepEqual(progressMatrixOccurrenceDates(due, START, "2026-12-27"), []);
+  assert.deepEqual(progressMatrixOccurrenceDates(daily, "2026-12-29", TODAY), []);
+  // Periode taktik dihormati: mulai minggu 3.
+  const limited = { ...daily, period_start_week: 3, period_end_week: 4 };
+  assert.equal(progressMatrixOccurrenceDates(limited, START, TODAY).length, 14);
+  assert.equal(progressMatrixOccurrenceDates(limited, START, TODAY)[0], "2026-11-23");
+});
+
+test("parser form mengumpulkan semua baris bermasalah sekaligus", () => {
+  const parsed = parseProgressImportForm(
+    {
+      startDate: START,
+      rows: [
+        { tacticCode: "T1.1", date: "2026-11-09", status: "selesai" },
+        { tacticCode: "T1.2", date: "2026-11-12", status: "selesai" },
+        { tacticCode: "T9.9", date: "2026-11-13", status: "selesai" },
+        { tacticCode: "T1.1", date: "2026-12-29", status: "selesai" },
+      ],
+    },
+    { tactics: TACTICS, today: TODAY },
+  );
+  assert.equal(parsed.ok, false);
+  if (parsed.ok) return;
+  assert.match(parsed.error, /Baris 2/);
+  assert.equal(parsed.errors?.length, 3);
+  assert.deepEqual(
+    parsed.errors?.map((issue) => issue.lineNo),
+    [2, 3, 4],
+  );
+  assert.match(parsed.errors![0].message, /bukan jadwal T1\.2/);
+  assert.match(parsed.errors![1].message, /tidak ada di rencana/);
+  assert.match(parsed.errors![2].message, /belum tiba/);
 });
