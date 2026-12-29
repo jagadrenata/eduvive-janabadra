@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, NotebookPen, Trophy } from "lucide-react";
-import { PageHeader, ScoreBadge } from "@/components/common";
+import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WeekChart } from "@/components/week-chart";
 import { decryptOpt } from "@/lib/crypto";
 import { getProfile, loadLogs, loadPlan, requirePageCycle, requireUser } from "@/lib/data";
-import { allWeekScores, average } from "@/lib/progress";
+import { allWeekScores, average, weekDailyScores } from "@/lib/progress";
 import { cycleWeek, formatDate, todayIn, weekRange, WEEKS } from "@/lib/schedule";
 import { ReviewForm } from "./review-form";
+import { WeeklyScores } from "./weekly-scores";
 
 export const instant = false;
 
@@ -38,6 +38,16 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
 
   const reviewed = new Set((reviews ?? []).filter((r) => r.submitted_at).map((r) => r.week_no));
   const avg = average(scores.filter((s) => s.week < current));
+  const weekRows = scores.map((s) => {
+    const reached = s.week <= current;
+    return {
+      ...s,
+      reviewed: reviewed.has(s.week),
+      reached,
+      range: weekRange(start, s.week),
+      days: reached ? weekDailyScores(plan.tactics, logs, start, s.week) : [],
+    };
+  });
 
   const review = reviews?.find((r) => r.week_no === selectedWeek);
   const previous = reviews?.find((r) => r.week_no === selectedWeek - 1);
@@ -83,92 +93,7 @@ export default async function ScorePage({ searchParams }: { searchParams: Promis
           <WeekChart scores={scores} currentWeek={current} titleId="score-week-chart" />
         </section>
 
-        {/* Mobile: kartu per minggu agar tidak perlu menggeser tabel lebar. */}
-        <ol className="grid gap-2 sm:hidden" aria-label="Rincian skor per minggu">
-          {scores.map((s) => {
-            const range = weekRange(start, s.week);
-            const reached = s.week <= current;
-            return (
-              <li
-                key={s.week}
-                aria-current={s.week === current ? "true" : undefined}
-                className="surface grid gap-3 rounded-2xl p-4 data-[current]:border-primary/40"
-                data-current={s.week === current ? "" : undefined}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="grid gap-0.5">
-                    <p className="text-sm font-semibold">
-                      Minggu {s.week}
-                      {s.week === current ? <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Berjalan</span> : null}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(range.start)} – {formatDate(range.end)}
-                    </p>
-                  </div>
-                  {reached ? <ScoreBadge score={s.score} /> : <span className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground">Belum tiba</span>}
-                </div>
-                {reached ? (
-                  <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-                    <p className="text-xs text-muted-foreground tabular">
-                      <strong className="font-semibold text-foreground">{s.completed}</strong> dari {s.planned} taktik selesai
-                    </p>
-                    <Link
-                      href={`/skor?minggu=${s.week}#refleksi`}
-                      className="inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
-                    >
-                      {reviewed.has(s.week) ? "Lihat refleksi" : "Tulis refleksi"}
-                    </Link>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
-
-        {/* Tablet & desktop: tabel ringkas. */}
-        <div className="surface hidden overflow-hidden rounded-2xl sm:block">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead scope="col">Minggu</TableHead>
-                <TableHead scope="col">Tanggal</TableHead>
-                <TableHead scope="col" className="text-right">Terjadwal</TableHead>
-                <TableHead scope="col" className="text-right">Selesai</TableHead>
-                <TableHead scope="col">Skor</TableHead>
-                <TableHead scope="col">Refleksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {scores.map((s) => {
-                const range = weekRange(start, s.week);
-                const reached = s.week <= current;
-                return (
-                  <TableRow key={s.week} aria-current={s.week === current ? "true" : undefined} className={s.week === current ? "bg-primary/5 hover:bg-primary/8" : undefined}>
-                    <TableCell className="font-semibold tabular">
-                      {s.week}
-                      {s.week === current ? <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Berjalan</span> : null}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(range.start)} – {formatDate(range.end)}
-                    </TableCell>
-                    <TableCell className="text-right tabular">{reached ? s.planned : "–"}</TableCell>
-                    <TableCell className="text-right tabular">{reached ? s.completed : "–"}</TableCell>
-                    <TableCell>{reached ? <ScoreBadge score={s.score} /> : <span className="text-muted-foreground">–</span>}</TableCell>
-                    <TableCell>
-                      {reached ? (
-                        <Link href={`/skor?minggu=${s.week}#refleksi`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-                          {reviewed.has(s.week) ? "Lihat" : "Tulis"}
-                        </Link>
-                      ) : (
-                        <span className="text-muted-foreground">–</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <WeeklyScores rows={weekRows} current={current} today={today} />
       </div>
 
       <section id="refleksi" className="grid max-w-3xl scroll-mt-24 gap-5 border-t border-border pt-8" aria-labelledby="refleksi-heading">

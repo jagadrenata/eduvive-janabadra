@@ -6,11 +6,29 @@ import {
   findLog,
   indexLogs,
   isRecurringOn,
+  weekRange,
   weekScore,
   type LogEntry,
   type TacticRule,
   type WeekScore,
 } from "@/lib/schedule";
+
+export type DailyScore = { date: string; planned: number; completed: number; score: number | null };
+
+/** Skor harian 7 hari dalam satu minggu; taktik bertenggat mingguan tidak dihitung harian. */
+export function weekDailyScores(tactics: TacticRule[], logs: LogEntry[], startDate: string, week: number): DailyScore[] {
+  const index = indexLogs(logs);
+  return weekRange(startDate, week).dates.map((date) => {
+    const due = tactics.filter((t) => isRecurringOn(t, date, startDate));
+    const completed = due.filter((t) => findLog(index, t.id, date)?.done).length;
+    return {
+      date,
+      planned: due.length,
+      completed,
+      score: due.length ? Math.round((completed / due.length) * 100) : null,
+    };
+  });
+}
 
 /** Statistik satu hari untuk taktik berulang (harian / hari tertentu). */
 export function dayStats(tactics: TacticRule[], logs: LogEntry[], date: string, startDate?: string) {
