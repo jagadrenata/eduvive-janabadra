@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { cookies } from "next/headers";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { PwaManager } from "@/components/pwa";
@@ -91,6 +92,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <PwaManager />
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster position="top-center" />
+        <Analytics />
       </body>
     </html>
   );
