@@ -19,7 +19,8 @@ export type DailyModalData = {
 /**
  * Modal harian: visi 12 minggu dan taktik hari ini, dengan tombol OK.
  * Menekan OK mengisi kotak hijau hari ini; warna mengikuti jam menekan.
- * Dismiss disimpan di localStorage per pengguna dan tanggal.
+ * Modal tidak bisa ditutup sebelum OK: selama kotak hijau hari ini belum
+ * terisi, modal muncul lagi setiap pengguna membuka web.
  */
 export function DailyModal({ data }: { data: DailyModalData }) {
   const router = useRouter();
@@ -27,36 +28,16 @@ export function DailyModal({ data }: { data: DailyModalData }) {
   const [level, setLevel] = useState(data.level);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const storageKey = `eduvive:daily-ok:v1:${data.userId}:${data.today}`;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    let dismissed = false;
-    try {
-      dismissed = window.localStorage.getItem(storageKey) === "1";
-    } catch {
-      dismissed = false;
-    }
-    if (!dismissed && !dialog.open) dialog.showModal();
-  }, [storageKey]);
-
-  function persistDismiss() {
-    try {
-      window.localStorage.setItem(storageKey, "1");
-    } catch {
-      // localStorage tidak tersedia (mode privat): tetap tutup modal.
-    }
-  }
-
-  function finish() {
-    persistDismiss();
-    if (dialogRef.current?.open) dialogRef.current.close();
-  }
+    if (!dialog.open) dialog.showModal();
+  }, []);
 
   function handleOk() {
     if (level > 0) {
-      finish();
+      if (dialogRef.current?.open) dialogRef.current.close();
       return;
     }
     setError(null);
@@ -68,7 +49,7 @@ export function DailyModal({ data }: { data: DailyModalData }) {
       }
       setLevel(result.level);
       toast.success("Kotak hijau hari ini terisi.");
-      finish();
+      if (dialogRef.current?.open) dialogRef.current.close();
       router.refresh();
     });
   }
@@ -80,13 +61,8 @@ export function DailyModal({ data }: { data: DailyModalData }) {
       aria-labelledby="daily-modal-title"
       aria-describedby="daily-modal-desc"
       onCancel={(event) => {
-        // Escape dan tombol tutur juga dianggap sudah membaca modal hari ini.
+        // Escape tidak menutup modal; pengguna harus menekan OK.
         event.preventDefault();
-        finish();
-      }}
-      onClose={persistDismiss}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) finish();
       }}
       className="fixed inset-x-0 bottom-0 z-40 m-0 mt-auto w-full max-w-none rounded-t-3xl border border-border bg-popover p-0 text-popover-foreground shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px] sm:m-auto sm:max-w-lg sm:rounded-2xl"
     >

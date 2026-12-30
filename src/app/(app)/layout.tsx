@@ -41,14 +41,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       const tactics = itemsForDate(plan.tactics, logs, start, today)
         .sort((a, b) => (goalOrder.get(a.goal_id) ?? 0) - (goalOrder.get(b.goal_id) ?? 0) || a.sort_order - b.sort_order)
         .map((t) => ({ id: t.id, title: t.title, goal: goalTitle.get(t.goal_id) ?? "Target" }));
-      daily = {
-        userId,
-        today,
-        dateLabel: formatDate(today, true),
-        level: checkinLevels.get(today) ?? 0,
-        visions: plan.visions.map((v) => ({ id: v.id, area: v.area, twelveWeek: v.twelve_week_text })),
-        tactics,
-      };
+      const level = checkinLevels.get(today) ?? 0;
+      // Tampilkan modal selama kotak hijau hari ini belum di-OK.
+      if (level === 0) {
+        daily = {
+          userId,
+          today,
+          dateLabel: formatDate(today, true),
+          level,
+          visions: plan.visions.map((v) => ({ id: v.id, area: v.area, twelveWeek: v.twelve_week_text })),
+          tactics,
+        };
+      }
     }
   }
 
