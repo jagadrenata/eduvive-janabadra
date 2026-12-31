@@ -1,4 +1,4 @@
-# Eduvive — Semua yang Bisa Kamu Lakukan
+# Eduvive — DAPATKAN LEBIH BANYAK YANG DISELESAIKAN DALAM 12 minggu daripada yang orang lain lakukan dalam 12 bulan
 
 > **Persingkat target tahunanmu menjadi 12 minggu saja.**
 
