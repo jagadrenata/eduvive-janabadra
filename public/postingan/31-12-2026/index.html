@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f3ef" />
+  <title>Eduvive — Instagram Carousel Hari 1</title>
+  <meta name="description" content="Editor carousel Instagram Eduvive Resolusi 2027 — seluruh postingan Hari 1." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand-lockup" href="#top" aria-label="Eduvive beranda">
+        <span class="brand-mark">e</span>
+        <span><b>eduvive</b><small>CREATOR STUDIO</small></span>
+      </a>
+      <div class="topbar-meta">
+        <span class="live-dot"></span>
+        <span>Resolusi 2027</span>
+        <span class="meta-divider"></span>
+        <span>Kamis, 31 Desember 2026</span>
+      </div>
+      <div class="topbar-size"><span>FORMAT</span><b>4:5 · 1080 × 1350</b></div>
+    </header>
+
+    <main id="top" class="workspace">
+      <aside class="left-rail">
+        <div class="rail-heading">
+          <span class="eyebrow">KONTEN HARI INI</span>
+          <span class="day-chip">DAY 01</span>
+        </div>
+        <div id="post-list" class="post-list" aria-label="Daftar postingan"></div>
+        <div class="rail-note">
+          <span class="note-icon"><i data-lucide="layers"></i></span>
+          <div><b>17 slide siap ekspor</b><p>Pilih postingan untuk melihat dan mengunduh setiap slide.</p></div>
+        </div>
+        <div class="rail-footer">EDUVIVE <span>•</span> 2027</div>
+      </aside>
+
+      <section class="preview-column" aria-label="Pratinjau slide">
+        <div class="preview-heading">
+          <div>
+            <span class="eyebrow" id="post-kicker">POSTINGAN UTAMA</span>
+            <h1 id="post-title">2026-mu, apa kabar?</h1>
+          </div>
+          <div class="preview-counter"><b id="slide-count">01</b><span>/</span><span id="slide-total">10</span></div>
+        </div>
+
+        <div class="stage-wrap">
+          <button class="nav-arrow prev" id="prev-slide" aria-label="Slide sebelumnya"><i data-lucide="chevron-left"></i></button>
+          <div class="stage" id="stage">
+            <article id="slide-preview" class="slide-canvas theme-light layout-cover" aria-label="Pratinjau slide"></article>
+          </div>
+          <button class="nav-arrow next" id="next-slide" aria-label="Slide berikutnya"><i data-lucide="chevron-right"></i></button>
+        </div>
+
+        <div class="slide-toolbar">
+          <div class="toolbar-left">
+            <button class="icon-btn" id="prev-slide-bottom" aria-label="Sebelumnya"><i data-lucide="arrow-left"></i></button>
+            <div class="slide-position"><b id="position-label">Slide 1 dari 10</b><span id="position-hint">Gunakan panah atau pilih thumbnail.</span></div>
+            <button class="icon-btn" id="next-slide-bottom" aria-label="Berikutnya"><i data-lucide="arrow-right"></i></button>
+          </div>
+          <button class="text-btn" id="copy-caption"><i data-lucide="copy"></i> Salin caption</button>
+        </div>
+
+        <div id="thumb-strip" class="thumb-strip" aria-label="Pilih slide"></div>
+      </section>
+
+      <aside class="right-rail">
+        <section class="panel export-panel">
+          <div class="panel-title"><span class="eyebrow">EXPORT</span><span class="export-status"><i data-lucide="shield-check"></i> PLAYWRIGHT</span></div>
+          <h2>Siap tayang.</h2>
+          <p class="panel-copy">Unduh screenshot Chromium berukuran 1080 × 1350 px. Hasil diambil langsung dari browser, bukan konversi DOM ke Canvas.</p>
+          <button id="download-current" class="primary-btn"><i data-lucide="download"></i><span>Unduh slide ini</span></button>
+          <button id="download-post" class="secondary-btn"><i data-lucide="folder-down"></i><span>Unduh semua slide postingan</span></button>
+          <button id="download-day" class="quiet-btn"><i data-lucide="archive"></i><span>Unduh seluruh Hari 1 (17 slide)</span></button>
+          <div id="export-progress" class="export-progress" hidden>
+            <div class="progress-track"><span id="progress-fill"></span></div>
+            <small id="progress-label">Menyiapkan ekspor…</small>
+          </div>
+          <div class="export-foot"><i data-lucide="info"></i> Ekspor membutuhkan server lokal dan Chromium dari Playwright. Foto dan font eksternal tetap memerlukan internet.</div>
+        </section>
+
+        <section class="panel caption-panel">
+          <div class="panel-title"><span class="eyebrow">CAPTION POSTINGAN</span><i data-lucide="message-square-text"></i></div>
+          <p id="caption-text" class="caption-text"></p>
+          <div class="caption-tags" id="caption-tags"></div>
+        </section>
+
+        <section class="panel brand-panel">
+          <span class="brand-mini">EV</span>
+          <div><b>Visual system Eduvive</b><p>Grid halus · merah sebagai aksen · tipografi tegas · kartu rounded.</p></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer"><span>EDUVIVE SOCIAL KIT</span><span>Dibuat untuk Instagram · 31.12.2026</span><span>DAY 01 / 01</span></footer>
+  </div>
+  <div id="export-host" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

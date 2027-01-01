@@ -11,13 +11,22 @@ import { TAGLINE } from "@/lib/constants";
 import { PACKAGE_CATALOG, PACKAGE_CODES, packageFeatureList } from "@/lib/packages";
 import { TARGET_SCORE } from "@/lib/schedule";
 import { getSessionUser } from "@/lib/session";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_ADDRESS, SITE_DESCRIPTION, SITE_EMAIL, SITE_LANGUAGE, SITE_NAME, SITE_ORGANIZATION, SITE_URL } from "@/lib/site";
 
 // Membaca params/searchParams per permintaan; boleh menunggu server.
 export const instant = false;
 
 export const metadata: Metadata = {
+  title: { absolute: `Eduvive — ${TAGLINE}` },
+  description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    title: `Eduvive — ${TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    siteName: SITE_NAME,
+  },
 };
 
 const TARGET_SCORE_LABEL = `${TARGET_SCORE}%`;
@@ -120,23 +129,77 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: SITE_ORGANIZATION,
+        url: SITE_URL,
+        email: SITE_EMAIL,
+        address: { "@type": "PostalAddress", ...SITE_ADDRESS },
+        logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png`, width: 512, height: 512 },
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: SITE_NAME,
+        url: SITE_URL,
+        description: SITE_DESCRIPTION,
+        inLanguage: SITE_LANGUAGE,
+        publisher: { "@id": `${SITE_URL}/#organization` },
+      },
+      {
         "@type": "WebApplication",
+        "@id": `${SITE_URL}/#app`,
         name: SITE_NAME,
         url: SITE_URL,
         applicationCategory: "EducationalApplication",
+        applicationSubCategory: "ProductivityApplication",
         operatingSystem: "Web, Android, iOS",
-        inLanguage: "id",
-        description: TAGLINE,
+        browserRequirements: "Membutuhkan browser modern dengan JavaScript dan dukungan PWA.",
+        inLanguage: SITE_LANGUAGE,
+        description: SITE_DESCRIPTION,
+        isAccessibleForFree: true,
+        isFamilyFriendly: true,
+        screenshot: `${SITE_URL}/og-image.png`,
+        featureList: [
+          "Visi lima horizon dan peta visi interaktif",
+          "Target terukur dan taktik 12 minggu",
+          "Checklist harian dan skor eksekusi mingguan",
+          "Refleksi mingguan format PPM",
+          "Partner akuntabilitas, obrolan, dan streak",
+          "Mode offline dan PWA",
+          "Enkripsi data pribadi AES-256-GCM",
+        ],
+        audience: { "@type": "EducationalAudience", educationalRole: "student" },
+        publisher: { "@id": `${SITE_URL}/#organization` },
         offers: PACKAGES.map((def) => ({
           "@type": "Offer",
           name: `Paket ${def.name}`,
           price: def.price,
           priceCurrency: "IDR",
           description: def.tagline,
+          availability: "https://schema.org/InStock",
+        })),
+      },
+      {
+        "@type": "HowTo",
+        "@id": `${SITE_URL}/#howto`,
+        name: "Cara menyusun dan menjalankan target 12 minggu di Eduvive",
+        description:
+          "Eduvive memakai metode The 12 Week Year: menulis visi, menguji kepemilikan, memecah target menjadi taktik, berkomitmen, lalu mengevaluasi skor eksekusi setiap minggu.",
+        inLanguage: SITE_LANGUAGE,
+        totalTime: "PT30M",
+        step: STEPS.map((step, index) => ({
+          "@type": "HowToStep",
+          position: index + 1,
+          name: step.title,
+          text: step.text,
+          url: `${SITE_URL}/#cara`,
         })),
       },
       {
         "@type": "FAQPage",
+        "@id": `${SITE_URL}/#faq`,
+        inLanguage: SITE_LANGUAGE,
         mainEntity: FAQS.map((item) => ({
           "@type": "Question",
           name: item.q,

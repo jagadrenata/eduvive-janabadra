@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { ForgotForm } from "../auth-forms";
 
-export const metadata: Metadata = { title: "Lupa password" };
+export const metadata: Metadata = {
+  title: "Lupa password",
+  robots: { index: false, follow: true },
+};
 
 export default function ForgotPage() {
   return (

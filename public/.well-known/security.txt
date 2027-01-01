@@ -1,0 +1,4 @@
+Contact: mailto:halo@digikarta.id
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: id, en
+Canonical: https://eduvive.app/.well-known/security.txt

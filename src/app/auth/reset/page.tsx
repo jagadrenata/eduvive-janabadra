@@ -3,7 +3,10 @@ import { Logo } from "@/components/common";
 import { requireUser } from "@/lib/data";
 import { ResetForm } from "../../(auth)/auth-forms";
 
-export const metadata: Metadata = { title: "Password baru" };
+export const metadata: Metadata = {
+  title: "Password baru",
+  robots: { index: false, follow: false },
+};
 
 export default async function ResetPage() {
   await requireUser();

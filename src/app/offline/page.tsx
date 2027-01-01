@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Offline" };
+export const metadata: Metadata = {
+  title: "Offline",
+  robots: { index: false, follow: false },
+};
 
 export default function OfflinePage() {
   return (

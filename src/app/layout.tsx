@@ -6,7 +6,7 @@ import { PwaManager } from "@/components/pwa";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TAGLINE } from "@/lib/constants";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_EMAIL, SITE_KEYWORDS, SITE_LOCALE, SITE_NAME, SITE_ORGANIZATION, SITE_URL } from "@/lib/site";
 import { getPreferencesOptional } from "@/lib/preferences";
 import { MODE_COOKIE, ORNAMENT_COOKIE, THEME_COOKIE, parseMode, parseOrnament, parseTheme } from "@/lib/theme";
 import "./globals.css";
@@ -26,20 +26,39 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: META_TITLE, template: "%s · Eduvive" },
   description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
+  authors: [{ name: SITE_ORGANIZATION, url: SITE_URL }],
+  creator: SITE_ORGANIZATION,
+  publisher: SITE_ORGANIZATION,
+  category: "education",
+  alternates: { canonical: "/" },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+  formatDetection: { telephone: false, email: false, address: false },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "any", type: "image/x-icon" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { url: "/icons/icon-192.svg", sizes: "any", type: "image/svg+xml" },
+      { url: "/logo.svg", sizes: "any", type: "image/svg+xml" },
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     type: "website",
-    locale: "id_ID",
+    locale: SITE_LOCALE,
     url: "/",
     siteName: SITE_NAME,
     title: META_TITLE,
@@ -51,6 +70,9 @@ export const metadata: Metadata = {
     title: META_TITLE,
     description: SITE_DESCRIPTION,
     images: ["/og-image.png"],
+  },
+  other: {
+    "contact": SITE_EMAIL,
   },
 };
 

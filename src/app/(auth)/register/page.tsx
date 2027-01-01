@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { RegisterForm } from "../auth-forms";
 import { RegisterGuide } from "./register-guide";
 
-export const metadata: Metadata = { title: "Buat akun" };
+export const metadata: Metadata = {
+  title: "Buat akun",
+  description: "Buat akun Eduvive gratis untuk mengubah target tahunanmu menjadi rencana 12 minggu yang terukur.",
+  alternates: { canonical: "/register" },
+};
 
 export default function RegisterPage() {
   return (

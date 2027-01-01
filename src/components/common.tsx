@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,12 +15,15 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="grid size-8 place-items-center rounded-[0.65rem] bg-primary text-[12px] font-extrabold leading-none tracking-tight text-primary-foreground shadow-sm shadow-primary/25 ring-1 ring-white/15 ring-inset"
-      >
-        12
-      </span>
+      <Image
+        src="/logo.svg"
+        alt=""
+        width={32}
+        height={32}
+        unoptimized
+        priority
+        className="size-8 shrink-0 rounded-[0.65rem] shadow-sm shadow-primary/25"
+      />
       <span className="text-[1.0625rem]">Eduvive</span>
     </Link>
   );
