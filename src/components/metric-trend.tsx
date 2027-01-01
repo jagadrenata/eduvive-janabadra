@@ -85,10 +85,7 @@ export function MetricTrend({
             stroke="var(--primary)"
             strokeWidth="1.5"
           >
-            <title>
-              {p.label ? `${p.label}: ` : ""}
-              {fmt(p.value)} {unit ?? ""}
-            </title>
+            <title>{`${p.label ? `${p.label}: ` : ""}${fmt(p.value)}${unit ? ` ${unit}` : ""}`}</title>
           </circle>
         ))}
       </svg>
