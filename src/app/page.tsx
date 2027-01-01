@@ -94,6 +94,18 @@ const FAQS = [
     a: "Bukan. Paket Junior dan Senior adalah biaya layanan platform untuk fitur Eduvive. EV Coin hanyalah catatan accumulated coin dari paket yang bisa ditukar sesuai ketentuan hari Minggu; tidak ada permainan keberuntungan atau hadiah dari uang pengguna lain.",
   },
   {
+    q: "Dari mana coin-nya?",
+    a: "Base coin = sisa accumulated coin ÷ sisa kemunculan taktik terjadwal sampai akhir siklus. Makin konsisten menyelesaikan taktik, makin banyak yang terkumpul.",
+  },
+  {
+    q: "Berapa maksimalnya?",
+    a: "Tidak pernah melebihi accumulated coin paket. Free tidak memberi EV Coin; Junior hingga 90.000 EV Coin (setara Rp90.000), Senior hingga 180.000 EV Coin (setara Rp180.000).",
+  },
+  {
+    q: "Kapan bisa dicairkan?",
+    a: "Hanya hari Minggu pukul 08.00–24.00 waktu setempat lewat halaman Dompet, dengan kurs 1 EV Coin = Rp1.",
+  },
+  {
     q: "Bagaimana cara kerja partner dan PPM?",
     a: "Paket Junior dan Senior membuka koneksi partner, obrolan, pengingat, streak harian, dan grup Pertemuan Pertanggungjawaban Mingguan (PPM). Partner bisa saling melihat skor harian dan jadwal PPM tanpa membuka visi atau catatan pribadimu.",
   },
@@ -438,7 +450,48 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           ))}
         </section>
 
-        <section id="paket" className="mx-auto grid max-w-6xl gap-6 px-4 pb-16 sm:px-6 sm:pb-20" aria-labelledby="paket-judul">
+        <section id="ev-coin" className="border-y border-border/80 bg-card/60" aria-labelledby="ev-coin-judul">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-20">
+            <div className="grid max-w-3xl gap-3">
+              <p className="text-xs font-semibold tracking-[0.12em] text-primary uppercase">Sebelum kamu bayar</p>
+              <h2 id="ev-coin-judul" className="display-title text-3xl text-balance sm:text-4xl">
+                Yang kamu bayarkan bisa balik lagi?
+              </h2>
+              <p className="text-lg font-semibold text-balance sm:text-xl">Bisa, selama taktikmu selesai</p>
+              <p className="leading-relaxed text-pretty text-muted-foreground">
+                Paket Junior dan Senior adalah biaya layanan platform. <strong>Setiap taktik yang selesai mengubah usaha itu jadi EV Coin.</strong> Dengan kurs 1 EV Coin = Rp1, seluruh biaya paket secara teori bisa kembali — tetapi jumlahnya mengikuti taktik yang benar-benar kamu selesaikan.
+              </p>
+            </div>
+
+            <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Alur EV Coin">
+              {[
+                { icon: Wallet, title: "Bayar paket", text: "Junior Rp90.000 atau Senior Rp180.000." },
+                { icon: ListChecks, title: "Kerjakan taktik", text: "Tiap taktik terjadwal yang selesai menambah EV Coin." },
+                { icon: Check, title: "Kumpulkan", text: "Maksimal 90.000 / 180.000 EV Coin per siklus, tidak pernah melebihi paketnya." },
+                { icon: CalendarCheck, title: "Tukar hari Minggu", text: "1 EV Coin = Rp1, pukul 08.00–24.00 waktu setempat, diproses admin satu per satu." },
+              ].map(({ icon: Icon, title, text }, i) => (
+                <li key={title} className="surface grid content-start gap-2.5 rounded-2xl p-4 sm:p-5">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                      <Icon className="size-4.5" aria-hidden />
+                    </span>
+                    <span className="text-xs font-semibold tabular text-muted-foreground">0{i + 1}</span>
+                  </span>
+                  <h3 className="section-title text-base">{title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
+                </li>
+              ))}
+            </ol>
+
+            <div className="flex flex-col items-start gap-3 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Sudah jelas cara kerjanya? Lihat angka EV Coin di tiap paket dan pilih yang <strong>sesuai besar komitmenmu.</strong>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="paket" className="mx-auto grid max-w-6xl gap-6 px-4 pt-16 pb-16 sm:px-6 sm:pt-20 sm:pb-20" aria-labelledby="paket-judul">
           <div className="grid max-w-2xl gap-2">
             <p className="text-xs font-semibold tracking-[0.12em] text-primary uppercase">Paket layanan</p>
             <h2 id="paket-judul" className="display-title text-3xl text-balance sm:text-4xl">
